@@ -17,33 +17,51 @@ vi.mock("../api/actions", () => ({
 
 import { ForgotPasswordFlow } from "./ForgotPasswordFlow";
 
+const SENT = {
+  status: "success",
+  message: "If an account exists for that email, we've sent a code.",
+};
+
 beforeEach(() => {
   requestPasswordResetAction.mockReset();
   verifyResetCodeAction.mockReset();
   updatePasswordAction.mockReset();
 });
 
-describe("ForgotPasswordFlow", () => {
-  it("advances from the email step to the code step on success", async () => {
-    requestPasswordResetAction.mockResolvedValue({
-      status: "success",
-      message: "If an account exists for that email, we've sent a code.",
-    });
+async function goToCodeStep(user: ReturnType<typeof userEvent.setup>) {
+  requestPasswordResetAction.mockResolvedValue(SENT);
+  await user.type(screen.getByLabelText("Email"), "person@example.com");
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await screen.findByText("Code sent to person@example.com");
+}
 
+describe("ForgotPasswordFlow", () => {
+  it("starts on the email step with a back link to login", () => {
+    render(<ForgotPasswordFlow />);
+
+    expect(
+      screen.getByRole("heading", { name: "Reset Password" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Enter your email to reset your password."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+  });
+
+  it("advances from the email step to the code step on success", async () => {
     const user = userEvent.setup();
     render(<ForgotPasswordFlow />);
 
-    await user.type(screen.getByLabelText("Email"), "person@example.com");
-    await user.click(screen.getByRole("button", { name: "Send code" }));
+    await goToCodeStep(user);
 
+    expect(requestPasswordResetAction).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("Code")).toBeInTheDocument();
     expect(
-      await screen.findByText(
-        "If an account exists for that email, we've sent a code.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Enter the code" }),
-    ).toBeInTheDocument();
+      screen.getByRole("button", { name: /^Resend in \d+s$/ }),
+    ).toBeDisabled();
   });
 
   it("shows a field error on the email step without advancing", async () => {
@@ -55,87 +73,83 @@ describe("ForgotPasswordFlow", () => {
     const user = userEvent.setup();
     render(<ForgotPasswordFlow />);
 
-    await user.click(screen.getByRole("button", { name: "Send code" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(
       await screen.findByText("Enter a valid email address."),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "Enter the code" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.queryByLabelText("Code")).not.toBeInTheDocument();
   });
 
-  it("shows a backend error on the code step without advancing", async () => {
-    requestPasswordResetAction.mockResolvedValue({
-      status: "success",
-      message: "If an account exists for that email, we've sent a code.",
-    });
+  it("keeps Continue disabled until a code is typed, digits only", async () => {
+    const user = userEvent.setup();
+    render(<ForgotPasswordFlow />);
+
+    await goToCodeStep(user);
+
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Code"), "12ab34");
+
+    expect(screen.getByLabelText("Code")).toHaveValue("1234");
+    expect(
+      screen.getByRole("button", { name: "Continue" }),
+    ).not.toBeDisabled();
+  });
+
+  it("shows a code error without advancing", async () => {
     verifyResetCodeAction.mockResolvedValue({
       status: "error",
-      message: "That code is incorrect or has expired.",
+      fieldErrors: { code: ["That code is incorrect or has expired."] },
     });
 
     const user = userEvent.setup();
     render(<ForgotPasswordFlow />);
 
-    await user.type(screen.getByLabelText("Email"), "person@example.com");
-    await user.click(screen.getByRole("button", { name: "Send code" }));
-    await screen.findByRole("heading", { name: "Enter the code" });
-
+    await goToCodeStep(user);
     await user.type(screen.getByLabelText("Code"), "000000");
-    await user.click(screen.getByRole("button", { name: "Verify code" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(
       await screen.findByText("That code is incorrect or has expired."),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("heading", { name: "Choose a new password" }),
+      screen.queryByText("Enter your new password."),
     ).not.toBeInTheDocument();
   });
 
   it("advances to the password step once the code is verified", async () => {
-    requestPasswordResetAction.mockResolvedValue({
-      status: "success",
-      message: "If an account exists for that email, we've sent a code.",
-    });
     verifyResetCodeAction.mockResolvedValue({ status: "success" });
 
     const user = userEvent.setup();
     render(<ForgotPasswordFlow />);
 
-    await user.type(screen.getByLabelText("Email"), "person@example.com");
-    await user.click(screen.getByRole("button", { name: "Send code" }));
-    await screen.findByRole("heading", { name: "Enter the code" });
-
+    await goToCodeStep(user);
     await user.type(screen.getByLabelText("Code"), "123456");
-    await user.click(screen.getByRole("button", { name: "Verify code" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Choose a new password" }),
+      await screen.findByText("Enter your new password."),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+    expect(screen.getByLabelText("Verify Password")).toBeInTheDocument();
   });
 
-  it("returns to the email step when Start over is clicked on the code step", async () => {
-    requestPasswordResetAction.mockResolvedValue({
-      status: "success",
-      message: "If an account exists for that email, we've sent a code.",
-    });
-
+  it("returns to the email step when Back is clicked on the code step", async () => {
     const user = userEvent.setup();
     render(<ForgotPasswordFlow />);
 
-    await user.type(screen.getByLabelText("Email"), "person@example.com");
-    await user.click(screen.getByRole("button", { name: "Send code" }));
-    await screen.findByRole("heading", { name: "Enter the code" });
-
-    await user.click(screen.getByRole("button", { name: "Start over" }));
+    await goToCodeStep(user);
+    await user.click(screen.getByRole("button", { name: "Back" }));
 
     expect(
-      screen.getByRole("heading", { name: "Forgot password" }),
+      screen.getByText("Enter your email to reset your password."),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "Enter the code" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Code")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveValue("");
   });
 
@@ -152,9 +166,11 @@ describe("ForgotPasswordFlow", () => {
     render(<ForgotPasswordFlow />);
 
     await user.type(screen.getByLabelText("Email"), "person@example.com");
-    await user.click(screen.getByRole("button", { name: "Send code" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(screen.getByRole("button", { name: "Send code" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Sending code..." }),
+    ).toBeDisabled();
 
     await act(async () => {
       resolveAction({ status: "idle" });

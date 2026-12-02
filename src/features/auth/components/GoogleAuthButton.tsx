@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
-export function GoogleAuthButton() {
+const GOOGLE_ERROR = "Couldn't start Google sign-in. Try again.";
+
+export function GoogleAuthButton({ next }: { next?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -14,26 +16,36 @@ export function GoogleAuthButton() {
 
     try {
       const supabase = createBrowserSupabaseClient();
+      const callbackUrl = `${window.location.origin}/auth/callback`;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: next
+            ? `${callbackUrl}?next=${encodeURIComponent(next)}`
+            : callbackUrl,
         },
       });
 
       if (oauthError) {
-        setError(oauthError.message);
+        // Never show Supabase's raw text.
+        setError(GOOGLE_ERROR);
         setPending(false);
       }
     } catch {
-      setError("Couldn't start Google sign-in. Try again.");
+      setError(GOOGLE_ERROR);
       setPending(false);
     }
   }
 
   return (
-    <div>
-      <Button type="button" variant="outline" disabled={pending} onClick={handleClick}>
+    <div className="flex flex-col gap-1.5">
+      <Button
+        type="button"
+        variant="outline"
+        disabled={pending}
+        onClick={handleClick}
+        className="h-10 w-full gap-2 bg-background px-4"
+      >
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <path
             fill="#FFC107"
@@ -52,9 +64,13 @@ export function GoogleAuthButton() {
             d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.09 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"
           />
         </svg>
-        Continue with Google
+        Sign in with Google
       </Button>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm leading-6 text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

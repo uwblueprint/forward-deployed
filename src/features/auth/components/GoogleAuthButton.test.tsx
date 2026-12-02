@@ -26,7 +26,7 @@ describe("GoogleAuthButton", () => {
     render(<GoogleAuthButton />);
 
     await user.click(
-      screen.getByRole("button", { name: "Continue with Google" }),
+      screen.getByRole("button", { name: "Sign in with Google" }),
     );
 
     expect(signInWithOAuth).toHaveBeenCalledWith({
@@ -37,7 +37,25 @@ describe("GoogleAuthButton", () => {
     });
   });
 
-  it("shows the error returned by signInWithOAuth", async () => {
+  it("appends an encoded next to the callback redirect when provided", async () => {
+    signInWithOAuth.mockResolvedValue({ error: null });
+
+    const user = userEvent.setup();
+    render(<GoogleAuthButton next="/auth/invite?token=a&b" />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Sign in with Google" }),
+    );
+
+    expect(signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/invite?token=a&b")}`,
+      },
+    });
+  });
+
+  it("shows friendly copy, not the raw Supabase error", async () => {
     signInWithOAuth.mockResolvedValue({
       error: { message: "Unable to reach Google" },
     });
@@ -46,14 +64,17 @@ describe("GoogleAuthButton", () => {
     render(<GoogleAuthButton />);
 
     await user.click(
-      screen.getByRole("button", { name: "Continue with Google" }),
+      screen.getByRole("button", { name: "Sign in with Google" }),
     );
 
     expect(
-      await screen.findByText("Unable to reach Google"),
+      await screen.findByText("Couldn't start Google sign-in. Try again."),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Continue with Google" }),
+      screen.queryByText("Unable to reach Google"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Sign in with Google" }),
     ).not.toBeDisabled();
   });
 
@@ -70,11 +91,11 @@ describe("GoogleAuthButton", () => {
     render(<GoogleAuthButton />);
 
     await user.click(
-      screen.getByRole("button", { name: "Continue with Google" }),
+      screen.getByRole("button", { name: "Sign in with Google" }),
     );
 
     expect(
-      screen.getByRole("button", { name: "Continue with Google" }),
+      screen.getByRole("button", { name: "Sign in with Google" }),
     ).toBeDisabled();
 
     await act(async () => {
@@ -89,14 +110,14 @@ describe("GoogleAuthButton", () => {
     render(<GoogleAuthButton />);
 
     await user.click(
-      screen.getByRole("button", { name: "Continue with Google" }),
+      screen.getByRole("button", { name: "Sign in with Google" }),
     );
 
     expect(
       await screen.findByText("Couldn't start Google sign-in. Try again."),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Continue with Google" }),
+      screen.getByRole("button", { name: "Sign in with Google" }),
     ).not.toBeDisabled();
   });
 });

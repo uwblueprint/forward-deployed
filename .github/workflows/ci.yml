@@ -64,3 +64,17 @@ jobs:
 
       # Fails when a migration changed the schema but database.types.ts wasn't regenerated.
       - run: npm run db:types && git diff --exit-code src/lib/supabase/database.types.ts
+
+  # New migrations must sort after main's, or the hosted deploy refuses them;
+  # edits to merged migrations get a warning. See scripts/check-migrations.sh.
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - run: scripts/check-migrations.sh "origin/${{ github.base_ref }}"
+        env:
+          MIGRATIONS_APPEND_ONLY: ${{ vars.MIGRATIONS_APPEND_ONLY }}

@@ -81,6 +81,10 @@ src/
       schemas/          Validation schemas
       types/            Domain types
       index.ts          Public barrel — the only supported import path
+    team/
+      api/              Server calls for this domain
+      types/            Domain types
+      index.ts          Public barrel — the only supported import path
   components/
     ui/                 Base atomic shadcn primitives
     common/             Un-opinionated composed patterns
@@ -176,6 +180,9 @@ All schema changes go in migration files under `supabase/migrations/`. Never
 change tables from the Supabase dashboard. New tables and functions start with
 no API access, so each migration grants what it needs. Who can read or change
 what is described in `docs/role-model.md`.
+
+Merged migrations deploy to the hosted database automatically. Setup, and
+what to do when a deploy fails, are in `docs/database-migrations.md`.
 
 See "Local development" above for starting and stopping the local stack.
 

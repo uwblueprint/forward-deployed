@@ -1,9 +1,9 @@
 "use server";
 
-import type { User } from "@supabase/supabase-js";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAllowedOrigin } from "@/lib/allowed-origin";
+import { getSafeRedirectPath } from "@/lib/safe-redirect";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   requestPasswordReset,
@@ -14,8 +14,14 @@ import {
   updatePassword,
   verifyResetCode,
 } from "./auth";
-import type { AuthResult } from "./auth";
-import { getUserRole } from "./requireRole";
+import type { AuthError, AuthResult } from "./auth";
+import {
+  AUTH_MESSAGES,
+  authErrorMessage,
+  type AuthErrorContext,
+} from "./authErrorMessage";
+import { CHECK_EMAIL_PATH, setPendingEmail } from "./pendingEmail";
+import { resolveRoleRedirect } from "./resolveRoleRedirect";
 
 /** Server Action wrapper so Client Components (e.g. the account menu) can sign out. */
 export async function signOutAction(): Promise<AuthResult<null>> {
@@ -32,6 +38,8 @@ export type SignInActionState = {
   status: "idle" | "error";
   message?: string;
   fieldErrors?: Record<string, string[]>;
+  /** The account exists but its email isn't confirmed yet; offer a resend. */
+  unconfirmed?: boolean;
 };
 
 export type SignUpActionState = {
@@ -39,6 +47,22 @@ export type SignUpActionState = {
   message?: string;
   fieldErrors?: Record<string, string[]>;
 };
+
+/** Field errors pass through; Supabase failures become friendly copy. */
+function toErrorState(
+  error: AuthError,
+  context: AuthErrorContext,
+): {
+  status: "error";
+  message?: string;
+  fieldErrors?: Record<string, string[]>;
+} {
+  if (error.type === "validation") {
+    return { status: "error", fieldErrors: error.fieldErrors };
+  }
+
+  return { status: "error", ...authErrorMessage(error, context) };
+}
 
 function isLocalhost(host: string): boolean {
   const hostname = host.split(":")[0];
@@ -77,19 +101,6 @@ function resolveOrigin(
   return isAllowedOrigin(fallbackOrigin) ? fallbackOrigin : undefined;
 }
 
-/**
- * Staff (admin/manager) go to the admin dashboard; everyone else goes to the
- * volunteer dashboard. Fail-closed: `getUserRole` returns null on errors or
- * unknown roles, which sends the user to /dashboard, never /admin/dashboard.
- */
-async function resolveSignInRedirect(user: User): Promise<string> {
-  const role = await getUserRole(user);
-
-  return role === "admin" || role === "manager"
-    ? "/admin/dashboard"
-    : "/dashboard";
-}
-
 export async function requestPasswordResetAction(
   _prevState: ResetFlowActionState,
   formData: FormData,
@@ -99,9 +110,7 @@ export async function requestPasswordResetAction(
   });
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    return toErrorState(result.error, "resetRequest");
   }
 
   return {
@@ -116,18 +125,22 @@ export async function resendVerificationEmailAction(
 ): Promise<ResetFlowActionState> {
   const headersList = await headers();
   const origin = resolveOrigin(headersList);
+  const safeNext = getSafeRedirectPath(
+    String(formData.get("next") ?? ""),
+    "/dashboard",
+  );
 
   const result = await resendVerificationEmail(
     { email: String(formData.get("email") ?? "") },
     origin
-      ? { emailRedirectTo: `${origin}/auth/callback?next=/dashboard` }
+      ? {
+          emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+        }
       : undefined,
   );
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    return toErrorState(result.error, "resend");
   }
 
   return {
@@ -147,9 +160,7 @@ export async function verifyResetCodeAction(
   });
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    return toErrorState(result.error, "resetVerify");
   }
 
   return { status: "success" };
@@ -177,9 +188,7 @@ export async function updatePasswordAction(
   });
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    return toErrorState(result.error, "resetUpdate");
   }
 
   redirect("/dashboard");
@@ -189,21 +198,34 @@ export async function signInAction(
   _prevState: SignInActionState,
   formData: FormData,
 ): Promise<SignInActionState> {
+  const email = String(formData.get("email") ?? "");
   const result = await signInWithEmail({
-    email: String(formData.get("email") ?? ""),
+    email,
     password: String(formData.get("password") ?? ""),
   });
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    if (
+      result.error.type === "backend" &&
+      result.error.code === "email_not_confirmed"
+    ) {
+      await setPendingEmail(email);
+      return {
+        status: "error",
+        message: AUTH_MESSAGES.emailNotConfirmed,
+        unconfirmed: true,
+      };
+    }
+
+    return toErrorState(result.error, "signIn");
   }
 
   const user = result.data.user;
-  const redirectPath = user
-    ? await resolveSignInRedirect(user)
-    : "/dashboard";
+  const fallback = user ? await resolveRoleRedirect(user) : "/dashboard";
+  const redirectPath = getSafeRedirectPath(
+    String(formData.get("next") ?? ""),
+    fallback,
+  );
 
   redirect(redirectPath);
 }
@@ -214,31 +236,49 @@ export async function signUpAction(
 ): Promise<SignUpActionState> {
   const headersList = await headers();
   const origin = resolveOrigin(headersList);
+  const safeNext = getSafeRedirectPath(
+    String(formData.get("next") ?? ""),
+    "/dashboard",
+  );
+
+  const email = String(formData.get("email") ?? "");
 
   const result = await signUpWithEmail(
     {
       firstName: String(formData.get("firstName") ?? ""),
       lastName: String(formData.get("lastName") ?? ""),
-      email: String(formData.get("email") ?? ""),
+      email,
       password: String(formData.get("password") ?? ""),
     },
     origin
-      ? { emailRedirectTo: `${origin}/auth/callback?next=/dashboard` }
+      ? {
+          emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+        }
       : undefined,
   );
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    // Some Supabase settings report a taken address as an error instead of an
+    // obfuscated user. Send it to /check-email too, so the form never reveals
+    // whether an account exists (decided for FOR-104).
+    const { error } = result;
+    if (
+      error.type === "backend" &&
+      (error.code === "user_already_exists" || error.code === "email_exists")
+    ) {
+      await setPendingEmail(email);
+      redirect(CHECK_EMAIL_PATH);
+    }
+    return toErrorState(error, "signUp");
   }
 
   if (result.data.session) {
-    redirect("/dashboard");
+    redirect(safeNext);
   }
 
-  return {
-    status: "success",
-    message: "Check your email to confirm your account.",
-  };
+  // A taken address lands here too: Supabase returns an obfuscated user and
+  // sends nothing. Treating it like a new sign-up means the form never reveals
+  // whether an account exists (decided for FOR-104).
+  await setPendingEmail(email);
+  redirect(CHECK_EMAIL_PATH);
 }
