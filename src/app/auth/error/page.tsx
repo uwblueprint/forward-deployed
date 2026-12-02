@@ -1,3 +1,6 @@
+import { ErrorState } from "@/components/common/states";
+import { buttonVariants } from "@/components/ui/button";
+import { AuthScreen } from "@/features/auth";
 import { Suspense } from "react";
 import Link from "next/link";
 import { resolveErrorMessage } from "./messages";
@@ -18,11 +21,29 @@ export default function AuthErrorPage({
   searchParams: Promise<{ reason?: string }>;
 }) {
   return (
-    <div>
-      <Suspense>
-        <ErrorMessage searchParams={searchParams} />
-      </Suspense>
-      <Link href="/login">Back to login</Link>
-    </div>
+    <AuthScreen title="Something went wrong" back={{ href: "/login" }}>
+      <ErrorState
+        title="This link didn't work"
+        description={
+          <Suspense>
+            <ErrorMessage searchParams={searchParams} />
+          </Suspense>
+        }
+        className="bg-background"
+        action={
+          <>
+            <Link href="/login" className={buttonVariants()}>
+              Back to login
+            </Link>
+            <Link
+              href="/register"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Create an account
+            </Link>
+          </>
+        }
+      />
+    </AuthScreen>
   );
 }

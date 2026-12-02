@@ -13,3 +13,4 @@ export type { Role, RoleResolver } from "./requireRole";
 export { getUserRole, requireRole, requireRoleForRoute } from "./requireRole";
 export { resolveRoleRedirect } from "./resolveRoleRedirect";
 export { isProtectedPath } from "./session";
+export { getPendingEmail } from "./pendingEmail";
