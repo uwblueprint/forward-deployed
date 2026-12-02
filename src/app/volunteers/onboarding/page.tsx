@@ -5,6 +5,7 @@ import {
   getApplicationQuestionsAction,
   getApplicationStatusAction,
   loadDraftAction,
+  OnboardingLayout,
   splitOnboardingDraft,
   VolunteerOnboardingWizard,
 } from "@/features/volunteers"
@@ -28,6 +29,7 @@ async function OnboardingContent() {
 
   const status = await getApplicationStatusAction()
   if (status.ok && status.data) {
+    // Its own full-page layout (not OnboardingLayout's wizard sidebar), per Figma.
     return <ApplicationStatusScreen status={status.data} />
   }
 
@@ -51,23 +53,23 @@ async function OnboardingContent() {
   const draft = draftResult.ok && draftResult.data ? splitOnboardingDraft(draftResult.data.responses) : null
 
   return (
-    <VolunteerOnboardingWizard
-      displayFirstName={firstName}
-      displayLastName={lastName}
-      displayEmail={email}
-      initialVolunteerId={volunteerId}
-      questions={questions}
-      initialDraft={draft}
-    />
+    <OnboardingLayout>
+      <VolunteerOnboardingWizard
+        displayFirstName={firstName}
+        displayLastName={lastName}
+        displayEmail={email}
+        initialVolunteerId={volunteerId}
+        questions={questions}
+        initialDraft={draft}
+      />
+    </OnboardingLayout>
   )
 }
 
 export default function VolunteerOnboardingPage() {
   return (
-    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-16">
-      <Suspense>
-        <OnboardingContent />
-      </Suspense>
-    </div>
+    <Suspense>
+      <OnboardingContent />
+    </Suspense>
   )
 }

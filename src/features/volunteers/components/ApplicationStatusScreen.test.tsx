@@ -1,8 +1,13 @@
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { ApplicationStatus } from "../api/applicationStatus"
 import { ApplicationStatusScreen } from "./ApplicationStatusScreen"
+
+// jsdom has no real canvas 2D context, which canvas-confetti needs - not
+// something this component's own behavior depends on, so it's mocked out
+// the same way the wizard test mocks the Supabase/router boundary.
+vi.mock("canvas-confetti", () => ({ default: vi.fn() }))
 
 const base: ApplicationStatus = {
   id: "a1",

@@ -63,8 +63,8 @@ function pdfFile(name = "myresume.pdf") {
 }
 
 async function fillBasicInfo(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Phone number"), "555-123-4567")
-  await user.type(screen.getByLabelText("Location"), "London, UK")
+  await user.type(screen.getByLabelText(/^Phone number/), "555-123-4567")
+  await user.type(screen.getByLabelText(/^Location/), "London, UK")
 }
 
 async function fillAvailability(user: ReturnType<typeof userEvent.setup>) {
@@ -108,11 +108,11 @@ beforeEach(() => {
 })
 
 describe("VolunteerOnboardingWizard", () => {
-  it("starts on Basic Info with Back disabled when there's no existing profile", () => {
+  it("starts on Basic Info with no Back button when there's no existing profile", () => {
     render(<VolunteerOnboardingWizard />)
 
     expect(screen.getByText("Basic Info", { selector: "h2" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument()
   })
 
@@ -130,7 +130,7 @@ describe("VolunteerOnboardingWizard", () => {
     const firstName = screen.getByLabelText("First name")
     expect(firstName).toHaveValue("Ada")
     expect(screen.getByLabelText("Last name")).toHaveValue("Lovelace")
-    expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com")
+    expect(screen.getByLabelText(/^Email/)).toHaveValue("ada@example.com")
     expect(firstName).toHaveAttribute("readonly")
 
     await user.type(firstName, "x")
@@ -288,9 +288,9 @@ describe("VolunteerOnboardingWizard", () => {
     render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
 
     await advanceToReview(user)
-    await user.click(screen.getAllByRole("button", { name: "Edit" })[0])
+    await user.click(screen.getByRole("button", { name: "Edit Basic Info" }))
 
     expect(screen.getByText("Basic Info", { selector: "h2" })).toBeInTheDocument()
-    expect(screen.getByLabelText("Phone number")).toHaveValue("555-123-4567")
+    expect(screen.getByLabelText(/^Phone number/)).toHaveValue("555-123-4567")
   })
 })
