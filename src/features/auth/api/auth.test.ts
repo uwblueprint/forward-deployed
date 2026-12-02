@@ -538,7 +538,12 @@ describe("resendVerificationEmail", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { type: "backend", message: "Email rate limit exceeded" },
+      error: {
+        type: "backend",
+        message: "Email rate limit exceeded",
+        code: "over_email_send_rate_limit",
+        status: 400,
+      },
     });
     expect(console.error).not.toHaveBeenCalled();
   });
@@ -559,7 +564,12 @@ describe("resendVerificationEmail", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { type: "backend", message: "Too many requests" },
+      error: {
+        type: "backend",
+        message: "Too many requests",
+        code: "over_request_rate_limit",
+        status: 400,
+      },
     });
   });
 
@@ -575,7 +585,7 @@ describe("resendVerificationEmail", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { type: "backend", message: "Rate limited" },
+      error: { type: "backend", message: "Rate limited", status: 429 },
     });
   });
 });

@@ -23,50 +23,99 @@ beforeEach(() => {
   signInWithOAuth.mockResolvedValue({ error: null });
 });
 
+async function goToPasswordStep(
+  user: ReturnType<typeof userEvent.setup>,
+  email = "",
+) {
+  if (email) {
+    await user.type(screen.getByLabelText("Email"), email);
+  }
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await screen.findByLabelText("Password");
+}
+
 describe("SignInForm", () => {
-  it("renders the email and password fields", () => {
-    render(<SignInForm />);
-
-    expect(screen.getByLabelText("Email")).toBeInTheDocument();
-    expect(screen.getByLabelText("Password")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Sign in" }),
-    ).toBeInTheDocument();
-  });
-
-  it("renders the Google sign-in button", () => {
+  it("starts on the email step with Google sign-in", () => {
     render(<SignInForm />);
 
     expect(
-      screen.getByRole("button", { name: "Continue with Google" }),
+      screen.getByRole("heading", { name: "Welcome Back!" }),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveAttribute(
+      "placeholder",
+      "Enter email address",
+    );
+    expect(
+      screen.getByRole("button", { name: "Sign in with Google" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
   it("links to forgot password and register", () => {
     render(<SignInForm />);
 
     expect(
-      screen.getByRole("link", { name: "Forgot password?" }),
+      screen.getByRole("link", { name: "Forgot Password" }),
     ).toHaveAttribute("href", "/forgot-password");
-    expect(
-      screen.getByRole("link", { name: "Create an account" }),
-    ).toHaveAttribute("href", "/register");
+    expect(screen.getByRole("link", { name: "Register" })).toHaveAttribute(
+      "href",
+      "/register",
+    );
   });
 
-  it("includes an empty hidden next field when no next is passed", () => {
+  it("carries the email to the password step and back", async () => {
+    const user = userEvent.setup();
     render(<SignInForm />);
+
+    await goToPasswordStep(user, "person@example.com");
+
+    expect(
+      screen.getByRole("heading", { name: "Welcome back!" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveValue("person@example.com");
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Welcome Back!" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveValue("person@example.com");
+  });
+
+  it("submits email and password to the sign-in action", async () => {
+    signInAction.mockResolvedValue({ status: "idle" });
+
+    const user = userEvent.setup();
+    render(<SignInForm />);
+
+    await goToPasswordStep(user, "person@example.com");
+    await user.type(screen.getByLabelText("Password"), "password123");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(signInAction).toHaveBeenCalledTimes(1);
+    const formData = signInAction.mock.calls[0][1] as FormData;
+    expect(formData.get("email")).toBe("person@example.com");
+    expect(formData.get("password")).toBe("password123");
+  });
+
+  it("includes an empty hidden next field when no next is passed", async () => {
+    const user = userEvent.setup();
+    render(<SignInForm />);
+    await goToPasswordStep(user, "person@example.com");
 
     expect(document.querySelector('input[name="next"]')).toHaveValue("");
   });
 
-  it("includes the next value in a hidden field and forwards it to register", () => {
+  it("includes the next value in a hidden field and forwards it to register", async () => {
+    const user = userEvent.setup();
     render(<SignInForm next="/auth/invite?token=abc" />);
+    await goToPasswordStep(user, "person@example.com");
 
     expect(document.querySelector('input[name="next"]')).toHaveValue(
       "/auth/invite?token=abc",
     );
     expect(
-      screen.getByRole("link", { name: "Create an account" }),
+      screen.getByRole("link", { name: "Register" }),
     ).toHaveAttribute(
       "href",
       `/register?next=${encodeURIComponent("/auth/invite?token=abc")}`,
@@ -78,7 +127,7 @@ describe("SignInForm", () => {
     render(<SignInForm next="/auth/invite?token=abc" />);
 
     await user.click(
-      screen.getByRole("button", { name: "Continue with Google" }),
+      screen.getByRole("button", { name: "Sign in with Google" }),
     );
 
     expect(signInWithOAuth).toHaveBeenCalledWith({
@@ -101,15 +150,16 @@ describe("SignInForm", () => {
     const user = userEvent.setup();
     render(<SignInForm />);
 
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
-
-    const emailInput = await screen.findByLabelText("Email");
-    const passwordInput = screen.getByLabelText("Password");
+    await goToPasswordStep(user);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(
       await screen.findByText("Enter a valid email address."),
     ).toBeInTheDocument();
     expect(screen.getByText("Password is required.")).toBeInTheDocument();
+
+    const emailInput = screen.getByLabelText("Email");
+    const passwordInput = screen.getByLabelText("Password");
     expect(emailInput).toHaveAttribute("aria-invalid", "true");
     expect(emailInput).toHaveAttribute("aria-describedby", "email-error");
     expect(passwordInput).toHaveAttribute("aria-invalid", "true");
@@ -119,37 +169,95 @@ describe("SignInForm", () => {
     );
   });
 
-  it("shows the backend error from the returned state", async () => {
+  it("shows the wrong-password message from the returned state", async () => {
     signInAction.mockResolvedValue({
       status: "error",
-      message: "Invalid login credentials",
+      message: "Incorrect email or password.",
     });
 
     const user = userEvent.setup();
     render(<SignInForm />);
 
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await goToPasswordStep(user, "person@example.com");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Incorrect email or password.",
+    );
+  });
+
+  it("links to /check-email when the email isn't confirmed", async () => {
+    signInAction.mockResolvedValue({
+      status: "error",
+      message:
+        "Confirm your email before logging in. Check your inbox for the link.",
+      unconfirmed: true,
+    });
+
+    const user = userEvent.setup();
+    render(<SignInForm />);
+
+    await goToPasswordStep(user, "person@example.com");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(
-      await screen.findByText("Invalid login credentials"),
-    ).toBeInTheDocument();
+      await screen.findByRole("link", { name: "Resend confirmation email" }),
+    ).toHaveAttribute("href", "/check-email");
+  });
+
+  it("drops the resend link once the email is changed", async () => {
+    signInAction.mockResolvedValue({
+      status: "error",
+      message:
+        "Confirm your email before logging in. Check your inbox for the link.",
+      unconfirmed: true,
+    });
+
+    const user = userEvent.setup();
+    render(<SignInForm />);
+
+    await goToPasswordStep(user, "person@example.com");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("link", { name: "Resend confirmation email" });
+
+    await user.type(screen.getByLabelText("Email"), "x");
+
+    expect(
+      screen.queryByRole("link", { name: "Resend confirmation email" }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps the email value after a failed submission", async () => {
     signInAction.mockResolvedValue({
       status: "error",
-      message: "Invalid login credentials",
+      message: "Incorrect email or password.",
     });
 
     const user = userEvent.setup();
     render(<SignInForm />);
 
-    await user.type(screen.getByLabelText("Email"), "person@example.com");
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await goToPasswordStep(user, "person@example.com");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    await screen.findByText("Invalid login credentials");
+    await screen.findByText("Incorrect email or password.");
 
     expect(screen.getByLabelText("Email")).toHaveValue("person@example.com");
+  });
+
+  it("includes the next value in a hidden field and forwards it to register", async () => {
+    const user = userEvent.setup();
+    render(<SignInForm next="/auth/invite?token=abc" />);
+
+    expect(screen.getByRole("link", { name: "Register" })).toHaveAttribute(
+      "href",
+      `/register?next=${encodeURIComponent("/auth/invite?token=abc")}`,
+    );
+
+    await goToPasswordStep(user);
+
+    expect(document.querySelector('input[name="next"]')).toHaveValue(
+      "/auth/invite?token=abc",
+    );
   });
 
   it("disables the submit button and changes its text while pending", async () => {
@@ -164,7 +272,8 @@ describe("SignInForm", () => {
     const user = userEvent.setup();
     render(<SignInForm />);
 
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await goToPasswordStep(user);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
     const button = screen.getByRole("button", { name: "Signing in..." });
     expect(button).toBeDisabled();
