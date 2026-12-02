@@ -43,15 +43,24 @@ vi.mock("next/navigation", () => ({
 }));
 
 const mockHeaders = new Map<string, string>();
+const setCookie = vi.fn();
 
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({
     get: (key: string) => mockHeaders.get(key.toLowerCase()) ?? null,
   })),
+  cookies: vi.fn(async () => ({ set: setCookie })),
 }));
 
 import { redirect } from "next/navigation";
 import { resendVerificationEmailAction, signInAction, signUpAction } from "./actions";
+
+/** Sign-up now redirects to /check-email on success; these tests only inspect the call. */
+function ignoreRedirect(error: unknown): void {
+  if (!(error instanceof RedirectError)) {
+    throw error;
+  }
+}
 
 function makeFormData(fields: Record<string, string>): FormData {
   const formData = new FormData();
@@ -88,10 +97,15 @@ describe("signInAction", () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  it("returns the backend message on sign-in failure", async () => {
+  it("maps wrong credentials to friendly copy, never the raw Supabase text", async () => {
     signInWithEmail.mockResolvedValue({
       ok: false,
-      error: { type: "backend", message: "Invalid login credentials" },
+      error: {
+        type: "backend",
+        message: "Invalid login credentials",
+        code: "invalid_credentials",
+        status: 400,
+      },
     });
 
     const result = await signInAction(
@@ -101,9 +115,55 @@ describe("signInAction", () => {
 
     expect(result).toEqual({
       status: "error",
-      message: "Invalid login credentials",
+      message: "Incorrect email or password.",
     });
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("flags an unconfirmed email and remembers it for /check-email", async () => {
+    signInWithEmail.mockResolvedValue({
+      ok: false,
+      error: {
+        type: "backend",
+        message: "Email not confirmed",
+        code: "email_not_confirmed",
+        status: 400,
+      },
+    });
+
+    const result = await signInAction(
+      { status: "idle" },
+      makeFormData({ email: "person@example.com", password: "password123" }),
+    );
+
+    expect(result).toEqual({
+      status: "error",
+      message:
+        "Confirm your email before logging in. Check your inbox for the link.",
+      unconfirmed: true,
+    });
+    expect(setCookie).toHaveBeenCalledWith(
+      "fd_pending_email",
+      "person@example.com",
+      expect.objectContaining({ httpOnly: true, path: "/check-email" }),
+    );
+  });
+
+  it("falls back to generic copy for an unknown Supabase error", async () => {
+    signInWithEmail.mockResolvedValue({
+      ok: false,
+      error: { type: "backend", message: "relation \"x\" does not exist" },
+    });
+
+    const result = await signInAction(
+      { status: "idle" },
+      makeFormData({ email: "person@example.com", password: "password123" }),
+    );
+
+    expect(result).toEqual({
+      status: "error",
+      message: "We couldn't log you in. Try again.",
+    });
   });
 
   it("redirects admins to /admin/dashboard", async () => {
@@ -226,26 +286,59 @@ describe("signUpAction", () => {
     });
   });
 
-  it("returns the backend message on sign-up failure", async () => {
+  it("sends an already-registered error to /check-email, like a new address", async () => {
     signUpWithEmail.mockResolvedValue({
       ok: false,
-      error: { type: "backend", message: "User already registered" },
+      error: {
+        type: "backend",
+        message: "User already registered",
+        code: "user_already_exists",
+        status: 422,
+      },
     });
 
-    const result = await signUpAction(
-      { status: "idle" },
-      makeFormData({
-        firstName: "Jane",
-        lastName: "Doe",
-        email: "new@example.com",
-        password: "password123",
-      }),
+    await expect(
+      signUpAction(
+        { status: "idle" },
+        makeFormData({
+          firstName: "Jane",
+          lastName: "Doe",
+          email: "taken@example.com",
+          password: "password123",
+        }),
+      ),
+    ).rejects.toThrow("redirect:/check-email");
+
+    expect(setCookie).toHaveBeenCalledWith(
+      "fd_pending_email",
+      "taken@example.com",
+      expect.objectContaining({ httpOnly: true, path: "/check-email" }),
     );
+  });
 
-    expect(result).toEqual({
-      status: "error",
-      message: "User already registered",
+  it("sends a taken address to /check-email like a new one, so it doesn't reveal the account", async () => {
+    signUpWithEmail.mockResolvedValue({
+      ok: true,
+      data: { user: { id: "user-1", identities: [] }, session: null },
     });
+
+    await expect(
+      signUpAction(
+        { status: "idle" },
+        makeFormData({
+          firstName: "Jane",
+          lastName: "Doe",
+          email: "taken@example.com",
+          password: "password123",
+        }),
+      ),
+    ).rejects.toThrow("redirect:/check-email");
+
+    expect(setCookie).toHaveBeenCalledWith(
+      "fd_pending_email",
+      "taken@example.com",
+      expect.objectContaining({ httpOnly: true, path: "/check-email" }),
+    );
   });
 
   it("passes the names, email, password, and an emailRedirectTo built from the origin header", async () => {
@@ -263,7 +356,7 @@ describe("signUpAction", () => {
         email: "new@example.com",
         password: "password123",
       }),
-    );
+    ).catch(ignoreRedirect);
 
     expect(signUpWithEmail).toHaveBeenCalledWith(
       {
@@ -295,7 +388,7 @@ describe("signUpAction", () => {
         email: "new@example.com",
         password: "password123",
       }),
-    );
+    ).catch(ignoreRedirect);
 
     expect(signUpWithEmail).toHaveBeenCalledWith(expect.anything(), {
       emailRedirectTo:
@@ -318,7 +411,7 @@ describe("signUpAction", () => {
         email: "new@example.com",
         password: "password123",
       }),
-    );
+    ).catch(ignoreRedirect);
 
     expect(signUpWithEmail).toHaveBeenCalledWith(expect.anything(), {
       emailRedirectTo: "http://localhost:3000/auth/callback?next=/dashboard",
@@ -339,7 +432,7 @@ describe("signUpAction", () => {
         email: "new@example.com",
         password: "password123",
       }),
-    );
+    ).catch(ignoreRedirect);
 
     expect(signUpWithEmail).toHaveBeenCalledWith(
       {
@@ -367,7 +460,7 @@ describe("signUpAction", () => {
         email: "new@example.com",
         password: "password123",
       }),
-    );
+    ).catch(ignoreRedirect);
 
     expect(signUpWithEmail).toHaveBeenCalledWith(expect.anything(), undefined);
   });
@@ -388,7 +481,7 @@ describe("signUpAction", () => {
         email: "new@example.com",
         password: "password123",
       }),
-    );
+    ).catch(ignoreRedirect);
 
     expect(signUpWithEmail).toHaveBeenCalledWith(expect.anything(), undefined);
   });
@@ -410,7 +503,7 @@ describe("signUpAction", () => {
         email: "new@example.com",
         password: "password123",
       }),
-    );
+    ).catch(ignoreRedirect);
 
     expect(signUpWithEmail).toHaveBeenCalledWith(expect.anything(), undefined);
   });
@@ -430,7 +523,7 @@ describe("signUpAction", () => {
         email: "new@example.com",
         password: "password123",
       }),
-    );
+    ).catch(ignoreRedirect);
 
     expect(signUpWithEmail).toHaveBeenCalledWith(expect.anything(), undefined);
   });
@@ -456,27 +549,33 @@ describe("signUpAction", () => {
     expect(redirect).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("returns a check-your-email success state when there is no session", async () => {
+  it("remembers the email and redirects to /check-email when there is no session", async () => {
     signUpWithEmail.mockResolvedValue({
       ok: true,
-      data: { user: { id: "user-1" }, session: null },
+      data: {
+        user: { id: "user-1", identities: [{ id: "identity-1" }] },
+        session: null,
+      },
     });
 
-    const result = await signUpAction(
-      { status: "idle" },
-      makeFormData({
-        firstName: "Jane",
-        lastName: "Doe",
-        email: "new@example.com",
-        password: "password123",
-      }),
+    await expect(
+      signUpAction(
+        { status: "idle" },
+        makeFormData({
+          firstName: "Jane",
+          lastName: "Doe",
+          email: "new@example.com",
+          password: "password123",
+        }),
+      ),
+    ).rejects.toThrow("redirect:/check-email");
+
+    expect(setCookie).toHaveBeenCalledWith(
+      "fd_pending_email",
+      "new@example.com",
+      expect.objectContaining({ httpOnly: true, path: "/check-email" }),
     );
-
-    expect(result).toEqual({
-      status: "success",
-      message: "Check your email to confirm your account.",
-    });
-    expect(redirect).not.toHaveBeenCalled();
+    expect(redirect).toHaveBeenCalledWith("/check-email");
   });
 });
 
@@ -531,10 +630,15 @@ describe("resendVerificationEmailAction", () => {
     });
   });
 
-  it("returns the backend message on a rate-limit error", async () => {
+  it("maps a rate-limit error to friendly copy", async () => {
     resendVerificationEmail.mockResolvedValue({
       ok: false,
-      error: { type: "backend", message: "Email rate limit exceeded" },
+      error: {
+        type: "backend",
+        message: "Email rate limit exceeded",
+        code: "over_email_send_rate_limit",
+        status: 429,
+      },
     });
 
     const result = await resendVerificationEmailAction(
@@ -544,7 +648,7 @@ describe("resendVerificationEmailAction", () => {
 
     expect(result).toEqual({
       status: "error",
-      message: "Email rate limit exceeded",
+      message: "Too many attempts. Wait a minute, then try again.",
     });
   });
 

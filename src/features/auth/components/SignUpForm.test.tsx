@@ -14,33 +14,75 @@ beforeEach(() => {
   signUpAction.mockReset();
 });
 
+async function goToDetailsStep(
+  user: ReturnType<typeof userEvent.setup>,
+  email = "",
+) {
+  if (email) {
+    await user.type(screen.getByLabelText("Email"), email);
+  }
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await screen.findByLabelText("Password");
+}
+
 describe("SignUpForm", () => {
-  it("renders the firstName, lastName, email, and password fields", () => {
+  it("starts on the email step with Google sign-up", () => {
     render(<SignUpForm />);
+
+    expect(
+      screen.getByRole("heading", { name: "Create an account" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Sign in with Google" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+  });
+
+  it("links to login and forgot password", () => {
+    render(<SignUpForm />);
+
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+    expect(
+      screen.getByRole("link", { name: "Forgot Password" }),
+    ).toHaveAttribute("href", "/forgot-password");
+  });
+
+  it("renders the firstName, lastName, email, and password fields on the details step", async () => {
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await goToDetailsStep(user, "jane@example.com");
 
     expect(screen.getByLabelText("First name")).toBeInTheDocument();
     expect(screen.getByLabelText("Last name")).toBeInTheDocument();
-    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveValue("jane@example.com");
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Create account" }),
-    ).toBeInTheDocument();
   });
 
-  it("renders the Google sign-in button", () => {
+  it("submits the details to the sign-up action", async () => {
+    signUpAction.mockResolvedValue({ status: "idle" });
+
+    const user = userEvent.setup();
     render(<SignUpForm />);
 
-    expect(
-      screen.getByRole("button", { name: "Continue with Google" }),
-    ).toBeInTheDocument();
-  });
+    await goToDetailsStep(user, "jane@example.com");
+    await user.type(screen.getByLabelText("First name"), "Jane");
+    await user.type(screen.getByLabelText("Last name"), "Doe");
+    await user.type(screen.getByLabelText("Password"), "password123");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
-  it("links to login", () => {
-    render(<SignUpForm />);
-
-    expect(
-      screen.getByRole("link", { name: "Already have an account? Log in" }),
-    ).toHaveAttribute("href", "/login");
+    expect(signUpAction).toHaveBeenCalledTimes(1);
+    const formData = signUpAction.mock.calls[0][1] as FormData;
+    expect(Object.fromEntries(formData)).toMatchObject({
+      firstName: "Jane",
+      lastName: "Doe",
+      email: "jane@example.com",
+      password: "password123",
+    });
   });
 
   it("shows field errors from the returned state", async () => {
@@ -57,7 +99,8 @@ describe("SignUpForm", () => {
     const user = userEvent.setup();
     render(<SignUpForm />);
 
-    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await goToDetailsStep(user);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(
       await screen.findByText("First name is required."),
@@ -80,60 +123,80 @@ describe("SignUpForm", () => {
     );
   });
 
-  it("shows the backend error from the returned state", async () => {
+  it("shows the email-already-used error on the email field", async () => {
     signUpAction.mockResolvedValue({
       status: "error",
-      message: "User already registered",
+      fieldErrors: {
+        email: ["An account with this email already exists. Log in instead."],
+      },
     });
 
     const user = userEvent.setup();
     render(<SignUpForm />);
 
-    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await goToDetailsStep(user, "taken@example.com");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(
-      await screen.findByText("User already registered"),
-    ).toBeInTheDocument();
+    await screen.findByText(
+      "An account with this email already exists. Log in instead.",
+    );
+    expect(screen.getByLabelText("Email")).toHaveAccessibleDescription(
+      "An account with this email already exists. Log in instead.",
+    );
+  });
+
+  it("shows a form-level error from the returned state", async () => {
+    signUpAction.mockResolvedValue({
+      status: "error",
+      message: "Too many attempts. Wait a minute, then try again.",
+    });
+
+    const user = userEvent.setup();
+    render(<SignUpForm />);
+
+    await goToDetailsStep(user);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many attempts. Wait a minute, then try again.",
+    );
   });
 
   it("keeps the name and email values after a failed submission", async () => {
     signUpAction.mockResolvedValue({
       status: "error",
-      message: "User already registered",
+      message: "We couldn't create your account. Try again.",
     });
 
     const user = userEvent.setup();
     render(<SignUpForm />);
 
+    await goToDetailsStep(user, "jane@example.com");
     await user.type(screen.getByLabelText("First name"), "Jane");
     await user.type(screen.getByLabelText("Last name"), "Doe");
-    await user.type(screen.getByLabelText("Email"), "jane@example.com");
-    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    await screen.findByText("User already registered");
+    await screen.findByText("We couldn't create your account. Try again.");
 
     expect(screen.getByLabelText("First name")).toHaveValue("Jane");
     expect(screen.getByLabelText("Last name")).toHaveValue("Doe");
     expect(screen.getByLabelText("Email")).toHaveValue("jane@example.com");
   });
 
-  it("shows the check-your-email message on success", async () => {
-    signUpAction.mockResolvedValue({
-      status: "success",
-      message: "Check your email to confirm your account.",
-    });
-
+  it("includes the next value in a hidden field and forwards it to login", async () => {
     const user = userEvent.setup();
-    render(<SignUpForm />);
+    render(<SignUpForm next="/auth/invite?token=abc" />);
 
-    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute(
+      "href",
+      `/login?next=${encodeURIComponent("/auth/invite?token=abc")}`,
+    );
 
-    expect(
-      await screen.findByText("Check your email to confirm your account."),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Create account" }),
-    ).not.toBeInTheDocument();
+    await goToDetailsStep(user);
+
+    expect(document.querySelector('input[name="next"]')).toHaveValue(
+      "/auth/invite?token=abc",
+    );
   });
 
   it("disables the submit button and changes its text while pending", async () => {
@@ -148,7 +211,8 @@ describe("SignUpForm", () => {
     const user = userEvent.setup();
     render(<SignUpForm />);
 
-    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await goToDetailsStep(user);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
 
     const button = screen.getByRole("button", {
       name: "Creating account...",
