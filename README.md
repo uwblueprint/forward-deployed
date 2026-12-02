@@ -181,6 +181,9 @@ change tables from the Supabase dashboard. New tables and functions start with
 no API access, so each migration grants what it needs. Who can read or change
 what is described in `docs/role-model.md`.
 
+Merged migrations deploy to the hosted database automatically. Setup, and
+what to do when a deploy fails, are in `docs/database-migrations.md`.
+
 See "Local development" above for starting and stopping the local stack.
 
 ```bash
