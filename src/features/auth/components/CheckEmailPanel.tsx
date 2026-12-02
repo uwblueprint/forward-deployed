@@ -15,9 +15,14 @@ import { ResendButton } from "./ResendButton";
  */
 export function CheckEmailPanel({
   email: savedEmail,
+  next,
 }: {
   email: string | null;
+  /** Where to go after confirming (e.g. an invite link); kept on resend and the links below. */
+  next?: string;
 }) {
+  const withNext = (path: string) =>
+    next ? `${path}?next=${encodeURIComponent(next)}` : path;
   const [typedEmail, setTypedEmail] = useState("");
   // An empty saved address counts as unknown, for both the field and the resend.
   const email = savedEmail?.trim() || null;
@@ -63,6 +68,7 @@ export function CheckEmailPanel({
         <ResendButton
           key={resendTo}
           action={resendVerificationEmailAction}
+          next={next}
           email={resendTo}
           label="Resend confirmation email"
           startWithCooldown={Boolean(email)}
@@ -70,11 +76,11 @@ export function CheckEmailPanel({
         <AuthLinks>
           <p className="text-muted-foreground">
             Wrong email?{" "}
-            <Link href="/register" className={authLinkClassName}>
+            <Link href={withNext("/register")} className={authLinkClassName}>
               Sign up again
             </Link>
           </p>
-          <Link href="/login" className={authLinkClassName}>
+          <Link href={withNext("/login")} className={authLinkClassName}>
             Log in
           </Link>
         </AuthLinks>
