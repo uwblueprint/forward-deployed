@@ -53,7 +53,11 @@ vi.mock("next/headers", () => ({
 }));
 
 import { redirect } from "next/navigation";
-import { resendVerificationEmailAction, signInAction, signUpAction } from "./actions";
+import {
+  resendVerificationEmailAction,
+  signInAction,
+  signUpAction,
+} from "./actions";
 
 /** Sign-up now redirects to /check-email on success; these tests only inspect the call. */
 function ignoreRedirect(error: unknown): void {
@@ -152,7 +156,7 @@ describe("signInAction", () => {
   it("falls back to generic copy for an unknown Supabase error", async () => {
     signInWithEmail.mockResolvedValue({
       ok: false,
-      error: { type: "backend", message: "relation \"x\" does not exist" },
+      error: { type: "backend", message: 'relation "x" does not exist' },
     });
 
     const result = await signInAction(
@@ -688,6 +692,28 @@ describe("signUpAction", () => {
     );
     expect(redirect).toHaveBeenCalledWith("/check-email");
   });
+
+  it("keeps a safe next on /check-email so a resend still leads there", async () => {
+    signUpWithEmail.mockResolvedValue({
+      ok: true,
+      data: { user: { id: "user-1", identities: [] }, session: null },
+    });
+
+    await expect(
+      signUpAction(
+        { status: "idle" },
+        makeFormData({
+          firstName: "Jane",
+          lastName: "Doe",
+          email: "new@example.com",
+          password: "password123",
+          next: "/auth/invite?token=abc",
+        }),
+      ),
+    ).rejects.toThrow(
+      "redirect:/check-email?next=%2Fauth%2Finvite%3Ftoken%3Dabc",
+    );
+  });
 });
 
 describe("resendVerificationEmailAction", () => {
@@ -787,7 +813,10 @@ describe("resendVerificationEmailAction", () => {
 
     await resendVerificationEmailAction(
       { status: "idle" },
-      makeFormData({ email: "person@example.com", next: "/auth/invite?token=abc" }),
+      makeFormData({
+        email: "person@example.com",
+        next: "/auth/invite?token=abc",
+      }),
     );
 
     expect(resendVerificationEmail).toHaveBeenCalledWith(
