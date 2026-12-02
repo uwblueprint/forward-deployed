@@ -9,9 +9,9 @@ import type {
   VolunteerRepository,
   VolunteerUpdate,
 } from "../types"
-import { MOCK_EVENTS, MOCK_ORGANIZATIONS, MOCK_USERS, MOCK_VOLUNTEERS } from "./data"
+import { MOCK_EVENTS, MOCK_ORGANIZATIONS, MOCK_USERS, MOCK_VOLUNTEER_AVAILABILITY, MOCK_VOLUNTEERS } from "./data"
 
-export { MOCK_EVENTS, MOCK_ORGANIZATIONS, MOCK_USERS, MOCK_VOLUNTEERS }
+export { MOCK_EVENTS, MOCK_ORGANIZATIONS, MOCK_USERS, MOCK_VOLUNTEER_AVAILABILITY, MOCK_VOLUNTEERS }
 
 /** How long every mock call takes, to imitate a network round trip. */
 export const MOCK_LATENCY_MS = 200
@@ -39,6 +39,12 @@ export class MockVolunteerRepository implements VolunteerRepository {
       return {
         ...copy(volunteer),
         user: user ? { first_name: user.first_name, last_name: user.last_name, email: user.email } : null,
+        availability: copy(
+          MOCK_VOLUNTEER_AVAILABILITY.filter((a) => a.volunteer_id === volunteer.id).map(({ weekday, shift }) => ({
+            weekday,
+            shift,
+          }))
+        ),
       }
     })
   }
@@ -58,8 +64,6 @@ export class MockVolunteerRepository implements VolunteerRepository {
       status: "pending",
       phone: null,
       location: null,
-      availability_days: [],
-      shift_preference: null,
       skills: [],
       emergency_contact_name: null,
       emergency_contact_phone: null,

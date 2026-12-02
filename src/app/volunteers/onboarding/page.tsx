@@ -1,52 +1,73 @@
 import { Suspense } from "react"
 
-import { VolunteerOnboardingWizard } from "@/features/volunteers"
+import {
+  ApplicationStatusScreen,
+  getApplicationQuestionsAction,
+  getApplicationStatusAction,
+  loadDraftAction,
+  splitOnboardingDraft,
+  VolunteerOnboardingWizard,
+} from "@/features/volunteers"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 /**
- * first_name/last_name are collected at registration (#19) and read here
- * only to display read-only in the wizard - this page isn't auth-gated yet,
- * so a signed-out visit just renders the wizard with a blank display name.
- *
  * Reads cookies() (via the Supabase client) and can't be statically
  * prerendered, so it's isolated in its own component behind <Suspense>,
  * same pattern as RequireSession/VolunteerDashboard elsewhere in the app.
+ *
+ * A signed-out visit renders the wizard with blank display fields and no
+ * volunteer id - submitting then fails with the wizard's own
+ * "session has expired" message, same as the rest of this page's not-yet
+ * auth-gated behavior.
  */
-async function OnboardingWizardWithDisplayName() {
+async function OnboardingContent() {
   const supabase = await createServerSupabaseClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
-  let firstName = ""
-  let lastName = ""
-  if (user) {
-    const { data: profile } = await supabase
-      .from("users")
-      .select("first_name, last_name")
-      .eq("id", user.id)
-      .maybeSingle()
-    firstName = profile?.first_name ?? ""
-    lastName = profile?.last_name ?? ""
+  const status = await getApplicationStatusAction()
+  if (status.ok && status.data) {
+    return <ApplicationStatusScreen status={status.data} />
   }
 
-  return <VolunteerOnboardingWizard displayFirstName={firstName} displayLastName={lastName} />
+  let firstName = ""
+  let lastName = ""
+  let email = ""
+  let volunteerId: string | null = null
+  if (user) {
+    const [{ data: profile }, { data: volunteer }] = await Promise.all([
+      supabase.from("users").select("first_name, last_name, email").eq("id", user.id).maybeSingle(),
+      supabase.from("volunteers").select("id").eq("user_id", user.id).maybeSingle(),
+    ])
+    firstName = profile?.first_name ?? ""
+    lastName = profile?.last_name ?? ""
+    email = profile?.email ?? ""
+    volunteerId = volunteer?.id ?? null
+  }
+
+  const [questionsResult, draftResult] = await Promise.all([getApplicationQuestionsAction(), loadDraftAction()])
+  const questions = questionsResult.ok ? questionsResult.data : []
+  const draft = draftResult.ok && draftResult.data ? splitOnboardingDraft(draftResult.data.responses) : null
+
+  return (
+    <VolunteerOnboardingWizard
+      displayFirstName={firstName}
+      displayLastName={lastName}
+      displayEmail={email}
+      initialVolunteerId={volunteerId}
+      questions={questions}
+      initialDraft={draft}
+    />
+  )
 }
 
 export default function VolunteerOnboardingPage() {
   return (
     <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-16">
-      <h1 className="text-2xl font-semibold tracking-tight">Volunteer onboarding</h1>
-      <p className="mt-2 max-w-xl text-muted-foreground">
-        Unstyled structure for review - navigation, validation, and draft recovery only. Visual
-        design comes later. Submitting requires a signed-in session; this page isn&apos;t
-        auth-gated yet.
-      </p>
-      <div className="mt-8">
-        <Suspense>
-          <OnboardingWizardWithDisplayName />
-        </Suspense>
-      </div>
+      <Suspense>
+        <OnboardingContent />
+      </Suspense>
     </div>
   )
 }

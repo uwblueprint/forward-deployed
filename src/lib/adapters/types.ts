@@ -12,21 +12,26 @@ export type Membership = Pick<Tables<"memberships">, "organization_id" | "role">
 export type User = Tables<"users"> & { membership: Membership | null }
 
 export type Volunteer = Tables<"volunteers">
-/** A volunteer with their name and email from users; null if RLS hides the user row. */
+/** One cell of the availability grid - a day x shift pair a volunteer picked. */
+export type VolunteerAvailabilitySlot = Pick<Tables<"volunteer_availability">, "weekday" | "shift">
+/** A volunteer with their name and email from users, and their availability grid.
+ * user is null if RLS hides the user row. */
 export type VolunteerWithUser = Volunteer & {
   user: Pick<Tables<"users">, "first_name" | "last_name" | "email"> | null
+  availability: VolunteerAvailabilitySlot[]
 }
 /** An event row, plus registration_count (spots taken), a computed column. */
 export type Event = Tables<"events">
 
 // The columns the API's grants let a signed-in user write. Any non-null
 // consent_accepted_at records consent; the database sets the time.
+// Availability isn't here: it lives in public.volunteer_availability, a
+// separate table (one row per selected day x shift cell), not a column on
+// volunteers.
 type VolunteerProfile = Pick<
   TablesInsert<"volunteers">,
   | "phone"
   | "location"
-  | "availability_days"
-  | "shift_preference"
   | "skills"
   | "emergency_contact_name"
   | "emergency_contact_phone"

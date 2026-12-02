@@ -7,7 +7,7 @@ import { MOCK_VOLUNTEERS } from "@/lib/adapters/mock"
 import { VolunteerList } from "./VolunteerList"
 
 function volunteer(fields: Partial<VolunteerWithUser>): VolunteerWithUser {
-  return { ...MOCK_VOLUNTEERS[0], user: null, ...fields }
+  return { ...MOCK_VOLUNTEERS[0], user: null, availability: [], ...fields }
 }
 
 const volunteers: VolunteerWithUser[] = [
@@ -15,7 +15,10 @@ const volunteers: VolunteerWithUser[] = [
     id: "v1",
     status: "approved",
     location: "Kitchener, ON",
-    availability_days: ["wednesday", "monday"],
+    availability: [
+      { weekday: "wednesday", shift: "morning" },
+      { weekday: "monday", shift: "afternoon" },
+    ],
     skills: ["Driving", "First aid"],
     created_at: "2026-10-01T12:00:00.000Z",
     user: { first_name: "Zara", last_name: "Ali", email: "zara@example.com" },
@@ -24,7 +27,7 @@ const volunteers: VolunteerWithUser[] = [
     id: "v2",
     status: "pending",
     location: null,
-    availability_days: [],
+    availability: [],
     skills: [],
     user: { first_name: "Maya", last_name: "Chen", email: "maya@example.com" },
   }),
@@ -57,7 +60,7 @@ describe("VolunteerList", () => {
       "zara@example.com",
       "Approved",
       "Kitchener, ON",
-      "Mon, Wed", // week order, not stored order
+      "Mon PM, Wed AM", // week order, not stored order
       "Driving, First aid",
       "Oct 1, 2026",
     ])

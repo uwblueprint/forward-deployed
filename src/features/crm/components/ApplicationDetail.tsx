@@ -1,5 +1,6 @@
 import Link from "next/link"
 
+import { summarizeAvailability } from "@/components/common/availability-grid"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
@@ -105,8 +106,7 @@ export function ApplicationDetail({ application }: ApplicationDetailProps) {
               <Detail label="Email">{volunteer.user?.email}</Detail>
               <Detail label="Phone">{volunteer.phone}</Detail>
               <Detail label="Location">{volunteer.location}</Detail>
-              <Detail label="Availability">{volunteer.availability_days.map(capitalize).join(", ")}</Detail>
-              <Detail label="Shift">{volunteer.shift_preference && capitalize(volunteer.shift_preference)}</Detail>
+              <Detail label="Availability">{summarizeAvailability(volunteer.availability)}</Detail>
               <Detail label="Skills">{volunteer.skills.join(", ")}</Detail>
               <Detail label="Emergency contact">
                 {[

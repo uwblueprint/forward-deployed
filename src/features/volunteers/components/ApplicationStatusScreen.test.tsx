@@ -1,0 +1,41 @@
+import { render, screen } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
+
+import type { ApplicationStatus } from "../api/applicationStatus"
+import { ApplicationStatusScreen } from "./ApplicationStatusScreen"
+
+const base: ApplicationStatus = {
+  id: "a1",
+  status: "pending",
+  applicantMessage: null,
+  submittedAt: "2026-10-02T12:00:00Z",
+}
+
+describe("ApplicationStatusScreen", () => {
+  it("shows the pending state with the submitted date", () => {
+    render(<ApplicationStatusScreen status={base} />)
+
+    expect(screen.getByText("Your Application is in Review")).toBeInTheDocument()
+    expect(screen.getByText("Oct 2, 2026")).toBeInTheDocument()
+  })
+
+  it("shows the approved state with a link to the dashboard", () => {
+    render(<ApplicationStatusScreen status={{ ...base, status: "approved" }} />)
+
+    expect(screen.getByText("You're in!")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Go to Dashboard" })).toHaveAttribute("href", "/dashboard")
+  })
+
+  it("shows the rejected state with the applicant message", () => {
+    render(<ApplicationStatusScreen status={{ ...base, status: "rejected", applicantMessage: "Not this season" }} />)
+
+    expect(screen.getByText("Your Application Wasn't Successful")).toBeInTheDocument()
+    expect(screen.getByText("Not this season")).toBeInTheDocument()
+  })
+
+  it("omits the message paragraph when a rejection has none", () => {
+    render(<ApplicationStatusScreen status={{ ...base, status: "rejected", applicantMessage: null }} />)
+
+    expect(screen.getByText("Your Application Wasn't Successful")).toBeInTheDocument()
+  })
+})

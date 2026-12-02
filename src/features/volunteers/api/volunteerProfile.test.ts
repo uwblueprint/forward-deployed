@@ -7,6 +7,8 @@ const {
   mockUpdate,
   mockUpdateEq,
   mockUpdateMaybeSingle,
+  mockAvailabilityDeleteEq,
+  mockAvailabilityInsert,
 } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
   mockFrom: vi.fn(),
@@ -14,6 +16,8 @@ const {
   mockUpdate: vi.fn(),
   mockUpdateEq: vi.fn(),
   mockUpdateMaybeSingle: vi.fn(),
+  mockAvailabilityDeleteEq: vi.fn(),
+  mockAvailabilityInsert: vi.fn(),
 }))
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -30,6 +34,12 @@ vi.mock("@/lib/supabase/server", () => ({
           })),
         }
       }
+      if (table === "volunteer_availability") {
+        return {
+          delete: () => ({ eq: mockAvailabilityDeleteEq }),
+          insert: mockAvailabilityInsert,
+        }
+      }
       throw new Error(`unexpected table: ${table}`)
     }),
   })),
@@ -41,8 +51,7 @@ const user = { id: "user-1", email: "person@example.com" }
 const validPayload = {
   phone: "555-123-4567",
   location: "Waterloo",
-  weekdays: ["monday"],
-  shiftPreference: "morning",
+  availability: [{ weekday: "monday", shift: "morning" }],
   skills: ["First aid"],
   emergencyContactName: "Jamie",
   emergencyContactPhone: "555-987-6543",
@@ -51,6 +60,8 @@ const validPayload = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mockAvailabilityDeleteEq.mockResolvedValue({ error: null })
+  mockAvailabilityInsert.mockResolvedValue({ error: null })
 })
 
 describe("updateVolunteerProfile", () => {
@@ -90,8 +101,6 @@ describe("updateVolunteerProfile", () => {
     expect(mockUpdate).toHaveBeenCalledWith({
       phone: "555-123-4567",
       location: "Waterloo",
-      availability_days: ["monday"],
-      shift_preference: "morning",
       skills: ["First aid"],
       emergency_contact_name: "Jamie",
       emergency_contact_phone: "555-987-6543",
@@ -100,6 +109,37 @@ describe("updateVolunteerProfile", () => {
     const sentColumns = Object.keys(mockUpdate.mock.calls[0][0])
     expect(sentColumns).not.toContain("status")
     expect(sentColumns).not.toContain("consent_accepted_at")
+    expect(sentColumns).not.toContain("availability_days")
+    expect(sentColumns).not.toContain("shift_preference")
+  })
+
+  it("replaces the availability grid wholesale: deletes the old rows, then inserts the new selection", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "30000000-0000-4000-8000-0000000000a1" }, error: null })
+
+    await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", {
+      ...validPayload,
+      availability: [
+        { weekday: "saturday", shift: "morning" },
+        { weekday: "tuesday", shift: "evening" },
+      ],
+    })
+
+    expect(mockAvailabilityDeleteEq).toHaveBeenCalledWith("volunteer_id", "30000000-0000-4000-8000-0000000000a1")
+    expect(mockAvailabilityInsert).toHaveBeenCalledWith([
+      { volunteer_id: "30000000-0000-4000-8000-0000000000a1", weekday: "saturday", shift: "morning" },
+      { volunteer_id: "30000000-0000-4000-8000-0000000000a1", weekday: "tuesday", shift: "evening" },
+    ])
+  })
+
+  it("doesn't touch availability at all when the volunteers row update fails (not-found)", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: null })
+
+    await updateVolunteerProfile("30000000-0000-4000-8000-0000000000b2", validPayload)
+
+    expect(mockAvailabilityDeleteEq).not.toHaveBeenCalled()
+    expect(mockAvailabilityInsert).not.toHaveBeenCalled()
   })
 
   it("returns not-found when RLS filters the row out (not self, not staff-in-org, or missing)", async () => {
@@ -111,9 +151,19 @@ describe("updateVolunteerProfile", () => {
     expect(result).toEqual({ ok: false, error: { type: "not-found" } })
   })
 
-  it("returns a backend error on query failure", async () => {
+  it("returns a backend error when the profile update query fails", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
     mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: { message: "boom" } })
+
+    const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", validPayload)
+
+    expect(result).toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+  })
+
+  it("returns a backend error when replacing availability fails", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "30000000-0000-4000-8000-0000000000a1" }, error: null })
+    mockAvailabilityInsert.mockResolvedValue({ error: { message: "boom" } })
 
     const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", validPayload)
 

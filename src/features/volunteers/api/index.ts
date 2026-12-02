@@ -1,5 +1,6 @@
 export {
   deleteDraftAction,
+  getApplicationQuestionsAction,
   getApplicationStatusAction,
   loadDraftAction,
   saveDraftAction,

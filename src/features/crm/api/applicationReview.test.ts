@@ -60,7 +60,7 @@ const volunteer = {
   user_id: "u-ana",
   organization_id: "org1",
   phone: "555-0100",
-  availability_days: ["monday"],
+  availability: [{ weekday: "monday", shift: "morning" }],
   skills: ["Cooking"],
   user: person("Ana"),
 }

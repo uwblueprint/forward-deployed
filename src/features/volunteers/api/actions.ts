@@ -4,8 +4,13 @@ import { deleteDraft, loadDraft, saveDraft } from "./applicationDrafts"
 import type { ApplicationDraft, ApplicationDraftResult } from "./applicationDrafts"
 import { submitVolunteerApplication } from "./applications"
 import type { VolunteerApplicationResult } from "./applications"
-import { getApplicationStatus } from "./applicationStatus"
-import type { ApplicationStatus, ApplicationStatusResult } from "./applicationStatus"
+import { getApplicationQuestions, getApplicationStatus } from "./applicationStatus"
+import type {
+  ApplicationQuestionsResult,
+  ApplicationStatus,
+  ApplicationStatusResult,
+} from "./applicationStatus"
+import type { CustomField } from "@/lib/customFieldAnswers"
 import { updateUserName } from "./userName"
 import type { UserNameResult } from "./userName"
 import { getVolunteerDetails } from "./volunteerDetails"
@@ -19,7 +24,7 @@ import type { UserName } from "../schemas/volunteerSchema"
 /** Server Action wrapper so the Client Component form can call this directly. */
 export async function submitVolunteerOnboardingAction(
   input: unknown
-): Promise<VolunteerOnboardingResult<null>> {
+): Promise<VolunteerOnboardingResult<{ id: string }>> {
   return submitVolunteerOnboarding(input)
 }
 
@@ -29,9 +34,10 @@ export async function submitVolunteerOnboardingAction(
  * doc comment.
  */
 export async function submitVolunteerApplicationAction(
-  responses: unknown = {}
+  responses: unknown = {},
+  resumePath?: unknown
 ): Promise<VolunteerApplicationResult<{ id: string }>> {
-  return submitVolunteerApplication(responses)
+  return submitVolunteerApplication(responses, resumePath)
 }
 
 /**
@@ -42,6 +48,11 @@ export async function getApplicationStatusAction(): Promise<
   ApplicationStatusResult<ApplicationStatus | null>
 > {
   return getApplicationStatus()
+}
+
+/** Server Action wrapper so a Client or Server Component can call this directly. */
+export async function getApplicationQuestionsAction(): Promise<ApplicationQuestionsResult<CustomField[]>> {
+  return getApplicationQuestions()
 }
 
 /**

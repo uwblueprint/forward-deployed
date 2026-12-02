@@ -86,7 +86,7 @@ describe("getEventRegistrations", () => {
       [
         "select",
         [
-          "id, event_id, status, attendance_status, custom_responses, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email))",
+          "id, event_id, status, attendance_status, custom_responses, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))",
         ],
       ],
       ["eq", ["event_id", EVENT_ID]],

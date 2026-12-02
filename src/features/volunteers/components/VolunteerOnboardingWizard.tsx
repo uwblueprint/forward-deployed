@@ -1,78 +1,66 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 
+import { AvailabilityGrid } from "@/components/common/availability-grid"
+import { CustomFieldQuestions, toCustomFieldAnswers } from "@/components/common/custom-fields"
+import type { QuestionValues } from "@/components/common/custom-fields"
 import { clearDraft, useMultiStepWizard } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import type { CustomField } from "@/lib/customFieldAnswers"
+import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
+import type { Json } from "@/lib/supabase/database.types"
 
-import { submitVolunteerOnboardingAction } from "../api/actions"
+import { deleteDraftAction, saveDraftAction, submitVolunteerApplicationAction, submitVolunteerOnboardingAction } from "../api/actions"
 import {
-  SHIFTS,
-  WEEKDAYS,
-  volunteerOnboardingStepSchemas,
+  availabilitySchema,
+  consentSchema,
+  personalDetailsSchema,
+  resumeSchema,
   type Availability,
+  type Consent,
   type PersonalDetails,
-  type VolunteerOnboardingPayload,
-  type VolunteerOnboardingStepThree,
 } from "../schemas/volunteerSchema"
+import { ResumeUpload } from "./ResumeUpload"
 
 /** Draft storage key. Fixed per-form, not per-user - no auth-scoped formId needed here. */
 const FORM_ID = "volunteer-onboarding"
 
 /**
- * Placeholder skill options for the unstyled structure built in this ticket.
- * The schema itself only requires a non-empty string array - this fixed
- * list is a UI-only stand-in until Flora's hi-fi defines the real taxonomy.
+ * The server-backed application draft (src/features/volunteers/api/applicationDrafts.ts)
+ * stores one `responses` JSON blob. The in-progress resume path is kept in
+ * the same blob under this key, since it's otherwise just another piece of
+ * not-yet-submitted application state - `toCustomFieldAnswers`/
+ * `validateCustomFieldAnswers` only ever read keys that match a real
+ * `custom_fields.id` (a uuid), so this fixed, non-uuid key is always ignored
+ * by both, and never reaches `submitVolunteerApplication`'s payload.
  */
-const SKILL_OPTIONS = [
-  "First aid",
-  "Event setup",
-  "Driving",
-  "Translation",
-  "Mentoring",
-  "Fundraising",
-] as const
+const RESUME_DRAFT_KEY = "__resumePath"
 
-/**
- * Step 3's in-progress draft shape. `VolunteerOnboardingStepThree` (the
- * schema's inferred output type) types `agreedToTerms` as the literal
- * `true`, because that's the only value a *valid* payload can hold - but
- * the draft being actively edited must be able to represent "not yet
- * agreed" as `false` too, before the user checks the box. Validation still
- * goes through the real `stepThreeSchema`; only the in-progress draft's
- * type is widened here.
- */
-type StepThreeDraft = Omit<Partial<VolunteerOnboardingStepThree>, "agreedToTerms"> & {
-  agreedToTerms?: boolean
+export interface VolunteerOnboardingDraft {
+  responses: QuestionValues
+  resumePath: string | null
 }
 
-/**
- * Empty-but-present defaults for every field, keyed by step. Zod checks a
- * field's base type before its `.min()`/`.length()` refinements, so an
- * untouched `undefined` field fails with a generic "expected string,
- * received undefined" instead of our descriptive message - seeding real
- * empty values (`""`, `[]`) up front means every validation error a user
- * sees is the friendly one defined in volunteerSchema.ts.
- */
+/** Unpacks a loaded application_drafts row into question answers and the in-progress resume path. */
+export function splitOnboardingDraft(responses: Record<string, Json>): VolunteerOnboardingDraft {
+  const { [RESUME_DRAFT_KEY]: resume, ...answers } = responses
+  return {
+    responses: answers as QuestionValues,
+    resumePath: typeof resume === "string" ? resume : null,
+  }
+}
+
 const INITIAL_STEP_VALUES: unknown[] = [
   { phone: "", location: "" },
-  { weekdays: [], shiftPreference: "" },
-  {
-    skills: [],
-    emergencyContactName: "",
-    emergencyContactPhone: "",
-    emergencyContactRelationship: "",
-    agreedToTerms: false,
-  },
+  { availability: [] },
+  { resumePath: "" },
+  { agreedToTerms: false },
 ]
 
 function FieldError({ id, message }: { id?: string; message?: string }) {
@@ -88,50 +76,87 @@ function errorId(name: string): string {
   return `${name}-error`
 }
 
-/**
- * Independent three-step volunteer onboarding form.
- *
- * Unstyled structure only (bare primitives, minimal layout) - navigation,
- * validation, and draft persistence come from useMultiStepWizard; field
- * shapes come from the volunteer schemas. Submission writes to Supabase via
- * a Server Action for the current authenticated user (see
- * src/features/volunteers/api/volunteers.ts).
- *
- * `displayFirstName`/`displayLastName` are already-saved values from
- * registration (#19), passed down by the server component so this form can
- * show them as a prefilled, read-only display rather than asking the
- * volunteer to type their name again.
- */
+const STEP_LABELS = ["Basic Info", "Availability", "Questions", "Review"]
+
+function Stepper({ currentStepIndex }: { currentStepIndex: number }) {
+  return (
+    <ol className="flex flex-wrap gap-4 border-b border-border pb-4 text-sm">
+      {STEP_LABELS.map((label, index) => (
+        <li
+          key={label}
+          className={
+            index === currentStepIndex
+              ? "font-medium text-foreground"
+              : index < currentStepIndex
+                ? "text-muted-foreground"
+                : "text-muted-foreground/60"
+          }
+        >
+          {index + 1}. {label}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 export interface VolunteerOnboardingWizardProps {
   displayFirstName?: string
   displayLastName?: string
+  displayEmail?: string
+  /** Already created in an earlier visit, or null for a brand-new applicant. */
+  initialVolunteerId?: string | null
+  /** The caller's organization's application questions. */
+  questions?: CustomField[]
+  /** A previously saved in-progress draft of the Questions step, if any. */
+  initialDraft?: VolunteerOnboardingDraft | null
 }
 
+/**
+ * The FOR-105 onboarding wizard: Basic Info, Availability, Questions,
+ * Review. Creating the volunteer profile (Basic Info + Availability) and
+ * submitting the application (Questions + Review) are two separate backend
+ * calls - the resume uploaded on the Questions step needs an actual
+ * volunteer_id to write under (see the `resumes` bucket's storage
+ * policies), so the profile is created as soon as Availability validates,
+ * before Questions ever renders.
+ *
+ * After a successful submission this calls `router.refresh()` rather than
+ * rendering its own "submitted" state - the server page re-reads
+ * `getApplicationStatus()` and renders the status screen instead, the same
+ * one a returning visitor with an existing application sees.
+ */
 export function VolunteerOnboardingWizard({
   displayFirstName = "",
   displayLastName = "",
+  displayEmail = "",
+  initialVolunteerId = null,
+  questions = [],
+  initialDraft = null,
 }: VolunteerOnboardingWizardProps = {}) {
+  const router = useRouter()
   const wizard = useMultiStepWizard({
-    totalSteps: 3,
+    totalSteps: 4,
+    initialStep: initialVolunteerId ? 2 : 0,
     formId: FORM_ID,
-    stepSchemas: volunteerOnboardingStepSchemas,
+    stepSchemas: [personalDetailsSchema, availabilitySchema, resumeSchema, consentSchema],
     initialValues: INITIAL_STEP_VALUES,
   })
-  const [submittedPayload, setSubmittedPayload] = useState<VolunteerOnboardingPayload | null>(
-    null
-  )
-  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const [volunteerId, setVolunteerId] = useState(initialVolunteerId)
+  const [questionValues, setQuestionValues] = useState<QuestionValues>(initialDraft?.responses ?? {})
+  const [questionErrors, setQuestionErrors] = useState<Record<string, string[]>>({})
+  const [resumePath, setResumePath] = useState<string | null>(initialDraft?.resumePath ?? null)
+  const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   const personalDetails = (wizard.values[0] ?? {}) as Partial<PersonalDetails>
   const availability = (wizard.values[1] ?? {}) as Partial<Availability>
-  const stepThree = (wizard.values[2] ?? {}) as StepThreeDraft
+  const consent = (wizard.values[3] ?? {}) as Partial<Consent>
 
   function fieldError(name: string): string | undefined {
     return wizard.errors?.[name]
   }
 
-  /** The id of a field's error message, only when it currently has one - so aria-describedby never points at an absent element. */
   function describedBy(name: string): string | undefined {
     return fieldError(name) ? errorId(name) : undefined
   }
@@ -140,117 +165,152 @@ export function VolunteerOnboardingWizard({
     wizard.setStepValue(0, { ...personalDetails, ...patch })
   }
 
-  function updateAvailability(patch: Partial<Availability>) {
-    wizard.setStepValue(1, { ...availability, ...patch })
+  function updateResumePath(path: string | null) {
+    setResumePath(path)
+    wizard.setStepValue(2, { resumePath: path ?? "" })
   }
 
-  function updateStepThree(patch: Partial<StepThreeDraft>) {
-    wizard.setStepValue(2, { ...stepThree, ...patch })
+  async function handleBasicInfoNext() {
+    wizard.next()
   }
 
-  function toggleWeekday(day: (typeof WEEKDAYS)[number]) {
-    const current = availability.weekdays ?? []
-    const next = current.includes(day) ? current.filter((d) => d !== day) : [...current, day]
-    updateAvailability({ weekdays: next })
-  }
-
-  function toggleSkill(skill: string) {
-    const current = stepThree.skills ?? []
-    const next = current.includes(skill) ? current.filter((s) => s !== skill) : [...current, skill]
-    updateStepThree({ skills: next })
-  }
-
-  async function handleSubmitStep() {
-    const result = wizard.next()
-    if (!wizard.isLastStep || !result.success) return
-
-    // result.data is next()'s own validated (and schema-transformed) step 3
-    // output - using it directly means this never has to re-run stepThreeSchema
-    // itself and risk disagreeing with what the hook just accepted.
-    const payload: VolunteerOnboardingPayload = {
-      ...(personalDetails as PersonalDetails),
-      ...(availability as Availability),
-      ...(result.data as VolunteerOnboardingStepThree),
+  /** Creates the volunteer profile (if it doesn't already exist) before moving on to Questions. */
+  async function handleAvailabilityNext() {
+    if (volunteerId) {
+      wizard.next()
+      return
     }
 
-    const genericError = "Something went wrong submitting your onboarding form. Please try again."
+    const parsed = availabilitySchema.safeParse(availability)
+    if (!parsed.success) {
+      wizard.next()
+      return
+    }
 
     setSubmitError(null)
-    setIsSubmitting(true)
+    setSubmitting(true)
     try {
-      const submission = await submitVolunteerOnboardingAction(payload)
+      const result = await submitVolunteerOnboardingAction({ ...personalDetails, ...parsed.data })
+      if (!result.ok) {
+        setSubmitError(
+          result.error.type === "unauthenticated"
+            ? "Your session has expired. Sign in again to finish onboarding."
+            : "Something went wrong saving your details. Please try again."
+        )
+        return
+      }
+      setVolunteerId(result.data.id)
+      wizard.next()
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  /** Validates the organization's custom questions (dynamic, not a static schema) alongside the fixed resume field. */
+  function handleQuestionsNext() {
+    const answers = toCustomFieldAnswers(questions, questionValues)
+    const validated = validateCustomFieldAnswers(questions, answers)
+    setQuestionErrors(validated.ok ? {} : validated.fieldErrors)
+
+    // Always runs, so a missing resume and a missing answer both show up
+    // together rather than one hiding behind the other.
+    const result = wizard.next()
+    if (!validated.ok || !result.success) return
+
+    void saveDraftAction({ ...answers, [RESUME_DRAFT_KEY]: resumePath ?? "" })
+  }
+
+  async function handleSubmit() {
+    const result = wizard.next()
+    if (!result.success) return
+
+    const answers = toCustomFieldAnswers(questions, questionValues)
+    const genericError = "Something went wrong submitting your application. Please try again."
+
+    setSubmitError(null)
+    setSubmitting(true)
+    try {
+      const submission = await submitVolunteerApplicationAction(answers, resumePath ?? undefined)
       if (!submission.ok) {
         setSubmitError(
           submission.error.type === "unauthenticated"
-            ? "Your session has expired. Please sign in again to finish onboarding."
-            : genericError
+            ? "Your session has expired. Sign in again to submit."
+            : submission.error.type === "duplicate"
+              ? "You already have an application being reviewed."
+              : submission.error.type === "not-eligible"
+                ? "You're not eligible to apply right now."
+                : genericError
         )
         return
       }
 
       clearDraft(FORM_ID)
-      setSubmittedPayload(payload)
+      await deleteDraftAction()
+      router.refresh()
     } catch {
-      // The Server Action rejected outright (network failure, an infra error
-      // thrown before it could even return {ok: false}, etc.) rather than
-      // resolving with a structured error - without this, that case fell
-      // through as a silent unhandled rejection: the button reset but
-      // nothing told the user their submission didn't go through.
       setSubmitError(genericError)
     } finally {
-      setIsSubmitting(false)
+      setSubmitting(false)
     }
   }
 
-  if (submittedPayload) {
-    return (
-      <div className="flex max-w-md flex-col gap-4">
-        <h2 className="text-lg font-semibold">You&apos;re all set!</h2>
-        <p className="text-sm text-muted-foreground">
-          Thanks for signing up to volunteer. Here&apos;s what we recorded:
-        </p>
-        <pre className="overflow-auto rounded-lg border border-border bg-muted p-3 text-xs">
-          {JSON.stringify(submittedPayload, null, 2)}
-        </pre>
-      </div>
-    )
+  function handleContinue() {
+    if (wizard.currentStepIndex === 0) void handleBasicInfoNext()
+    else if (wizard.currentStepIndex === 1) void handleAvailabilityNext()
+    else if (wizard.currentStepIndex === 2) handleQuestionsNext()
+    else void handleSubmit()
   }
+
+  const continueLabel = submitting
+    ? wizard.isLastStep
+      ? "Submitting…"
+      : "Saving…"
+    : wizard.isLastStep
+      ? "Submit"
+      : "Continue"
 
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        void handleSubmitStep()
+        handleContinue()
       }}
-      className="flex max-w-md flex-col gap-6"
+      className="flex max-w-2xl flex-col gap-6"
     >
-      <p className="text-sm text-muted-foreground">
-        Step {wizard.currentStepIndex + 1} of {wizard.totalSteps}
-      </p>
+      <Stepper currentStepIndex={wizard.currentStepIndex} />
 
       {wizard.currentStepIndex === 0 && (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="firstName">First name</Label>
-            <Input id="firstName" value={displayFirstName} readOnly aria-readonly="true" />
+          <div>
+            <h2 className="text-xl font-semibold">Basic Info</h2>
+            <p className="text-sm text-muted-foreground">Tell us a bit about yourself and how you&apos;d like to help.</p>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="lastName">Last name</Label>
-            <Input id="lastName" value={displayLastName} readOnly aria-readonly="true" />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="phone">Phone</Label>
-            <Input
-              id="phone"
-              type="tel"
-              value={personalDetails.phone ?? ""}
-              onChange={(event) => updatePersonalDetails({ phone: event.target.value })}
-              aria-invalid={Boolean(fieldError("phone"))}
-              aria-describedby={describedBy("phone")}
-            />
-            <FieldError id={errorId("phone")} message={fieldError("phone")} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="firstName">First name</Label>
+              <Input id="firstName" value={displayFirstName} readOnly aria-readonly="true" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="lastName">Last name</Label>
+              <Input id="lastName" value={displayLastName} readOnly aria-readonly="true" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" value={displayEmail} readOnly aria-readonly="true" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="phone">Phone number</Label>
+              <Input
+                id="phone"
+                type="tel"
+                value={personalDetails.phone ?? ""}
+                onChange={(event) => updatePersonalDetails({ phone: event.target.value })}
+                aria-invalid={Boolean(fieldError("phone"))}
+                aria-describedby={describedBy("phone")}
+              />
+              <FieldError id={errorId("phone")} message={fieldError("phone")} />
+            </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -269,135 +329,155 @@ export function VolunteerOnboardingWizard({
 
       {wizard.currentStepIndex === 1 && (
         <div className="flex flex-col gap-4">
+          <div>
+            <h2 className="text-xl font-semibold">Availability</h2>
+            <p className="text-sm text-muted-foreground">Let us know when you&apos;re available to help.</p>
+          </div>
+
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium">Available weekdays</legend>
-            <div className="flex flex-wrap gap-3">
-              {WEEKDAYS.map((day) => (
-                <label key={day} className="flex items-center gap-1.5 text-sm capitalize">
-                  <input
-                    type="checkbox"
-                    checked={availability.weekdays?.includes(day) ?? false}
-                    onChange={() => toggleWeekday(day)}
-                    aria-describedby={describedBy("weekdays")}
-                  />
-                  {day}
-                </label>
-              ))}
-            </div>
-            <FieldError id={errorId("weekdays")} message={fieldError("weekdays")} />
+            <legend className="text-sm font-medium">
+              Weekly availability
+              <span aria-hidden className="text-destructive">
+                *
+              </span>
+            </legend>
+            <p className="text-sm text-muted-foreground">Select the slots where you are free on a weekly basis.</p>
+            <AvailabilityGrid
+              value={availability.availability ?? []}
+              onChange={(value) => wizard.setStepValue(1, { availability: value })}
+              aria-describedby={describedBy("availability")}
+            />
+            <FieldError id={errorId("availability")} message={fieldError("availability")} />
           </fieldset>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="shiftPreference">Shift preference</Label>
-            <Select
-              value={availability.shiftPreference ?? ""}
-              onValueChange={(value) =>
-                updateAvailability({ shiftPreference: value as Availability["shiftPreference"] })
-              }
-            >
-              <SelectTrigger
-                id="shiftPreference"
-                className="w-full"
-                aria-describedby={describedBy("shiftPreference")}
-              >
-                <SelectValue placeholder="Pick a shift" />
-              </SelectTrigger>
-              <SelectContent>
-                {SHIFTS.map((shift) => (
-                  <SelectItem key={shift} value={shift} className="capitalize">
-                    {shift}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FieldError id={errorId("shiftPreference")} message={fieldError("shiftPreference")} />
-          </div>
+          {submitError && (
+            <p role="alert" className="text-sm text-destructive">
+              {submitError}
+            </p>
+          )}
         </div>
       )}
 
-      {wizard.currentStepIndex === 2 && (
-        <div className="flex flex-col gap-4">
+      {wizard.currentStepIndex === 2 && volunteerId && (
+        <div className="flex flex-col gap-5">
+          <div>
+            <h2 className="text-xl font-semibold">Questions</h2>
+            <p className="text-sm text-muted-foreground">Answer a few questions so we can get to know you.</p>
+          </div>
+
+          <CustomFieldQuestions
+            questions={questions}
+            values={questionValues}
+            errors={questionErrors}
+            disabled={submitting}
+            onChange={(id, value) => setQuestionValues((current) => ({ ...current, [id]: value }))}
+          />
+
+          <ResumeUpload
+            volunteerId={volunteerId}
+            value={resumePath}
+            onChange={updateResumePath}
+            disabled={submitting}
+            error={fieldError("resumePath")}
+          />
+        </div>
+      )}
+
+      {wizard.currentStepIndex === 3 && (
+        <div className="flex flex-col gap-5">
+          <div>
+            <h2 className="text-xl font-semibold">Review</h2>
+            <p className="text-sm text-muted-foreground">Make sure everything looks right before you submit.</p>
+          </div>
+
+          <Card>
+            <CardContent className="flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-medium">Basic Info</h3>
+                <Button type="button" variant="ghost" size="sm" onClick={() => wizard.goToStep(0)}>
+                  Edit
+                </Button>
+              </div>
+              <dl className="grid gap-3 sm:grid-cols-2 text-sm">
+                <div>
+                  <dt className="text-xs text-muted-foreground">First name</dt>
+                  <dd>{displayFirstName || "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Last name</dt>
+                  <dd>{displayLastName || "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Email</dt>
+                  <dd>{displayEmail || "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Phone</dt>
+                  <dd>{personalDetails.phone || "—"}</dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-muted-foreground">Location</dt>
+                  <dd>{personalDetails.location || "—"}</dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-medium">Availability</h3>
+                <Button type="button" variant="ghost" size="sm" onClick={() => wizard.goToStep(1)}>
+                  Edit
+                </Button>
+              </div>
+              <AvailabilityGrid value={availability.availability ?? []} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-medium">Questions</h3>
+                <Button type="button" variant="ghost" size="sm" onClick={() => wizard.goToStep(2)}>
+                  Edit
+                </Button>
+              </div>
+              <dl className="flex flex-col gap-2 text-sm">
+                {questions.map((question) => {
+                  const value = questionValues[question.id]
+                  const display = Array.isArray(value) ? value.join(", ") : value === true ? "Yes" : value === false ? "No" : (value ?? "—")
+                  return (
+                    <div key={question.id}>
+                      <dt className="text-xs text-muted-foreground">{question.field_name}</dt>
+                      <dd>{display || "—"}</dd>
+                    </div>
+                  )
+                })}
+                <div>
+                  <dt className="text-xs text-muted-foreground">Resume</dt>
+                  <dd>{resumePath ? "Attached" : "—"}</dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
+
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium">Skills</legend>
-            <div className="flex flex-wrap gap-3">
-              {SKILL_OPTIONS.map((skill) => (
-                <label key={skill} className="flex items-center gap-1.5 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={stepThree.skills?.includes(skill) ?? false}
-                    onChange={() => toggleSkill(skill)}
-                    aria-describedby={describedBy("skills")}
-                  />
-                  {skill}
-                </label>
-              ))}
-            </div>
-            <FieldError id={errorId("skills")} message={fieldError("skills")} />
+            <legend className="text-sm font-medium">Confirm your answers</legend>
+            <p className="text-sm text-muted-foreground">
+              To prevent misidentification, please check that your responses are accurate.
+            </p>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={consent.agreedToTerms === true}
+                onCheckedChange={(checked) => wizard.setStepValue(3, { agreedToTerms: checked === true })}
+                aria-invalid={Boolean(fieldError("agreedToTerms"))}
+                aria-describedby={describedBy("agreedToTerms")}
+              />
+              I confirm that my answers were honest and true.
+            </label>
+            <FieldError id={errorId("agreedToTerms")} message={fieldError("agreedToTerms")} />
           </fieldset>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="emergencyContactName">Emergency contact name</Label>
-            <Input
-              id="emergencyContactName"
-              value={stepThree.emergencyContactName ?? ""}
-              onChange={(event) =>
-                updateStepThree({ emergencyContactName: event.target.value })
-              }
-              aria-invalid={Boolean(fieldError("emergencyContactName"))}
-              aria-describedby={describedBy("emergencyContactName")}
-            />
-            <FieldError
-              id={errorId("emergencyContactName")}
-              message={fieldError("emergencyContactName")}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="emergencyContactPhone">Emergency contact phone</Label>
-            <Input
-              id="emergencyContactPhone"
-              type="tel"
-              value={stepThree.emergencyContactPhone ?? ""}
-              onChange={(event) =>
-                updateStepThree({ emergencyContactPhone: event.target.value })
-              }
-              aria-invalid={Boolean(fieldError("emergencyContactPhone"))}
-              aria-describedby={describedBy("emergencyContactPhone")}
-            />
-            <FieldError
-              id={errorId("emergencyContactPhone")}
-              message={fieldError("emergencyContactPhone")}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="emergencyContactRelationship">Relationship</Label>
-            <Input
-              id="emergencyContactRelationship"
-              value={stepThree.emergencyContactRelationship ?? ""}
-              onChange={(event) =>
-                updateStepThree({ emergencyContactRelationship: event.target.value })
-              }
-              aria-invalid={Boolean(fieldError("emergencyContactRelationship"))}
-              aria-describedby={describedBy("emergencyContactRelationship")}
-            />
-            <FieldError
-              id={errorId("emergencyContactRelationship")}
-              message={fieldError("emergencyContactRelationship")}
-            />
-          </div>
-
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={stepThree.agreedToTerms === true}
-              onChange={(event) => updateStepThree({ agreedToTerms: event.target.checked })}
-              aria-invalid={Boolean(fieldError("agreedToTerms"))}
-              aria-describedby={describedBy("agreedToTerms")}
-            />
-            I agree to the volunteer terms and conditions
-          </label>
-          <FieldError id={errorId("agreedToTerms")} message={fieldError("agreedToTerms")} />
 
           {submitError && (
             <p role="alert" className="text-sm text-destructive">
@@ -408,11 +488,11 @@ export function VolunteerOnboardingWizard({
       )}
 
       <div className="flex justify-between gap-2">
-        <Button type="button" variant="outline" onClick={wizard.prev} disabled={wizard.isFirstStep}>
+        <Button type="button" variant="outline" onClick={wizard.prev} disabled={wizard.isFirstStep || submitting}>
           Back
         </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {wizard.isLastStep ? (isSubmitting ? "Submitting…" : "Submit") : "Next"}
+        <Button type="submit" disabled={submitting}>
+          {continueLabel}
         </Button>
       </div>
     </form>
