@@ -2,6 +2,8 @@ import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
 import type { CustomField } from "@/lib/customFieldAnswers"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
+import { resumeSchema } from "../schemas/volunteerSchema"
+
 export type VolunteerApplicationError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
   | { type: "unauthenticated" }
@@ -53,12 +55,22 @@ const INVALID_ANSWERS = "22023"
  * "do they already have an open application." This function only translates
  * those outcomes into a typed result for the caller.
  *
+ * `resumePath` is the storage path of a resume already uploaded to the
+ * `resumes` bucket - upload first, then submit the resulting path. Required,
+ * per the frozen onboarding design (FOR-105).
+ *
  * Deliberately backend-only: no wizard integration here. The returned `id`
  * is for a later ticket to use for frontend draft cleanup.
  */
 export async function submitVolunteerApplication(
-  responses: unknown = {}
+  responses: unknown = {},
+  resumePath?: unknown
 ): Promise<VolunteerApplicationResult<{ id: string }>> {
+  const parsedResume = resumeSchema.safeParse({ resumePath })
+  if (!parsedResume.success) {
+    return { ok: false, error: { type: "validation", fieldErrors: { resumePath: ["Attach your resume as a PDF"] } } }
+  }
+
   const supabase = await createServerSupabaseClient()
   const {
     data: { user },
@@ -103,7 +115,7 @@ export async function submitVolunteerApplication(
 
   const { data: application, error: applicationError } = await supabase
     .from("applications")
-    .insert({ volunteer_id: volunteer.id, responses: validated.data })
+    .insert({ volunteer_id: volunteer.id, responses: validated.data, resume_path: parsedResume.data.resumePath })
     .select("id")
     .single()
 

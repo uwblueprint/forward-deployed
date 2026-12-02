@@ -7,7 +7,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(220);
+select plan(224);
 
 -- Start from no organization, so the suite also passes on a seeded database.
 delete from public.organizations;
@@ -92,7 +92,7 @@ select is((select (select count(*) from information_schema.role_table_grants whe
 select is((select string_agg(format('%s %s', table_name, privilege_type), ', ' order by table_name::text collate "C", privilege_type::text collate "C")
   from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'),
   'application_drafts DELETE, application_drafts SELECT, application_notes DELETE, application_notes SELECT, applications SELECT, audit_log SELECT, custom_fields DELETE, custom_fields SELECT, events DELETE, events SELECT, '
-  'invitations SELECT, memberships SELECT, organizations SELECT, registrations DELETE, registrations SELECT, users SELECT, volunteers SELECT',
+  'invitations SELECT, memberships SELECT, organizations SELECT, registrations DELETE, registrations SELECT, users SELECT, volunteer_availability DELETE, volunteer_availability INSERT, volunteer_availability SELECT, volunteers SELECT',
   'signed-in users have only these table-wide grants');
 -- Changing a grant means updating this list on purpose.
 select is((select string_agg(line, E'\n' order by line collate "C") from (
@@ -105,7 +105,7 @@ select is((select string_agg(line, E'\n' order by line collate "C") from (
 application_drafts UPDATE: responses, volunteer_id
 application_notes INSERT: application_id, internal_note
 application_notes UPDATE: internal_note
-applications INSERT: responses, volunteer_id
+applications INSERT: responses, resume_path, volunteer_id
 custom_fields INSERT: entity_type, field_name, field_type, options, organization_id, position, required
 custom_fields UPDATE: entity_type, field_name, field_type, options, position, required
 events INSERT: capacity, category, description, ends_at, location, organization_id, registration_deadline, requirements, starts_at, status, title
@@ -114,8 +114,9 @@ organizations UPDATE: default_rejection_message, logo_url, name, primary_color, 
 registrations INSERT: custom_responses, event_id, status, volunteer_id
 registrations UPDATE: attendance_status, custom_responses, status
 users UPDATE: first_name, last_name
-volunteers INSERT: availability_days, consent_accepted_at, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, phone, shift_preference, skills, user_id
-volunteers UPDATE: availability_days, consent_accepted_at, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, phone, shift_preference, skills$grants$, 'signed-in users can write only these columns');
+volunteer_availability INSERT: shift, volunteer_id, weekday
+volunteers INSERT: consent_accepted_at, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, phone, skills, user_id
+volunteers UPDATE: consent_accepted_at, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, phone, skills$grants$, 'signed-in users can write only these columns');
 select throws_ok($$ insert into public.memberships (user_id, organization_id) values ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000b') $$,
   '23505', null, 'a user belongs to at most one organization');
 select throws_ok($$ insert into public.events (organization_id, title, starts_at, ends_at, registration_deadline) values ('10000000-0000-0000-0000-00000000000a', 'x', now(), now() + interval '1 hour', now() + interval '1 day') $$,
@@ -175,7 +176,10 @@ select throws_ok($$ insert into public.memberships (user_id, organization_id) va
 select throws_ok($$ update public.volunteers set organization_id = '10000000-0000-0000-0000-00000000000b' where id = '30000000-0000-0000-0000-0000000000a1' $$, '42501', null, 'volunteer cannot move their profile to another org');
 select throws_ok($$ update public.users set email = 'x@example.com' where id = '20000000-0000-0000-0000-0000000000a1' $$, '42501', null, 'volunteer cannot edit the email mirror');
 select throws_ok($$ update public.volunteers set status = 'approved' where id = '30000000-0000-0000-0000-0000000000a1' $$, '42501', null, 'volunteer cannot set their status');
-select lives_ok($$ update public.volunteers set phone = '519-555-0100', shift_preference = 'evening' where id = '30000000-0000-0000-0000-0000000000a1' $$, 'volunteer can edit their profile');
+select lives_ok($$ update public.volunteers set phone = '519-555-0100' where id = '30000000-0000-0000-0000-0000000000a1' $$, 'volunteer can edit their profile');
+select lives_ok($$ insert into public.volunteer_availability (volunteer_id, weekday, shift) values ('30000000-0000-0000-0000-0000000000a1', 'friday', 'evening') $$, 'volunteer can add an availability slot');
+select throws_ok($$ insert into public.volunteer_availability (volunteer_id, weekday, shift) values ('30000000-0000-0000-0000-0000000000a2', 'friday', 'evening') $$, '42501', null, 'volunteer cannot add an availability slot for someone else');
+select lives_ok($$ delete from public.volunteer_availability where volunteer_id = '30000000-0000-0000-0000-0000000000a1' and weekday = 'friday' and shift = 'evening' $$, 'volunteer can remove an availability slot');
 select lives_ok($$ update public.volunteers set consent_accepted_at = '2000-01-01' where id = '30000000-0000-0000-0000-0000000000a1' $$, 'volunteer can record consent');
 select is((select consent_accepted_at from public.volunteers where id = '30000000-0000-0000-0000-0000000000a1'), now(), 'the database sets the consent time');
 select is_empty($$ update public.volunteers set phone = '000' where id = '30000000-0000-0000-0000-0000000000a2' returning id $$, 'volunteer cannot edit another profile');
@@ -263,10 +267,13 @@ select throws_ok($$ insert into public.registrations (event_id, volunteer_id) va
 select throws_ok($$ insert into public.volunteers (user_id, organization_id) values ('20000000-0000-0000-0000-0000000000a4', '10000000-0000-0000-0000-00000000000b') $$, '42501', null, 'new volunteer cannot pick the org for their profile');
 select throws_ok($$ insert into public.volunteers (user_id, status) values ('20000000-0000-0000-0000-0000000000a4', 'approved') $$, '42501', null, 'new volunteer cannot self-approve');
 select throws_ok($$ insert into public.volunteers (user_id) values ('20000000-0000-0000-0000-0000000000a0') $$, '42501', null, 'new volunteer cannot create a profile for someone else');
-select lives_ok($$ insert into public.volunteers (user_id, availability_days, shift_preference, consent_accepted_at) values ('20000000-0000-0000-0000-0000000000a4', '{monday,friday}', 'morning', '2000-01-01') $$, 'new volunteer can create their profile');
+select lives_ok($$ insert into public.volunteers (user_id, consent_accepted_at) values ('20000000-0000-0000-0000-0000000000a4', '2000-01-01') $$, 'new volunteer can create their profile');
 select results_eq($$ select status::text, organization_id, consent_accepted_at = now() from public.volunteers where user_id = '20000000-0000-0000-0000-0000000000a4' $$,
   $$ values ('pending', '10000000-0000-0000-0000-00000000000a'::uuid, true) $$, 'new profile is pending, in their org, with a database-set consent time');
-select throws_ok($$ update public.volunteers set availability_days = '{someday}' where user_id = '20000000-0000-0000-0000-0000000000a4' $$, '22P02', null, 'availability must be real weekdays');
+select lives_ok($$ insert into public.volunteer_availability (volunteer_id, weekday, shift) select id, 'monday', 'morning' from public.volunteers where user_id = '20000000-0000-0000-0000-0000000000a4' $$,
+  'new volunteer can add an availability slot');
+select throws_ok($$ insert into public.volunteer_availability (volunteer_id, weekday, shift) select id, 'someday', 'morning' from public.volunteers where user_id = '20000000-0000-0000-0000-0000000000a4' $$,
+  '22P02', null, 'availability must be a real weekday');
 select lives_ok($$ insert into public.applications (volunteer_id, responses) select id, '{}'::jsonb from public.volunteers where user_id = '20000000-0000-0000-0000-0000000000a4' $$, 'new volunteer can apply');
 reset role;
 

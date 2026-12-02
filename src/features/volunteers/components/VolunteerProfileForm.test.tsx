@@ -13,8 +13,7 @@ import { VolunteerProfileForm, type VolunteerProfileFormValues } from "./Volunte
 const initialValues: VolunteerProfileFormValues = {
   phone: "555-123-4567",
   location: "Waterloo",
-  weekdays: ["monday"],
-  shiftPreference: "morning",
+  availability: [{ weekday: "monday", shift: "morning" }],
   skills: ["Juggling"],
   emergencyContactName: "Jamie",
   emergencyContactPhone: "555-987-6543",
@@ -48,7 +47,7 @@ describe("VolunteerProfileForm", () => {
 
     await user.clear(screen.getByLabelText("Phone"))
     await user.type(screen.getByLabelText("Phone"), "555-000-1111")
-    await user.click(screen.getByRole("checkbox", { name: "friday" }))
+    await user.click(screen.getByRole("checkbox", { name: "Friday evening" }))
     await user.click(screen.getByRole("checkbox", { name: "Cooking" }))
     await user.type(screen.getByRole("textbox", { name: "Add a skill" }), "Sign language{Enter}")
     await user.click(screen.getByRole("button", { name: "Save" }))
@@ -57,7 +56,10 @@ describe("VolunteerProfileForm", () => {
     expect(mockUpdateVolunteerProfileAction).toHaveBeenCalledWith("v1", {
       ...initialValues,
       phone: "555-000-1111",
-      weekdays: ["monday", "friday"],
+      availability: [
+        { weekday: "monday", shift: "morning" },
+        { weekday: "friday", shift: "evening" },
+      ],
       skills: ["Juggling", "Cooking", "Sign language"],
     })
   })
@@ -74,11 +76,11 @@ describe("VolunteerProfileForm", () => {
     renderForm()
 
     await user.clear(screen.getByLabelText("Location"))
-    await user.click(screen.getByRole("checkbox", { name: "monday" }))
+    await user.click(screen.getByRole("checkbox", { name: "Monday morning" }))
     await user.click(screen.getByRole("button", { name: "Save" }))
 
     expect(await screen.findByText("Location is required")).toBeInTheDocument()
-    expect(screen.getByText("Select at least one day you're available")).toBeInTheDocument()
+    expect(screen.getByText("Select at least one time you're available")).toBeInTheDocument()
     expect(screen.getByLabelText("Location")).toHaveAttribute("aria-invalid", "true")
     expect(mockUpdateVolunteerProfileAction).not.toHaveBeenCalled()
   })

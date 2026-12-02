@@ -26,8 +26,10 @@ const details: VolunteerDetails = {
     status: "rejected",
     phone: "555-123-4567",
     location: "Waterloo, ON",
-    availability_days: ["saturday", "monday"],
-    shift_preference: "evening",
+    availability: [
+      { weekday: "monday", shift: "evening" },
+      { weekday: "saturday", shift: "evening" },
+    ],
     skills: ["Cooking", "Driving"],
     emergency_contact_name: "Jamie Lee",
     emergency_contact_phone: "555-987-6543",
@@ -85,15 +87,17 @@ describe("VolunteerProfile", () => {
 
     expect(screen.getByRole("heading", { name: "Sam Lee" })).toBeInTheDocument()
     expect(screen.getByText("sam@example.com")).toBeInTheDocument()
-    expect(screen.getByText("Mon, Sat")).toBeInTheDocument()
-    expect(screen.getByText("Evening")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Monday evening" })).toHaveClass("bg-primary")
+    expect(screen.getByRole("button", { name: "Saturday evening" })).toHaveClass("bg-primary")
+    expect(screen.getByRole("button", { name: "Monday morning" })).not.toHaveClass("bg-primary")
     expect(screen.getByText("Jamie Lee (Sibling) · 555-987-6543")).toBeInTheDocument()
 
     expect(screen.getByText("Not this season")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Open application" })).toHaveAttribute("href", "/admin/applications/a1")
 
     expect(screen.getByText("1 event attended · 3.5 hours")).toBeInTheDocument()
-    const rows = screen.getAllByRole("row").slice(1)
+    const eventTable = screen.getByRole("table", { name: "" }) // only the event history table has a <table>
+    const rows = within(eventTable).getAllByRole("row").slice(1)
     expect(within(rows[0]).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
       "Park cleanup",
       "Sep 12, 2026",
@@ -159,7 +163,13 @@ describe("VolunteerProfile", () => {
     await waitFor(() => expect(refresh).toHaveBeenCalled())
     expect(mockUpdateVolunteerProfileAction).toHaveBeenCalledWith(
       "v1",
-      expect.objectContaining({ phone: "555-000-1111", weekdays: ["monday", "saturday"], shiftPreference: "evening" })
+      expect.objectContaining({
+        phone: "555-000-1111",
+        availability: [
+          { weekday: "monday", shift: "evening" },
+          { weekday: "saturday", shift: "evening" },
+        ],
+      })
     )
     expect(screen.queryByRole("form", { name: "Edit profile" })).not.toBeInTheDocument()
   })

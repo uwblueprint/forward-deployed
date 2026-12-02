@@ -132,14 +132,20 @@ const volunteers = volunteerUsers.map((user, i) => ({
   organization_id: organization.id,
   phone: faker.phone.number({ style: "national" }),
   location: `${faker.location.city()}, ${faker.location.state({ abbreviated: true })}`,
-  availability_days: faker.helpers.arrayElements(WEEKDAYS, { min: 1, max: 4 }).sort((a, b) => WEEKDAYS.indexOf(a) - WEEKDAYS.indexOf(b)),
-  shift_preference: faker.helpers.arrayElement(SHIFTS),
   skills: faker.helpers.arrayElements(SKILLS, { min: 1, max: 3 }),
   emergency_contact_name: faker.person.fullName(),
   emergency_contact_phone: faker.phone.number({ style: "national" }),
   emergency_contact_relationship: faker.helpers.arrayElement(RELATIONSHIPS),
   consent_accepted_at: faker.date.recent({ days: 60, refDate: today }).toISOString(),
 }))
+
+// A day x shift grid (FOR-105), not just a day-list plus one shift for all
+// of them - each selected day gets its own independently rolled shift(s).
+const volunteerAvailability = volunteers.flatMap((volunteer) =>
+  faker.helpers.arrayElements(WEEKDAYS, { min: 1, max: 4 }).flatMap((weekday) =>
+    faker.helpers.arrayElements(SHIFTS, { min: 1, max: 2 }).map((shift) => ({ volunteer_id: volunteer.id, weekday, shift })),
+  ),
+)
 
 const applications = volunteers.map((volunteer, i) => {
   const status = VOLUNTEER_STATUSES[i % VOLUNTEER_STATUSES.length]
@@ -149,6 +155,7 @@ const applications = volunteers.map((volunteer, i) => {
     volunteer_id: volunteer.id,
     status,
     responses: answersFor("application"),
+    resume_path: `${volunteer.id}/resume.pdf`,
     applicant_message: status === "rejected" ? faker.helpers.arrayElement(REJECTION_MESSAGES) : null,
     submitted_at: submittedAt.toISOString(),
     reviewed_by: status === "pending" ? null : adminId,
@@ -282,6 +289,7 @@ if (unattached.length) check((await supabase.from("memberships").insert(unattach
 check((await supabase.from("custom_fields").upsert(customFields)).error, "upserting custom fields")
 check((await supabase.from("events").upsert(events)).error, "upserting events")
 check((await supabase.from("volunteers").insert(volunteers)).error, "inserting volunteers")
+check((await supabase.from("volunteer_availability").insert(volunteerAvailability)).error, "inserting volunteer availability")
 check((await supabase.from("applications").insert(applications)).error, "inserting applications")
 check((await supabase.from("application_notes").insert(applicationNotes)).error, "inserting application notes")
 check((await supabase.from("registrations").insert(registrations)).error, "inserting registrations")
@@ -294,6 +302,7 @@ console.log("Inserted:", {
   users: users.length,
   memberships: users.length,
   volunteers: volunteers.length,
+  volunteer_availability: volunteerAvailability.length,
   applications: applications.length,
   application_notes: applicationNotes.length,
   events: events.length,

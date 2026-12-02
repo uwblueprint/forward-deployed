@@ -46,8 +46,6 @@ function volunteer(n: number, fields: Partial<Volunteer> & Pick<Volunteer, "orga
     user_id: `00000000-0000-4000-8002-${id}`,
     phone: null,
     location: null,
-    availability_days: [],
-    shift_preference: null,
     skills: [],
     emergency_contact_name: null,
     emergency_contact_phone: null,
@@ -60,19 +58,41 @@ function volunteer(n: number, fields: Partial<Volunteer> & Pick<Volunteer, "orga
 }
 
 export const MOCK_VOLUNTEERS: Volunteer[] = [
-  volunteer(1, { organization_id: FOOD_BANK, status: "approved", phone: "519-555-0101", location: "Kitchener, ON", availability_days: ["monday", "wednesday"], shift_preference: "morning", skills: ["Driving", "First aid"], emergency_contact_name: "Priya Shah", emergency_contact_phone: "519-555-0191", emergency_contact_relationship: "Sibling" }),
-  volunteer(2, { organization_id: FOOD_BANK, status: "approved", phone: "519-555-0102", location: "Waterloo, ON", availability_days: ["saturday"], shift_preference: "afternoon", skills: ["Cooking"] }),
-  volunteer(3, { organization_id: FOOD_BANK, status: "approved", phone: "226-555-0103", location: "Cambridge, ON", availability_days: ["tuesday", "thursday"], shift_preference: "evening", skills: ["Event setup"] }),
-  volunteer(4, { organization_id: FOOD_BANK, status: "pending", phone: "519-555-0104", location: "Kitchener, ON", availability_days: ["friday"], shift_preference: "morning" }),
-  volunteer(5, { organization_id: FOOD_BANK, status: "pending", location: "Guelph, ON", availability_days: ["sunday"], skills: ["Translation"] }),
+  volunteer(1, { organization_id: FOOD_BANK, status: "approved", phone: "519-555-0101", location: "Kitchener, ON", skills: ["Driving", "First aid"], emergency_contact_name: "Priya Shah", emergency_contact_phone: "519-555-0191", emergency_contact_relationship: "Sibling" }),
+  volunteer(2, { organization_id: FOOD_BANK, status: "approved", phone: "519-555-0102", location: "Waterloo, ON", skills: ["Cooking"] }),
+  volunteer(3, { organization_id: FOOD_BANK, status: "approved", phone: "226-555-0103", location: "Cambridge, ON", skills: ["Event setup"] }),
+  volunteer(4, { organization_id: FOOD_BANK, status: "pending", phone: "519-555-0104", location: "Kitchener, ON" }),
+  volunteer(5, { organization_id: FOOD_BANK, status: "pending", location: "Guelph, ON", skills: ["Translation"] }),
   volunteer(6, { organization_id: FOOD_BANK, status: "rejected", phone: "519-555-0106", location: "Elmira, ON" }),
-  volunteer(7, { organization_id: LITERACY, status: "approved", phone: "519-555-0107", location: "Waterloo, ON", availability_days: ["monday", "tuesday"], shift_preference: "evening", skills: ["Tutoring"] }),
-  volunteer(8, { organization_id: LITERACY, status: "approved", phone: "226-555-0108", location: "Kitchener, ON", availability_days: ["wednesday"], shift_preference: "afternoon", skills: ["Tutoring", "Translation"] }),
-  volunteer(9, { organization_id: LITERACY, status: "approved", location: "Waterloo, ON", availability_days: ["saturday", "sunday"], skills: ["Social media"] }),
-  volunteer(10, { organization_id: LITERACY, status: "pending", phone: "519-555-0110", location: "Cambridge, ON", availability_days: ["thursday"], shift_preference: "evening" }),
+  volunteer(7, { organization_id: LITERACY, status: "approved", phone: "519-555-0107", location: "Waterloo, ON", skills: ["Tutoring"] }),
+  volunteer(8, { organization_id: LITERACY, status: "approved", phone: "226-555-0108", location: "Kitchener, ON", skills: ["Tutoring", "Translation"] }),
+  volunteer(9, { organization_id: LITERACY, status: "approved", location: "Waterloo, ON", skills: ["Social media"] }),
+  volunteer(10, { organization_id: LITERACY, status: "pending", phone: "519-555-0110", location: "Cambridge, ON" }),
   volunteer(11, { organization_id: LITERACY, status: "pending", location: "Kitchener, ON" }),
   volunteer(12, { organization_id: LITERACY, status: "rejected", phone: "519-555-0112", location: "St. Jacobs, ON" }),
 ]
+
+// Availability grid slots (FOR-105), by index into MOCK_VOLUNTEERS above -
+// a day x shift pair per selected cell, replacing the old single
+// availability_days + shift_preference each volunteer used to carry.
+const MOCK_AVAILABILITY_BY_INDEX: readonly (readonly [Tables<"volunteer_availability">["weekday"], Tables<"volunteer_availability">["shift"]])[][] = [
+  [["monday", "morning"], ["wednesday", "morning"]],
+  [["saturday", "afternoon"]],
+  [["tuesday", "evening"], ["thursday", "evening"]],
+  [["friday", "morning"]],
+  [["sunday", "morning"]],
+  [],
+  [["monday", "evening"], ["tuesday", "evening"]],
+  [["wednesday", "afternoon"]],
+  [["saturday", "morning"], ["sunday", "morning"]],
+  [["thursday", "evening"]],
+  [],
+  [],
+]
+
+export const MOCK_VOLUNTEER_AVAILABILITY: Tables<"volunteer_availability">[] = MOCK_VOLUNTEERS.flatMap(
+  (v, i) => (MOCK_AVAILABILITY_BY_INDEX[i] ?? []).map(([weekday, shift]) => ({ volunteer_id: v.id, weekday, shift }))
+)
 
 const VOLUNTEER_NAMES = [
   ["Maya", "Chen"], ["Daniel", "Okafor"], ["Sofia", "Martins"], ["Liam", "Patel"],

@@ -2,19 +2,24 @@ import { describe, expect, it } from "vitest"
 
 import {
   availabilitySchema,
+  availabilitySlotSchema,
   consentSchema,
   emergencyContactSchema,
   personalDetailsSchema,
+  resumeSchema,
   skillsSchema,
+  stepFourSchema,
   stepOneSchema,
   stepThreeSchema,
   stepTwoSchema,
   volunteerOnboardingSchema,
   volunteerOnboardingStepSchemas,
+  volunteerProfileUpdateSchema,
   type Availability,
   type Consent,
   type EmergencyContact,
   type PersonalDetails,
+  type Resume,
   type Skills,
 } from "./volunteerSchema"
 
@@ -24,8 +29,10 @@ const validPersonalDetails: PersonalDetails = {
 }
 
 const validAvailability: Availability = {
-  weekdays: ["monday", "wednesday"],
-  shiftPreference: "morning",
+  availability: [
+    { weekday: "monday", shift: "morning" },
+    { weekday: "wednesday", shift: "evening" },
+  ],
 }
 
 const validSkills: Skills = {
@@ -40,6 +47,10 @@ const validEmergencyContact: EmergencyContact = {
 
 const validConsent: Consent = {
   agreedToTerms: true,
+}
+
+const validResume: Resume = {
+  resumePath: "volunteer-1/resume.pdf",
 }
 
 describe("personalDetailsSchema", () => {
@@ -60,27 +71,43 @@ describe("personalDetailsSchema", () => {
   })
 })
 
-describe("availabilitySchema", () => {
-  it("accepts valid availability", () => {
-    expect(availabilitySchema.safeParse(validAvailability).success).toBe(true)
+describe("availabilitySlotSchema", () => {
+  it("accepts a valid weekday/shift pair", () => {
+    expect(availabilitySlotSchema.safeParse({ weekday: "friday", shift: "evening" }).success).toBe(true)
   })
 
-  it("rejects an empty weekdays list with a descriptive message", () => {
-    const result = availabilitySchema.safeParse({ ...validAvailability, weekdays: [] })
-    expect(result.success).toBe(false)
-    expect(result.error?.issues[0].message).toBe("Select at least one day you're available")
-  })
-
-  it("rejects a weekday outside the enum with a descriptive message", () => {
-    const result = availabilitySchema.safeParse({ ...validAvailability, weekdays: ["funday"] })
+  it("rejects a weekday outside the enum", () => {
+    const result = availabilitySlotSchema.safeParse({ weekday: "funday", shift: "evening" })
     expect(result.success).toBe(false)
     expect(result.error?.issues[0].message).toBe("Pick a valid weekday")
   })
 
-  it("rejects a shift preference outside the enum with a descriptive message", () => {
-    const result = availabilitySchema.safeParse({ ...validAvailability, shiftPreference: "midnight" })
+  it("rejects a shift outside the enum", () => {
+    const result = availabilitySlotSchema.safeParse({ weekday: "friday", shift: "midnight" })
     expect(result.success).toBe(false)
     expect(result.error?.issues[0].message).toBe("Pick a shift preference")
+  })
+})
+
+describe("availabilitySchema", () => {
+  it("accepts a valid grid selection", () => {
+    expect(availabilitySchema.safeParse(validAvailability).success).toBe(true)
+  })
+
+  it("accepts independent (weekday, shift) combinations, not just whole days", () => {
+    const result = availabilitySchema.safeParse({
+      availability: [
+        { weekday: "saturday", shift: "morning" },
+        { weekday: "tuesday", shift: "evening" },
+      ],
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it("rejects an empty selection with a descriptive message", () => {
+    const result = availabilitySchema.safeParse({ availability: [] })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0].message).toBe("Select at least one time you're available")
   })
 })
 
@@ -145,35 +172,45 @@ describe("consentSchema", () => {
   })
 })
 
-describe("composed step schemas", () => {
+describe("resumeSchema", () => {
+  it("accepts a non-empty resume path", () => {
+    expect(resumeSchema.safeParse(validResume).success).toBe(true)
+  })
+
+  it("rejects an empty resume path with a descriptive message", () => {
+    const result = resumeSchema.safeParse({ resumePath: "" })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0].message).toBe("Attach your resume as a PDF")
+  })
+})
+
+describe("composed onboarding step schemas", () => {
   it("stepOneSchema accepts valid personal details and rejects invalid ones", () => {
     expect(stepOneSchema.safeParse(validPersonalDetails).success).toBe(true)
     expect(stepOneSchema.safeParse({ ...validPersonalDetails, location: "" }).success).toBe(false)
   })
 
-  it("stepTwoSchema accepts valid availability and rejects invalid ones", () => {
+  it("stepTwoSchema accepts a valid availability grid and rejects an empty one", () => {
     expect(stepTwoSchema.safeParse(validAvailability).success).toBe(true)
-    expect(stepTwoSchema.safeParse({ ...validAvailability, weekdays: [] }).success).toBe(false)
+    expect(stepTwoSchema.safeParse({ availability: [] }).success).toBe(false)
   })
 
-  it("stepThreeSchema accepts the merged skills + emergency contact + consent shape", () => {
-    const validStepThree = { ...validSkills, ...validEmergencyContact, ...validConsent }
-    expect(stepThreeSchema.safeParse(validStepThree).success).toBe(true)
+  it("stepThreeSchema is just the resume - skills/emergency contact aren't collected here", () => {
+    expect(stepThreeSchema.safeParse(validResume).success).toBe(true)
+    expect(stepThreeSchema.safeParse({ resumePath: "" }).success).toBe(false)
   })
 
-  it("stepThreeSchema rejects when any one of its merged groups is invalid", () => {
-    const missingConsent = { ...validSkills, ...validEmergencyContact, agreedToTerms: false }
-    expect(stepThreeSchema.safeParse(missingConsent).success).toBe(false)
-
-    const missingSkills = { ...validEmergencyContact, ...validConsent, skills: [] }
-    expect(stepThreeSchema.safeParse(missingSkills).success).toBe(false)
+  it("stepFourSchema is the confirm-your-answers consent", () => {
+    expect(stepFourSchema.safeParse(validConsent).success).toBe(true)
+    expect(stepFourSchema.safeParse({ agreedToTerms: false }).success).toBe(false)
   })
 
   it("exposes the step schemas in order for direct use with useMultiStepWizard", () => {
-    expect(volunteerOnboardingStepSchemas).toHaveLength(3)
+    expect(volunteerOnboardingStepSchemas).toHaveLength(4)
     expect(volunteerOnboardingStepSchemas[0]).toBe(stepOneSchema)
     expect(volunteerOnboardingStepSchemas[1]).toBe(stepTwoSchema)
     expect(volunteerOnboardingStepSchemas[2]).toBe(stepThreeSchema)
+    expect(volunteerOnboardingStepSchemas[3]).toBe(stepFourSchema)
   })
 })
 
@@ -181,8 +218,7 @@ describe("volunteerOnboardingSchema (full combined payload)", () => {
   const validPayload = {
     ...validPersonalDetails,
     ...validAvailability,
-    ...validSkills,
-    ...validEmergencyContact,
+    ...validResume,
     ...validConsent,
   }
 
@@ -191,30 +227,43 @@ describe("volunteerOnboardingSchema (full combined payload)", () => {
   })
 
   it("rejects when any field from any step is invalid", () => {
-    expect(
-      volunteerOnboardingSchema.safeParse({ ...validPayload, location: "" }).success
-    ).toBe(false)
-    expect(
-      volunteerOnboardingSchema.safeParse({ ...validPayload, weekdays: [] }).success
-    ).toBe(false)
-    expect(
-      volunteerOnboardingSchema.safeParse({ ...validPayload, agreedToTerms: false }).success
-    ).toBe(false)
+    expect(volunteerOnboardingSchema.safeParse({ ...validPayload, location: "" }).success).toBe(false)
+    expect(volunteerOnboardingSchema.safeParse({ ...validPayload, availability: [] }).success).toBe(false)
+    expect(volunteerOnboardingSchema.safeParse({ ...validPayload, resumePath: "" }).success).toBe(false)
+    expect(volunteerOnboardingSchema.safeParse({ ...validPayload, agreedToTerms: false }).success).toBe(false)
+  })
+})
+
+describe("volunteerProfileUpdateSchema", () => {
+  it("still composes personal details, availability, skills, and emergency contact - unaffected by onboarding's step changes", () => {
+    const validProfile = {
+      ...validPersonalDetails,
+      ...validAvailability,
+      ...validSkills,
+      ...validEmergencyContact,
+    }
+    expect(volunteerProfileUpdateSchema.safeParse(validProfile).success).toBe(true)
+  })
+
+  it("rejects when any merged group is invalid", () => {
+    const validProfile = {
+      ...validPersonalDetails,
+      ...validAvailability,
+      ...validSkills,
+      ...validEmergencyContact,
+    }
+    expect(volunteerProfileUpdateSchema.safeParse({ ...validProfile, skills: [] }).success).toBe(false)
   })
 })
 
 describe("independent regroupability", () => {
   it("allows composing a unit into a brand new grouping without touching the originals", () => {
-    // Proves the five units aren't hard-wired to the current three-step
-    // split - any other combination still works on its own.
+    // Proves the field groups aren't hard-wired to any one step split - any
+    // other combination still works on its own.
     const adHocGroup = personalDetailsSchema.merge(consentSchema)
 
-    expect(
-      adHocGroup.safeParse({ ...validPersonalDetails, ...validConsent }).success
-    ).toBe(true)
-    expect(adHocGroup.safeParse({ ...validPersonalDetails, agreedToTerms: false }).success).toBe(
-      false
-    )
+    expect(adHocGroup.safeParse({ ...validPersonalDetails, ...validConsent }).success).toBe(true)
+    expect(adHocGroup.safeParse({ ...validPersonalDetails, agreedToTerms: false }).success).toBe(false)
 
     // The originals are unaffected by having been composed elsewhere.
     expect(personalDetailsSchema.safeParse(validPersonalDetails).success).toBe(true)

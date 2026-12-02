@@ -1,11 +1,14 @@
 export {
   availabilitySchema,
+  availabilitySlotSchema,
   consentSchema,
   emergencyContactSchema,
   personalDetailsSchema,
+  resumeSchema,
   skillsSchema,
   SHIFTS,
   stepOneSchema,
+  stepFourSchema,
   stepThreeSchema,
   stepTwoSchema,
   userNameSchema,
@@ -16,13 +19,17 @@ export {
 } from "./volunteerSchema"
 export type {
   Availability,
+  AvailabilitySlot,
   Consent,
   EmergencyContact,
   PersonalDetails,
+  Resume,
   Skills,
   UserName,
   VolunteerOnboardingPayload,
+  VolunteerOnboardingStepFour,
   VolunteerOnboardingStepOne,
   VolunteerOnboardingStepThree,
   VolunteerOnboardingStepTwo,
+  VolunteerProfileUpdate,
 } from "./volunteerSchema"

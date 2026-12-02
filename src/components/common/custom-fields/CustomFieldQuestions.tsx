@@ -16,11 +16,11 @@ function optionStrings(options: Json): string[] {
 }
 
 /**
- * The registration answers payload registerForEvent expects: keyed by
+ * The answers payload validateCustomFieldAnswers expects: keyed by
  * custom_fields.id, blanks left out, numbers as numbers. A number that
  * doesn't parse stays a string so validation reports it.
  */
-export function toAnswers(questions: CustomField[], values: QuestionValues): Record<string, unknown> {
+export function toCustomFieldAnswers(questions: CustomField[], values: QuestionValues): Record<string, unknown> {
   const answers: Record<string, unknown> = {}
   for (const question of questions) {
     const value = values[question.id]
@@ -35,7 +35,7 @@ export function toAnswers(questions: CustomField[], values: QuestionValues): Rec
   return answers
 }
 
-interface RegistrationQuestionsProps {
+interface CustomFieldQuestionsProps {
   questions: CustomField[]
   values: QuestionValues
   errors: Record<string, string[]>
@@ -43,8 +43,8 @@ interface RegistrationQuestionsProps {
   onChange: (id: string, value: string | boolean | string[]) => void
 }
 
-/** The organization's registration questions (custom fields), rendered by type. */
-export function RegistrationQuestions({ questions, values, errors, disabled, onChange }: RegistrationQuestionsProps) {
+/** An organization's custom questions (for an application or a registration), rendered by type. */
+export function CustomFieldQuestions({ questions, values, errors, disabled, onChange }: CustomFieldQuestionsProps) {
   return (
     <div className="flex flex-col gap-5">
       {questions.map((question) => {
@@ -66,7 +66,12 @@ export function RegistrationQuestions({ questions, values, errors, disabled, onC
         const common = {
           id,
           disabled,
-          required: question.required,
+          // Not the native `required` attribute: that triggers the browser's
+          // own constraint validation, which silently blocks a submit click
+          // (and its event) before our own validation and FieldError ever
+          // run. `validateCustomFieldAnswers` is the single source of truth
+          // for whether a question is actually required.
+          "aria-required": question.required,
           "aria-invalid": error ? true : undefined,
           "aria-describedby": errorId,
         }
