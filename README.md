@@ -179,6 +179,14 @@ what is described in `docs/role-model.md`.
 
 See "Local development" above for starting and stopping the local stack.
 
+Migrations reach the hosted database through
+`.github/workflows/database-migrations.yml`: merging to `main` runs
+`supabase db push` against it, using the `SUPABASE_DB_URL` repository secret
+(the hosted connection string, percent-encoded). Pull requests that touch
+`supabase/migrations/` get a dry run of the same command. Both fail when a
+migration is dated earlier than one already applied, so date a new migration
+after the latest file on `main`. Don't push to hosted by hand.
+
 ```bash
 npm run db:test                # run the database tests in supabase/tests/
 supabase/tests/concurrency.sh  # race two sessions for the last spot and an event delete

@@ -1,0 +1,82 @@
+name: Database migrations
+
+# Applies supabase/migrations to the hosted database when they reach main.
+# On a pull request it only checks that they would apply; nothing is changed.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - supabase/migrations/**
+      - .github/workflows/database-migrations.yml
+  push:
+    branches: [main]
+    paths:
+      - supabase/migrations/**
+      - .github/workflows/database-migrations.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Fails before merge when a migration is dated earlier than one already
+  # applied, or when the branch is missing a migration the database has.
+  check:
+    # Pull requests from forks get no secrets, so there is nothing to check against.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: database-migrations-check-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check the migrations would apply (changes nothing)
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::The SUPABASE_DB_URL repository secret is not set."
+            exit 1
+          fi
+          npx supabase db push --db-url "$SUPABASE_DB_URL" --dry-run
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+
+  apply:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One at a time, and never cancelled halfway through a migration.
+    concurrency:
+      group: database-migrations-apply
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # No --include-all: an out-of-order migration fails the job instead of
+      # being slipped in behind newer ones. The connection string is a
+      # repository secret; never echo it.
+      - name: Apply migrations to the hosted database
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::The SUPABASE_DB_URL repository secret is not set."
+            exit 1
+          fi
+          npx supabase db push --db-url "$SUPABASE_DB_URL" --yes
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
