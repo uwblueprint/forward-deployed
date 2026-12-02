@@ -3,15 +3,24 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signInAction = vi.fn();
+const signInWithOAuth = vi.fn();
 
 vi.mock("../api/actions", () => ({
   signInAction: (...args: unknown[]) => signInAction(...args),
+}));
+
+vi.mock("@/lib/supabase/client", () => ({
+  createBrowserSupabaseClient: () => ({
+    auth: { signInWithOAuth: (...args: unknown[]) => signInWithOAuth(...args) },
+  }),
 }));
 
 import { SignInForm } from "./SignInForm";
 
 beforeEach(() => {
   signInAction.mockReset();
+  signInWithOAuth.mockReset();
+  signInWithOAuth.mockResolvedValue({ error: null });
 });
 
 async function goToPasswordStep(
@@ -87,6 +96,46 @@ describe("SignInForm", () => {
     const formData = signInAction.mock.calls[0][1] as FormData;
     expect(formData.get("email")).toBe("person@example.com");
     expect(formData.get("password")).toBe("password123");
+  });
+
+  it("includes an empty hidden next field when no next is passed", async () => {
+    const user = userEvent.setup();
+    render(<SignInForm />);
+    await goToPasswordStep(user, "person@example.com");
+
+    expect(document.querySelector('input[name="next"]')).toHaveValue("");
+  });
+
+  it("includes the next value in a hidden field and forwards it to register", async () => {
+    const user = userEvent.setup();
+    render(<SignInForm next="/auth/invite?token=abc" />);
+    await goToPasswordStep(user, "person@example.com");
+
+    expect(document.querySelector('input[name="next"]')).toHaveValue(
+      "/auth/invite?token=abc",
+    );
+    expect(
+      screen.getByRole("link", { name: "Register" }),
+    ).toHaveAttribute(
+      "href",
+      `/register?next=${encodeURIComponent("/auth/invite?token=abc")}`,
+    );
+  });
+
+  it("passes next through to the Google sign-in button", async () => {
+    const user = userEvent.setup();
+    render(<SignInForm next="/auth/invite?token=abc" />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Sign in with Google" }),
+    );
+
+    expect(signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/invite?token=abc")}`,
+      },
+    });
   });
 
   it("shows field errors from the returned state", async () => {
