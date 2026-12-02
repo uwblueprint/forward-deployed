@@ -1,0 +1,73 @@
+name: Database migrations
+
+# Applies supabase/migrations to the hosted Supabase database after a
+# migration change merges to main. Can also be re-run from the Actions tab.
+# The connection string (with the database password) lives only in the
+# SUPABASE_DB_URL repository secret; until it's set, runs skip with a notice.
+# See docs/database-migrations.md.
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a migration halfway; queue the next run instead.
+concurrency:
+  group: migrations
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Session pooler connection string, password percent-encoded. GitHub
+      # masks it in logs; never echo it.
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Check the secret is set
+        id: setup
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::notice::No SUPABASE_DB_URL secret yet; skipping."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.setup.outputs.configured == 'true'
+
+      - uses: actions/setup-node@v7
+        if: steps.setup.outputs.configured == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+        if: steps.setup.outputs.configured == 'true'
+
+      - name: Show applied and pending migrations
+        if: steps.setup.outputs.configured == 'true'
+        run: npx supabase migration list --db-url "$SUPABASE_DB_URL"
+
+      - name: Apply migrations
+        if: steps.setup.outputs.configured == 'true'
+        run: npx supabase db push --yes --db-url "$SUPABASE_DB_URL"
+
+      # db push only runs files it hasn't seen, so an edited migration (or a
+      # dashboard change) leaves the hosted schema different from the repo.
+      - name: Check the hosted schema matches the migrations
+        if: steps.setup.outputs.configured == 'true'
+        run: |
+          drift=$(npx supabase db diff --db-url "$SUPABASE_DB_URL" --schema public)
+          if [ -n "$drift" ]; then
+            echo "$drift"
+            echo "::error::The hosted schema differs from supabase/migrations. See 'Schema drift' in docs/database-migrations.md."
+            exit 1
+          fi
