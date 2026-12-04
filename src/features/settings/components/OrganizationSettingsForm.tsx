@@ -74,7 +74,7 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="org-defaultRejectionMessage">Default rejection message</Label>
-        <p id="org-defaultRejectionMessage-help" className="text-sm text-muted-foreground">
+        <p id="org-defaultRejectionMessage-help" className="text-body-sm text-muted-foreground">
           Applicants see this when they&apos;re rejected without a written message. Leave it blank to show none.
         </p>
         <Textarea
@@ -94,7 +94,7 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="org-eventCategories">Event categories</Label>
-        <p className="text-sm text-muted-foreground">Categories for grouping events.</p>
+        <p className="text-body-sm text-muted-foreground">Categories for grouping events.</p>
         <TextListEditor
           id="org-eventCategories"
           noun="category"
@@ -110,7 +110,7 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="org-skills">Skill options</Label>
-        <p className="text-sm text-muted-foreground">Skills volunteers can choose from.</p>
+        <p className="text-body-sm text-muted-foreground">Skills volunteers can choose from.</p>
         <TextListEditor
           id="org-skills"
           noun="skill"
@@ -128,7 +128,7 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save changes"}
         </Button>
-        <p aria-live="polite" className="text-sm">
+        <p aria-live="polite" className="text-body-sm">
           {status?.kind === "saved" && <span className="text-muted-foreground">Saved.</span>}
           {status?.kind === "error" && <span className="text-destructive">{status.message}</span>}
         </p>

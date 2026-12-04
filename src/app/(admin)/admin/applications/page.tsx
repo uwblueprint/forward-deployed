@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 
+import { PageHeader } from "@/components/common/data-display"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { requireRole } from "@/features/auth"
 import { ApplicationQueue, listApplications } from "@/features/crm"
@@ -19,20 +20,23 @@ async function Applications() {
     )
   }
 
-  return <ApplicationQueue applications={result.data} />
+  // Server Component: renders once per request, after the request-bound query,
+  // so this is the request's time. The queue reuses it for "days waiting".
+  // eslint-disable-next-line react-hooks/purity -- see above
+  const now = Date.now()
+  return <ApplicationQueue applications={result.data} now={now} />
 }
 
 export default function AdminApplicationsPage() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Applications</h1>
-        <p className="text-sm text-muted-foreground">
-          Each volunteer&apos;s latest application, pending first.
-        </p>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: "Volunteers", href: "/admin/volunteers" }, { label: "Applications" }]}
+        title="Applications"
+        description="Each volunteer's latest application, pending first."
+      />
 
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading applications…</p>}>
+      <Suspense fallback={<p className="text-body-sm text-muted-foreground">Loading applications…</p>}>
         <Applications />
       </Suspense>
     </div>

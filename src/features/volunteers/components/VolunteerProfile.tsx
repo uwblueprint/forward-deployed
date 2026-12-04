@@ -2,11 +2,21 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState, useTransition, type ReactNode } from "react"
+import { useState, useTransition } from "react"
 
-import { Badge } from "@/components/ui/badge"
+import {
+  Breadcrumbs,
+  DetailList,
+  DetailRow,
+  DetailSection,
+  DetailSections,
+  InitialsAvatar,
+  PageHeader,
+  TagList,
+  VolunteerStatusChip,
+  type BreadcrumbItem,
+} from "@/components/common/data-display"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 import type { VolunteerDetails } from "../api/volunteerDetails"
@@ -26,7 +36,7 @@ const TIME_ZONE = "America/Toronto"
 const dateFormat = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: TIME_ZONE })
 const hoursFormat = new Intl.NumberFormat("en-CA", { maximumFractionDigits: 1 })
 
-const STATUS_VARIANT = { approved: "default", pending: "secondary", rejected: "destructive" } as const
+const BREADCRUMBS: BreadcrumbItem[] = [{ label: "Volunteers", href: "/admin/volunteers" }, { label: "Profile" }]
 const REGISTRATION_LABEL = { registered: "Registered", cancelled: "Cancelled" } as const
 const ATTENDANCE_LABEL = { attended: "Attended", no_show: "No-show" } as const
 
@@ -36,15 +46,6 @@ function capitalize(value: string) {
 
 function formatDate(iso: string) {
   return dateFormat.format(new Date(iso))
-}
-
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children || "—"}</dd>
-    </div>
-  )
 }
 
 function formValues({ volunteer }: VolunteerDetails): VolunteerProfileFormValues {
@@ -79,45 +80,44 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Link href="/admin/volunteers" className="text-sm text-muted-foreground hover:text-foreground">
-          ← Volunteers
-        </Link>
-        {renaming && user ? (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      {renaming && user ? (
+        <div className="flex flex-col gap-4">
+          <Breadcrumbs items={BREADCRUMBS} />
           <UserNameForm
             userId={user.id}
             initialValues={{ firstName: user.first_name ?? "", lastName: user.last_name ?? "" }}
             onSaved={() => saved(() => setRenaming(false))}
             onCancel={() => setRenaming(false)}
           />
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
-            <Badge variant={STATUS_VARIANT[volunteer.status]}>{capitalize(volunteer.status)}</Badge>
-            {canRename && user && (
-              <Button variant="outline" size="sm" disabled={refreshing} onClick={() => setRenaming(true)}>
-                Rename
-              </Button>
-            )}
-          </div>
-        )}
-        <p className="text-sm text-muted-foreground">{user?.email ?? "No email on file"}</p>
-      </div>
+        </div>
+      ) : (
+        <PageHeader
+          breadcrumbs={BREADCRUMBS}
+          leading={<InitialsAvatar name={name} size="lg" />}
+          title={name}
+          badge={<VolunteerStatusChip status={volunteer.status} />}
+          description={user?.email ?? "No email on file"}
+          actions={
+            <>
+              {canRename && user && (
+                <Button variant="outline" size="sm" disabled={refreshing} onClick={() => setRenaming(true)}>
+                  Rename
+                </Button>
+              )}
+              {!editing && (
+                <Button variant="outline" size="sm" disabled={refreshing} onClick={() => setEditing(true)}>
+                  Edit
+                </Button>
+              )}
+            </>
+          }
+        />
+      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Profile</CardTitle>
-          {!editing && (
-            <CardAction>
-              <Button variant="outline" size="sm" disabled={refreshing} onClick={() => setEditing(true)}>
-                Edit
-              </Button>
-            </CardAction>
-          )}
-        </CardHeader>
-        <CardContent>
-          {editing ? (
+      <DetailSections>
+        {editing ? (
+          <DetailSection title="Profile">
             <VolunteerProfileForm
               volunteerId={volunteer.id}
               initialValues={formValues(details)}
@@ -125,112 +125,116 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
               onSaved={() => saved(() => setEditing(false))}
               onCancel={() => setEditing(false)}
             />
-          ) : (
-            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Detail label="Phone">{volunteer.phone}</Detail>
-              <Detail label="Location">{volunteer.location}</Detail>
-              <Detail label="Available days">
-                {WEEKDAYS.filter((day) => volunteer.availability_days.includes(day))
-                  .map((day) => capitalize(day.slice(0, 3)))
-                  .join(", ")}
-              </Detail>
-              <Detail label="Shift preference">
-                {volunteer.shift_preference && capitalize(volunteer.shift_preference)}
-              </Detail>
-              <Detail label="Skills">{volunteer.skills.join(", ")}</Detail>
-              <Detail label="Emergency contact">
-                {[
-                  volunteer.emergency_contact_name,
-                  volunteer.emergency_contact_relationship && `(${volunteer.emergency_contact_relationship})`,
-                  volunteer.emergency_contact_phone && `· ${volunteer.emergency_contact_phone}`,
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-              </Detail>
-              <Detail label="Joined">{formatDate(volunteer.created_at)}</Detail>
-            </dl>
-          )}
-        </CardContent>
-      </Card>
+          </DetailSection>
+        ) : (
+          <>
+            <DetailSection title="Basic information">
+              <DetailList>
+                <DetailRow label="Phone">{volunteer.phone}</DetailRow>
+                <DetailRow label="Location">{volunteer.location}</DetailRow>
+                <DetailRow label="Emergency contact">
+                  {[
+                    volunteer.emergency_contact_name,
+                    volunteer.emergency_contact_relationship && `(${volunteer.emergency_contact_relationship})`,
+                    volunteer.emergency_contact_phone && `· ${volunteer.emergency_contact_phone}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                </DetailRow>
+                <DetailRow label="Joined">{formatDate(volunteer.created_at)}</DetailRow>
+              </DetailList>
+            </DetailSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Latest application</CardTitle>
-          {latestApplication && (
-            <CardAction>
+            <DetailSection title="Skills and interests">
+              <TagList items={volunteer.skills} empty="None listed." />
+            </DetailSection>
+
+            <DetailSection title="Availability">
+              <DetailList>
+                <DetailRow label="Days">
+                  {WEEKDAYS.filter((day) => volunteer.availability_days.includes(day))
+                    .map((day) => capitalize(day.slice(0, 3)))
+                    .join(", ")}
+                </DetailRow>
+                <DetailRow label="Shift">{volunteer.shift_preference && capitalize(volunteer.shift_preference)}</DetailRow>
+              </DetailList>
+            </DetailSection>
+          </>
+        )}
+
+        <DetailSection
+          title="Latest application"
+          action={
+            latestApplication && (
               <Link
                 href={`/admin/applications/${latestApplication.id}`}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 Open application
               </Link>
-            </CardAction>
-          )}
-        </CardHeader>
-        <CardContent>
+            )
+          }
+        >
           {latestApplication ? (
-            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Detail label="Status">
-                <Badge variant={STATUS_VARIANT[latestApplication.status]}>
-                  {capitalize(latestApplication.status)}
-                </Badge>
-              </Detail>
-              <Detail label="Submitted">{formatDate(latestApplication.submittedAt)}</Detail>
-              <Detail label="Reviewed">
+            <DetailList>
+              <DetailRow label="Status">
+                <VolunteerStatusChip status={latestApplication.status} />
+              </DetailRow>
+              <DetailRow label="Submitted">{formatDate(latestApplication.submittedAt)}</DetailRow>
+              <DetailRow label="Reviewed">
                 {latestApplication.reviewedAt && formatDate(latestApplication.reviewedAt)}
-              </Detail>
+              </DetailRow>
               {latestApplication.applicantMessage && (
-                <div className="sm:col-span-2 lg:col-span-3">
-                  <Detail label="Message to the volunteer">{latestApplication.applicantMessage}</Detail>
-                </div>
+                <DetailRow label="Message to the volunteer">{latestApplication.applicantMessage}</DetailRow>
               )}
-            </dl>
+            </DetailList>
           ) : (
-            <p className="text-sm text-muted-foreground">No application yet.</p>
+            <p className="text-body-sm text-muted-foreground">No application yet.</p>
           )}
-        </CardContent>
-      </Card>
+        </DetailSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Event history</CardTitle>
-          <CardDescription>
-            {eventsAttended} {eventsAttended === 1 ? "event" : "events"} attended · {hoursFormat.format(hours)}{" "}
-            {hoursFormat.format(hours) === "1" ? "hour" : "hours"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        <DetailSection
+          title="Event history"
+          description={
+            <>
+              {eventsAttended} {eventsAttended === 1 ? "event" : "events"} attended · {hoursFormat.format(hours)}{" "}
+              {hoursFormat.format(hours) === "1" ? "hour" : "hours"}
+            </>
+          }
+        >
           {events.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No event signups yet.</p>
+            <p className="text-body-sm text-muted-foreground">No event signups yet.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Event</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Signup</TableHead>
-                  <TableHead>Attendance</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {events.map((item) => (
-                  <TableRow key={item.registrationId}>
-                    <TableCell>
-                      {item.event.title}
-                      {item.event.status === "cancelled" && (
-                        <span className="text-muted-foreground"> (event cancelled)</span>
-                      )}
-                    </TableCell>
-                    <TableCell>{formatDate(item.event.starts_at)}</TableCell>
-                    <TableCell>{REGISTRATION_LABEL[item.registrationStatus]}</TableCell>
-                    <TableCell>{item.attendance ? ATTENDANCE_LABEL[item.attendance] : "—"}</TableCell>
+            <div className="overflow-hidden rounded-lg border bg-background">
+              <Table>
+                <TableHeader className="bg-muted/60">
+                  <TableRow>
+                    <TableHead>Event</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Signup</TableHead>
+                    <TableHead>Attendance</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {events.map((item) => (
+                    <TableRow key={item.registrationId}>
+                      <TableCell>
+                        {item.event.title}
+                        {item.event.status === "cancelled" && (
+                          <span className="text-muted-foreground"> (event cancelled)</span>
+                        )}
+                      </TableCell>
+                      <TableCell>{formatDate(item.event.starts_at)}</TableCell>
+                      <TableCell>{REGISTRATION_LABEL[item.registrationStatus]}</TableCell>
+                      <TableCell>{item.attendance ? ATTENDANCE_LABEL[item.attendance] : "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
-        </CardContent>
-      </Card>
+        </DetailSection>
+      </DetailSections>
     </div>
   )
 }
