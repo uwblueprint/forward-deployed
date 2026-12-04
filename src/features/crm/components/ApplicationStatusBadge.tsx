@@ -1,19 +1,7 @@
-import { Badge } from "@/components/ui/badge"
+import { VolunteerStatusChip } from "@/components/common/data-display"
 import type { Enums } from "@/lib/supabase/database.types"
 
-const LABELS: Record<Enums<"volunteer_status">, string> = {
-  pending: "Pending",
-  approved: "Approved",
-  rejected: "Rejected",
-}
-
-// Same colours as the volunteer profile's status badge.
-const VARIANTS = {
-  pending: "secondary",
-  approved: "default",
-  rejected: "destructive",
-} as const
-
+/** An application's status. Same chip as the volunteer's own status, so the two always match. */
 export function ApplicationStatusBadge({ status }: { status: Enums<"volunteer_status"> }) {
-  return <Badge variant={VARIANTS[status]}>{LABELS[status]}</Badge>
+  return <VolunteerStatusChip status={status} />
 }

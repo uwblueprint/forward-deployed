@@ -17,3 +17,15 @@ export function formatAnswer(answer: Json | null): string {
   if (Array.isArray(answer)) return answer.map(String).join(", ")
   return String(answer)
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Whole days between `iso` and `now`, never negative. */
+export function daysSince(iso: string, now: number): number {
+  return Math.max(0, Math.floor((now - Date.parse(iso)) / DAY_MS))
+}
+
+export function formatDays(days: number): string {
+  if (days === 0) return "Today"
+  return days === 1 ? "1 day" : `${days} days`
+}

@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation"
 import { useId, useState, useTransition } from "react"
 
+import { Panel } from "@/components/common/data-display"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 
 import { saveApplicationNoteAction } from "../api/actions"
@@ -39,57 +39,64 @@ export function ApplicationNoteCard({ applicationId, note }: ApplicationNoteCard
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Internal note</CardTitle>
-        <CardDescription>Only admins see this. The volunteer and managers never do.</CardDescription>
-        {!editing && (
-          <CardAction>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setDraft(note ?? "")
-                setError(null)
-                setEditing(true)
-              }}
-            >
-              {note ? "Edit note" : "Add note"}
-            </Button>
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {editing ? (
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault()
-              save()
+    <Panel
+      title="Internal note"
+      description="Only admins see this. The volunteer and managers never do."
+      action={
+        !editing && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDraft(note ?? "")
+              setError(null)
+              setEditing(true)
             }}
           >
-            <label htmlFor={fieldId} className="sr-only">
-              Internal note
-            </label>
-            <Textarea id={fieldId} value={draft} maxLength={5000} className="max-h-60 overflow-y-auto wrap-anywhere" onChange={(e) => setDraft(e.target.value)} autoFocus />
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-            <div className="flex gap-2">
-              <Button type="submit" size="sm" disabled={saving}>
-                {saving ? "Saving…" : "Save note"}
-              </Button>
-              <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => setEditing(false)}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <p className="text-sm whitespace-pre-wrap">{note ?? <span className="text-muted-foreground">No note yet.</span>}</p>
-        )}
-      </CardContent>
-    </Card>
+            {note ? "Edit note" : "Add note"}
+          </Button>
+        )
+      }
+    >
+      {editing ? (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            save()
+          }}
+        >
+          <label htmlFor={fieldId} className="sr-only">
+            Internal note
+          </label>
+          <Textarea
+            id={fieldId}
+            value={draft}
+            maxLength={5000}
+            placeholder="Type your note…"
+            className="max-h-60 overflow-y-auto wrap-anywhere"
+            onChange={(e) => setDraft(e.target.value)}
+            autoFocus
+          />
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={saving}>
+              {saving ? "Saving…" : "Save note"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <p className="text-body-sm wrap-anywhere whitespace-pre-wrap">
+          {note ?? <span className="text-muted-foreground">No note yet.</span>}
+        </p>
+      )}
+    </Panel>
   )
 }
