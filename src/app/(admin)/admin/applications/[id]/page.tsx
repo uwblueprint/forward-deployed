@@ -25,7 +25,7 @@ async function Application({ id }: { id: string }) {
 
 export default function AdminApplicationPage({ params }: PageProps<"/admin/applications/[id]">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading application…</p>}>
+    <Suspense fallback={<p className="text-body-sm text-muted-foreground">Loading application…</p>}>
       {params.then(({ id }) => (
         <Application id={id} />
       ))}
