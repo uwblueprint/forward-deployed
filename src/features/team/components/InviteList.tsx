@@ -24,8 +24,11 @@ export type InviteListProps = {
   invites: UnusedInvite[]
 }
 
+// Fixed locale and zone so server and client render the same text.
+const dateFormat = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: "UTC" })
+
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString()
+  return dateFormat.format(new Date(iso))
 }
 
 /** Invites that haven't been used yet, each revocable. */
