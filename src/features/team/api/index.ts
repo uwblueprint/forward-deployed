@@ -1,3 +1,4 @@
+export { createInvitationAction, revokeInvitationAction, setUserRoleAction } from "./actions"
 export { listMembers } from "./members"
 export { listUnusedInvites } from "./invites"
 export { redeemInvite } from "./redeemInvite"
