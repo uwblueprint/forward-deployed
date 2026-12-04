@@ -55,7 +55,7 @@ export function TextListEditor({
           {values.map((value) => (
             <li
               key={value}
-              className="inline-flex items-center gap-1 rounded-md border bg-muted/50 py-0.5 pr-0.5 pl-2 text-sm"
+              className="inline-flex items-center gap-1 rounded-md border bg-muted/50 py-0.5 pr-0.5 pl-2 text-caption-md"
             >
               <span>{value}</span>
               <Button
@@ -76,7 +76,7 @@ export function TextListEditor({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">No {plural} yet.</p>
+        <p className="text-body-sm text-muted-foreground">No {plural} yet.</p>
       )}
       <div className="flex max-w-md gap-2">
         <Input
@@ -106,7 +106,7 @@ export function TextListEditor({
           Add
         </Button>
       </div>
-      <p role="status" className="text-sm text-muted-foreground empty:hidden">
+      <p role="status" className="text-body-sm text-muted-foreground empty:hidden">
         {hint}
       </p>
     </div>
