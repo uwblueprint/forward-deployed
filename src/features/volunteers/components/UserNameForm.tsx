@@ -85,7 +85,7 @@ export function UserNameForm({ userId, initialValues, onSaved, onCancel }: UserN
               aria-describedby={errors[name] ? `${name}-error` : undefined}
             />
             {errors[name] && (
-              <p id={`${name}-error`} role="alert" className="text-sm text-destructive">
+              <p id={`${name}-error`} role="alert" className="text-body-sm text-destructive">
                 {errors[name][0]}
               </p>
             )}
@@ -93,7 +93,7 @@ export function UserNameForm({ userId, initialValues, onSaved, onCancel }: UserN
         ))}
       </div>
       {formError && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body-sm text-destructive">
           {formError}
         </p>
       )}

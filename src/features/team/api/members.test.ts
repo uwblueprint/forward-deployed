@@ -116,6 +116,6 @@ describe("listMembers", () => {
   it("returns database errors as backend errors", async () => {
     queued.memberships = [{ data: null, error: { message: "boom" } }]
 
-    await expect(listMembers()).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(listMembers()).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })

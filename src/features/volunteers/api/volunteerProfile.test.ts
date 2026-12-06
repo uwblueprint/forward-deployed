@@ -157,7 +157,7 @@ describe("updateVolunteerProfile", () => {
 
     const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", validPayload)
 
-    expect(result).toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    expect(result).toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 
   it("returns a backend error when replacing availability fails", async () => {
@@ -167,7 +167,7 @@ describe("updateVolunteerProfile", () => {
 
     const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", validPayload)
 
-    expect(result).toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    expect(result).toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })
 

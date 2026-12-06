@@ -7,6 +7,7 @@ import type { Database, Enums } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 import { deriveEventState } from "../utils/eventState"
+import { backendError } from "@/lib/server-errors"
 
 export type EventQueryError =
   | { type: "unauthenticated" }
@@ -120,7 +121,7 @@ export async function getOpportunities(
 
   const { data, error } = await query.order("starts_at")
   if (error) {
-    return { ok: false, error: { type: "backend", message: error.message } }
+    return { ok: false, error: backendError("events/events", error) }
   }
 
   const events = data ?? []
@@ -174,7 +175,7 @@ export async function getEvents(filters: StaffEventFilters = {}): Promise<EventQ
   if (range) query = query.lt("starts_at", range.to).gt("ends_at", range.from)
 
   const { data, error } = await query.order("starts_at")
-  if (error) return { ok: false, error: { type: "backend", message: error.message } }
+  if (error) return { ok: false, error: backendError("events/events", error) }
   return { ok: true, data: data ?? [] }
 }
 
@@ -206,7 +207,7 @@ export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
     .maybeSingle()
 
   if (volunteerError) {
-    return { ok: false, error: { type: "backend", message: volunteerError.message } }
+    return { ok: false, error: backendError("events/events", volunteerError) }
   }
   if (!volunteer) {
     return { ok: false, error: { type: "no-profile" } }
@@ -218,7 +219,7 @@ export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
     .eq("volunteer_id", volunteer.id)
 
   if (registrationsError) {
-    return { ok: false, error: { type: "backend", message: registrationsError.message } }
+    return { ok: false, error: backendError("events/events", registrationsError) }
   }
   if (!registrations || registrations.length === 0) {
     return { ok: true, data: { upcoming: [], completed: [], cancelled: [] } }
@@ -233,7 +234,7 @@ export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
     .order("starts_at")
 
   if (eventsError) {
-    return { ok: false, error: { type: "backend", message: eventsError.message } }
+    return { ok: false, error: backendError("events/events", eventsError) }
   }
 
   const result: MyEvents = { upcoming: [], completed: [], cancelled: [] }

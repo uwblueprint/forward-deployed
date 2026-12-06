@@ -131,7 +131,7 @@ describe("getEvents", () => {
 
   it("passes database errors through", async () => {
     result.value = { data: null, error: { message: "boom" } }
-    await expect(getEvents()).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(getEvents()).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })
 

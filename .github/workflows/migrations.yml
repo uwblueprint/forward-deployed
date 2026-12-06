@@ -3,8 +3,8 @@ name: Database migrations
 # Applies supabase/migrations to the hosted Supabase database after a
 # migration change merges to main. Can also be re-run from the Actions tab.
 # The connection string (with the database password) lives only in the
-# SUPABASE_DB_URL repository secret; until it's set, runs skip with a notice.
-# See docs/database-migrations.md.
+# SUPABASE_DB_URL secret of the `production` environment, which only main can
+# use; until it's set, runs skip with a notice. See docs/database-migrations.md.
 
 on:
   push:
@@ -25,6 +25,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Secrets kept on this environment can't be read by a workflow on any
+    # other branch, so a pull request can't print the database password.
+    environment: production
     env:
       # Session pooler connection string, password percent-encoded. GitHub
       # masks it in logs; never echo it.

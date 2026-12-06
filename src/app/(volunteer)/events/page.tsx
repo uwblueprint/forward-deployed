@@ -22,10 +22,11 @@ function distinct(values: (string | null)[]): string[] {
   )
 }
 
-// Only published events that haven't ended. getOpportunities also returns
-// past events the volunteer registered for; those belong to My Events.
+// Only published events that haven't started: once one is under way nobody
+// can sign up, so it has nothing to offer here. getOpportunities also returns
+// started and past events the volunteer registered for; those belong to My Events.
 function discoverable(events: Event[], now: number) {
-  return events.filter((event) => event.status === "published" && deriveEventState(event, now).phase !== "ended")
+  return events.filter((event) => event.status === "published" && deriveEventState(event, now).phase === "upcoming")
 }
 
 async function EventsBrowser({ searchParams }: { searchParams: SearchParams }) {

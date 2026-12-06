@@ -198,7 +198,7 @@ describe("listApplications", () => {
 
   it("returns database errors as backend errors", async () => {
     queued.applications = [{ data: null, error: { message: "boom" } }]
-    await expect(listApplications()).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(listApplications()).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })
 
@@ -329,6 +329,6 @@ describe("getApplicationReview", () => {
   it("returns a failed follow-up query as a backend error", async () => {
     queued.applications = [{ data: applicationRow(), error: null }, { data: null, error: { message: "boom" } }]
 
-    await expect(getApplicationReview(APP_ID)).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(getApplicationReview(APP_ID)).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })

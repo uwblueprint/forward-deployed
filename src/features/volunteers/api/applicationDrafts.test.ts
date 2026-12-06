@@ -101,7 +101,7 @@ describe("saveDraft", () => {
 
     await expect(saveDraft({})).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "boom" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 })
@@ -141,7 +141,7 @@ describe("loadDraft", () => {
 
     await expect(loadDraft()).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "boom" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 })
@@ -176,7 +176,7 @@ describe("deleteDraft", () => {
 
     await expect(deleteDraft()).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "boom" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 })

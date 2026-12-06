@@ -6,7 +6,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(34);
 
 -- Start from no organization, so the suite also passes on a seeded database.
 delete from public.organizations;
@@ -50,6 +50,30 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "20000000-0000-0000-0000-0000000000a5", "role": "authenticated"}';
 
 -- Event status -------------------------------------------------------------------
+
+-- Creating an event (still as the manager) --------------------------------------------
+
+select lives_ok($$ insert into public.events (organization_id, status, title, starts_at, ends_at) values
+  ('10000000-0000-0000-0000-00000000000a', 'draft', 'New draft', now() - interval '1 day', now() - interval '23 hours') $$,
+  'staff can create a draft, even for a past date');
+select lives_ok($$ insert into public.events (organization_id, status, title, starts_at, ends_at) values
+  ('10000000-0000-0000-0000-00000000000a', 'published', 'New published', now() + interval '1 day', now() + interval '25 hours') $$,
+  'staff can create an event already published, before it starts');
+select throws_ok($$ insert into public.events (organization_id, status, title, starts_at, ends_at) values
+  ('10000000-0000-0000-0000-00000000000a', 'published', 'Late', now() - interval '1 hour', now() + interval '1 hour') $$,
+  '55000', 'An event that has already started cannot be published', 'an event cannot be created published after its start');
+select throws_ok($$ insert into public.events (organization_id, status, title, starts_at, ends_at) values
+  ('10000000-0000-0000-0000-00000000000a', 'completed', 'Done', now() + interval '1 day', now() + interval '25 hours') $$,
+  '55000', 'A new event cannot start as completed', 'an event cannot be created completed');
+select throws_ok($$ insert into public.events (organization_id, status, title, starts_at, ends_at) values
+  ('10000000-0000-0000-0000-00000000000a', 'cancelled', 'Off', now() + interval '1 day', now() + interval '25 hours') $$,
+  '55000', 'A new event cannot start as cancelled', 'an event cannot be created cancelled');
+select throws_ok($$ insert into public.events (organization_id, status, title, starts_at, ends_at) values
+  ('10000000-0000-0000-0000-00000000000a', 'draft', E'  \n ', now() + interval '1 day', now() + interval '25 hours') $$,
+  '23514', null, 'a title of only spaces and line breaks is refused');
+select throws_ok(format($f$ insert into public.events (organization_id, status, title, starts_at, ends_at) values
+  ('10000000-0000-0000-0000-00000000000a', 'draft', %L, now() + interval '1 day', now() + interval '25 hours') $f$, repeat('x', 201)),
+  '23514', null, 'a title over 200 characters is refused');
 
 select throws_ok($$ update public.events set status = 'completed' where id = '40000000-0000-0000-0000-0000000000d1' $$,
   '55000', 'A draft event cannot be moved to completed', 'a draft cannot be completed');

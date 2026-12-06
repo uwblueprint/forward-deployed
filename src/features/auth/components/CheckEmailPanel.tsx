@@ -50,9 +50,23 @@ export function CheckEmailPanel({
       <div className="flex flex-col gap-6">
         <div className="flex items-start gap-3 rounded-lg border border-border bg-background p-4">
           <MailIcon aria-hidden className="mt-1 size-4 shrink-0 text-brand" />
-          <p className="text-body-sm text-muted-foreground">
-            Didn&apos;t get it? Check your spam folder, or resend the email.
-          </p>
+          <div className="flex flex-col gap-2 text-body-sm text-muted-foreground">
+            <p>Didn&apos;t get it? Check your spam folder, or resend the email.</p>
+            {/* The same screen shows whether or not the address already has an
+                account, so nobody can use sign-up to look people up. Say what
+                to do in that case instead of implying an email is coming. */}
+            <p>
+              Already have an account with this address? No new email is sent.{" "}
+              <Link href="/login" className={authLinkClassName}>
+                Sign in
+              </Link>{" "}
+              or{" "}
+              <Link href="/forgot-password" className={authLinkClassName}>
+                reset your password
+              </Link>
+              .
+            </p>
+          </div>
         </div>
         {!email && (
           <FormField

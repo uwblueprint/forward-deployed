@@ -117,7 +117,7 @@ describe("getSettings", () => {
     db.respond("organizations.select", { data: null, error: { code: "XX000", message: "boom" } })
     db.respond("custom_fields.select", { data: [], error: null })
 
-    await expect(getSettings()).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(getSettings()).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })
 

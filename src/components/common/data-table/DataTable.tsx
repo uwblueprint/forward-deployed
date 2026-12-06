@@ -67,6 +67,10 @@ type DataTableProps<TData extends RowData> = {
   // Set false to hide the search box (e.g. a short fixed list).
   searchable?: boolean
   searchPlaceholder?: string
+  // Shown on the right of the search row, e.g. an export button.
+  toolbar?: React.ReactNode
+  // Plural noun for the count under the table: "Showing 10 of 42 volunteers".
+  itemNoun?: string
 }
 
 export function DataTable<TData extends RowData>({
@@ -78,6 +82,8 @@ export function DataTable<TData extends RowData>({
   pageSize = 10,
   searchable = true,
   searchPlaceholder = "Search",
+  toolbar,
+  itemNoun = "records",
 }: DataTableProps<TData>) {
   const table = useTable({
     features: dataTableFeatures,
@@ -99,118 +105,135 @@ export function DataTable<TData extends RowData>({
   // Zero matches still reads "Page 1 of 1" rather than "Page 1 of 0".
   const pageCount = Math.max(1, table.getPageCount())
   const pageNumber = Math.min(pageIndex + 1, pageCount)
+  // After search, before paging.
+  const matchCount = table.getPrePaginatedRowModel().rows.length
 
   return (
     <div className="flex flex-col gap-3">
-      {searchable && (
-        <InputGroup className="max-w-xs">
-          <InputGroupAddon>
-            <SearchIcon aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label={searchPlaceholder}
-            placeholder={searchPlaceholder}
-            value={table.state.globalFilter ?? ""}
-            onChange={(e) => table.setGlobalFilter(e.target.value)}
-          />
-        </InputGroup>
-      )}
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => {
-                const sorted = header.column.getIsSorted()
-                const label = header.isPlaceholder
-                  ? null
-                  : <table.FlexRender header={header} />
-
-                return (
-                  <TableHead
-                    key={header.id}
-                    aria-sort={
-                      sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined
-                    }
-                  >
-                    {header.column.getCanSort() ? (
-                      <button
-                        type="button"
-                        onClick={header.column.getToggleSortingHandler()}
-                        className="inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-                      >
-                        {label}
-                        {sorted === "asc" ? (
-                          <ArrowUpIcon aria-hidden="true" className="size-3.5" />
-                        ) : sorted === "desc" ? (
-                          <ArrowDownIcon aria-hidden="true" className="size-3.5" />
-                        ) : (
-                          <ArrowUpDownIcon aria-hidden="true" className="size-3.5 opacity-50" />
-                        )}
-                      </button>
-                    ) : (
-                      label
-                    )}
-                  </TableHead>
-                )
-              })}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody aria-busy={isLoading || undefined}>
-          {isLoading ? (
-            Array.from({ length: currentPageSize }, (_, i) => (
-              <TableRow key={i} data-testid="data-table-skeleton-row">
-                {table.getVisibleLeafColumns().map((column) => (
-                  <TableCell key={column.id}>
-                    <Skeleton className="h-4 w-full max-w-32" />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : rows.length === 0 ? (
-            <TableRow>
-              {/* Visible leaf columns, not `columns.length`, so grouped headers still span the full width.
-                  Fixed text for now; an `emptyMessage` prop could let each page say e.g.
-                  "No volunteers yet." once a page needs it. */}
-              <TableCell colSpan={colSpan} className="h-24 text-center text-muted-foreground">
-                No records found
-              </TableCell>
-            </TableRow>
+      {(searchable || toolbar) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {searchable ? (
+            <InputGroup className="max-w-xs">
+              <InputGroupAddon>
+                <SearchIcon aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
+                type="search"
+                aria-label={searchPlaceholder}
+                placeholder={searchPlaceholder}
+                value={table.state.globalFilter ?? ""}
+                onChange={(e) => table.setGlobalFilter(e.target.value)}
+              />
+            </InputGroup>
           ) : (
-            rows.map((row) => (
-              <TableRow key={row.id}>
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>
-                    <table.FlexRender cell={cell} />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
+            <span />
           )}
-        </TableBody>
-      </Table>
-      <nav aria-label="Pagination" className="flex items-center justify-end gap-2 text-sm">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => table.previousPage()}
-          disabled={isLoading || !table.getCanPreviousPage()}
-        >
-          Previous
-        </Button>
-        <span aria-live="polite" className="text-muted-foreground tabular-nums">
-          Page {pageNumber} of {pageCount}
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => table.nextPage()}
-          disabled={isLoading || !table.getCanNextPage()}
-        >
-          Next
-        </Button>
-      </nav>
+          {toolbar && <div className="flex flex-wrap items-center gap-2">{toolbar}</div>}
+        </div>
+      )}
+      {/* Figma "Volunteer CRM" tables: one bordered box holding the header band, the rows and the footer. */}
+      <div className="overflow-hidden rounded-lg border bg-background">
+        <Table>
+          <TableHeader className="bg-muted/60">
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const sorted = header.column.getIsSorted()
+                  const label = header.isPlaceholder
+                    ? null
+                    : <table.FlexRender header={header} />
+
+                  return (
+                    <TableHead
+                      key={header.id}
+                      aria-sort={
+                        sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined
+                      }
+                    >
+                      {header.column.getCanSort() ? (
+                        <button
+                          type="button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          className="inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                        >
+                          {label}
+                          {sorted === "asc" ? (
+                            <ArrowUpIcon aria-hidden="true" className="size-3.5" />
+                          ) : sorted === "desc" ? (
+                            <ArrowDownIcon aria-hidden="true" className="size-3.5" />
+                          ) : (
+                            <ArrowUpDownIcon aria-hidden="true" className="size-3.5 opacity-50" />
+                          )}
+                        </button>
+                      ) : (
+                        label
+                      )}
+                    </TableHead>
+                  )
+                })}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody aria-busy={isLoading || undefined}>
+            {isLoading ? (
+              Array.from({ length: currentPageSize }, (_, i) => (
+                <TableRow key={i} data-testid="data-table-skeleton-row">
+                  {table.getVisibleLeafColumns().map((column) => (
+                    <TableCell key={column.id}>
+                      <Skeleton className="h-4 w-full max-w-32" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : rows.length === 0 ? (
+              <TableRow>
+                {/* Visible leaf columns, not `columns.length`, so grouped headers still span the full width.
+                    Fixed text for now; an `emptyMessage` prop could let each page say e.g.
+                    "No volunteers yet." once a page needs it. */}
+                <TableCell colSpan={colSpan} className="h-24 text-center text-muted-foreground">
+                  No records found
+                </TableCell>
+              </TableRow>
+            ) : (
+              rows.map((row) => (
+                <TableRow key={row.id}>
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      <table.FlexRender cell={cell} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/60 px-3 py-2">
+          <p className="text-caption-md text-muted-foreground tabular-nums">
+            {isLoading ? "Loading…" : `Showing ${rows.length} of ${matchCount} ${itemNoun}`}
+          </p>
+          <nav aria-label="Pagination" className="flex items-center justify-end gap-2 text-sm">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => table.previousPage()}
+              disabled={isLoading || !table.getCanPreviousPage()}
+            >
+              Previous
+            </Button>
+            <span aria-live="polite" className="text-muted-foreground tabular-nums">
+              Page {pageNumber} of {pageCount}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => table.nextPage()}
+              disabled={isLoading || !table.getCanNextPage()}
+            >
+              Next
+            </Button>
+          </nav>
+        </div>
+      </div>
     </div>
   )
 }

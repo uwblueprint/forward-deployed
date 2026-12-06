@@ -112,7 +112,7 @@ describe("createEvent", () => {
 
   it("passes other database errors through as backend errors", async () => {
     mockRepo.create.mockRejectedValue({ code: "XX000", message: "boom" })
-    await expect(createEvent(valid)).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(createEvent(valid)).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })
 

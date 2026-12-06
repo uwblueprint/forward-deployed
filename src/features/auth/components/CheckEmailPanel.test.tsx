@@ -144,4 +144,11 @@ describe("CheckEmailPanel", () => {
       "/register",
     );
   });
+
+  it("tells someone who already has an account what to do, without saying whether they do", () => {
+    render(<CheckEmailPanel email="zara@example.com" />);
+    expect(screen.getByText(/Already have an account with this address\? No new email is sent\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "reset your password" })).toHaveAttribute("href", "/forgot-password");
+  });
 });

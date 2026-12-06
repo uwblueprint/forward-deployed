@@ -209,7 +209,7 @@ describe("getVolunteerDetails", () => {
 
     await expect(getVolunteerDetails(VOLUNTEER_ID)).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "boom" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 
@@ -219,7 +219,7 @@ describe("getVolunteerDetails", () => {
 
     await expect(getVolunteerDetails(VOLUNTEER_ID)).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "down" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 })

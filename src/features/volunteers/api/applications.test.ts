@@ -140,7 +140,7 @@ describe("submitVolunteerApplication", () => {
     ["23505", "duplicate key value", { type: "duplicate" }],
     ["42501", "new row violates row-level security policy", { type: "not-eligible" }],
     ["22023", "Why do you want to volunteer? is required", { type: "validation", fieldErrors: { answers: ["Why do you want to volunteer? is required"] } }],
-    ["08006", "connection failure", { type: "backend", message: "connection failure" }],
+    ["08006", "connection failure", { type: "backend", message: "Something went wrong. Please try again." }],
   ])("maps database error %s", async (code, message, error) => {
     volunteerWithQuestions([])
     mockSingle.mockResolvedValue({ data: null, error: { code, message } })

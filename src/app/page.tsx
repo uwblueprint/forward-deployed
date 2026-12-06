@@ -22,7 +22,10 @@ export default function Home() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Button variant="outline" render={<Link href="/showcase">View installed UI primitives</Link>} />
+          {/* A link styled as a button: tell Base UI it isn't a native <button>. */}
+          <Button variant="outline" nativeButton={false} render={<Link href="/showcase" />}>
+            View installed UI primitives
+          </Button>
         </CardContent>
       </Card>
     </div>
