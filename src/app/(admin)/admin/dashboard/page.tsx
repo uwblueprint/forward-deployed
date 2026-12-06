@@ -1,17 +1,16 @@
-import { Suspense } from "react";
-import { requireRole } from "@/features/auth";
+import { Suspense } from "react"
 
-async function AdminDashboard() {
-  // Admin area policy (admin + manager) is pending team confirmation.
-  await requireRole(["admin", "manager"]);
+import { LoadingState } from "@/components/common/states"
+import { DashboardOverview } from "@/features/dashboard"
 
-  return <h1>Admin dashboard</h1>;
-}
-
-export default function AdminDashboardPage() {
+export default function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>
+}) {
   return (
-    <Suspense>
-      <AdminDashboard />
+    <Suspense fallback={<LoadingState rows={3} />}>
+      <DashboardOverview searchParams={searchParams} />
     </Suspense>
-  );
+  )
 }
