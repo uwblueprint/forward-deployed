@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 
@@ -17,12 +16,13 @@ import {
   VolunteerStatusChip,
   type BreadcrumbItem,
 } from "@/components/common/data-display"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { formatDate, fullName } from "@/lib/format"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 import type { VolunteerDetails } from "../api/volunteerDetails"
 import { UserNameForm } from "./UserNameForm"
+import { VolunteerEventHistory } from "./VolunteerEventHistory"
+import { VolunteerLatestApplication } from "./VolunteerLatestApplication"
 import { VolunteerProfileForm, type VolunteerProfileFormValues } from "./VolunteerProfileForm"
 
 export type VolunteerProfileProps = {
@@ -31,11 +31,7 @@ export type VolunteerProfileProps = {
   canRename: boolean
 }
 
-const hoursFormat = new Intl.NumberFormat("en-CA", { maximumFractionDigits: 1 })
-
 const BREADCRUMBS: BreadcrumbItem[] = [{ label: "Volunteers", href: "/admin/volunteers" }, { label: "Profile" }]
-const REGISTRATION_LABEL = { registered: "Registered", cancelled: "Cancelled" } as const
-const ATTENDANCE_LABEL = { attended: "Attended", no_show: "No-show" } as const
 
 function formValues({ volunteer }: VolunteerDetails): VolunteerProfileFormValues {
   return {
@@ -146,78 +142,9 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
           </>
         )}
 
-        <DetailSection
-          title="Latest application"
-          action={
-            latestApplication && (
-              <Link
-                href={`/admin/applications/${latestApplication.id}`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                Open application
-              </Link>
-            )
-          }
-        >
-          {latestApplication ? (
-            <DetailList>
-              <DetailRow label="Status">
-                <VolunteerStatusChip status={latestApplication.status} />
-              </DetailRow>
-              <DetailRow label="Submitted">{formatDate(latestApplication.submittedAt)}</DetailRow>
-              <DetailRow label="Reviewed">
-                {latestApplication.reviewedAt && formatDate(latestApplication.reviewedAt)}
-              </DetailRow>
-              {latestApplication.applicantMessage && (
-                <DetailRow label="Message to the volunteer">{latestApplication.applicantMessage}</DetailRow>
-              )}
-            </DetailList>
-          ) : (
-            <p className="text-body-sm text-muted-foreground">No application yet.</p>
-          )}
-        </DetailSection>
+        <VolunteerLatestApplication application={latestApplication} />
 
-        <DetailSection
-          title="Event history"
-          description={
-            <>
-              {eventsAttended} {eventsAttended === 1 ? "event" : "events"} attended · {hoursFormat.format(hours)}{" "}
-              {hoursFormat.format(hours) === "1" ? "hour" : "hours"}
-            </>
-          }
-        >
-          {events.length === 0 ? (
-            <p className="text-body-sm text-muted-foreground">No event signups yet.</p>
-          ) : (
-            <div className="overflow-hidden rounded-lg border bg-background">
-              <Table>
-                <TableHeader className="bg-muted/60">
-                  <TableRow>
-                    <TableHead>Event</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Signup</TableHead>
-                    <TableHead>Attendance</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {events.map((item) => (
-                    <TableRow key={item.registrationId}>
-                      <TableCell>
-                        {item.event.title}
-                        {item.event.status === "cancelled" && (
-                          <span className="text-muted-foreground"> (event cancelled)</span>
-                        )}
-                      </TableCell>
-                      <TableCell>{formatDate(item.event.starts_at)}</TableCell>
-                      <TableCell>{REGISTRATION_LABEL[item.registrationStatus]}</TableCell>
-                      <TableCell>{item.attendance ? ATTENDANCE_LABEL[item.attendance] : "—"}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </DetailSection>
+        <VolunteerEventHistory events={events} eventsAttended={eventsAttended} hours={hours} />
       </DetailSections>
     </div>
   )
