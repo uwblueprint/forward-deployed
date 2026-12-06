@@ -181,7 +181,7 @@ describe("getDashboardUpcomingEvents", () => {
 
       await expect(getDashboardUpcomingEvents({ page: 99 })).resolves.toEqual({
         ok: false,
-        error: { type: "backend", message: "count down" },
+        error: { type: "backend", message: "Something went wrong. Please try again." },
       })
     })
   })
@@ -191,7 +191,7 @@ describe("getDashboardUpcomingEvents", () => {
       mockEventsPage.mockResolvedValue({ data: null, error: { code: "500", message: "events down" } })
       await expect(getDashboardUpcomingEvents({ page: 1 })).resolves.toEqual({
         ok: false,
-        error: { type: "backend", message: "events down" },
+        error: { type: "backend", message: "Something went wrong. Please try again." },
       })
       expect(mockEventsCount).not.toHaveBeenCalled()
     })

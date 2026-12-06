@@ -1,5 +1,6 @@
 import { getUserRole } from "@/features/auth"
 import type { Event } from "@/lib/adapters/types"
+import { backendError } from "@/lib/server-errors"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 import type { DashboardCountsResult } from "./dashboardCounts"
@@ -65,11 +66,11 @@ export async function getDashboardUpcomingEvents({
         .eq("status", "published")
         .gt("starts_at", nowIso)
 
-      if (countError) return { ok: false, error: { type: "backend", message: countError.message } }
+      if (countError) return { ok: false, error: backendError("dashboard/upcomingEvents", countError) }
 
       return { ok: true, data: { events: [], page, pageSize, totalCount: totalCount ?? 0 } }
     }
-    return { ok: false, error: { type: "backend", message: error.message } }
+    return { ok: false, error: backendError("dashboard/upcomingEvents", error) }
   }
 
   return {
