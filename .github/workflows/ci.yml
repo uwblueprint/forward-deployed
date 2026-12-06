@@ -16,7 +16,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Full history so the migration check can diff against the base branch.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # New migrations must sort after the base branch's, or the hosted deploy
+      # refuses them; edits to merged migrations get a warning. Part of this
+      # required job so a failure blocks the merge. See scripts/check-migrations.sh.
+      - run: scripts/check-migrations.sh "origin/${{ github.base_ref }}"
+        env:
+          MIGRATIONS_APPEND_ONLY: ${{ vars.MIGRATIONS_APPEND_ONLY }}
 
       - uses: actions/setup-node@v7
         with:

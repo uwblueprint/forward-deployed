@@ -17,6 +17,7 @@ export {
 export type { AuthError, AuthResult, AuthSessionData } from "./api";
 export type { Role, RoleResolver } from "./api";
 export {
+  getPendingEmail,
   getUserRole,
   isProtectedPath,
   requireRole,
@@ -39,4 +40,11 @@ export type {
   ResetPasswordInput,
   VerifyResetCodeInput,
 } from "./schemas";
-export { ForgotPasswordFlow, SignInForm, SignUpForm } from "./components";
+export {
+  AuthScreen,
+  AuthShell,
+  CheckEmailPanel,
+  ForgotPasswordFlow,
+  SignInForm,
+  SignUpForm,
+} from "./components";

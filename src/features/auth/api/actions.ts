@@ -14,7 +14,13 @@ import {
   updatePassword,
   verifyResetCode,
 } from "./auth";
-import type { AuthResult } from "./auth";
+import type { AuthError, AuthResult } from "./auth";
+import {
+  AUTH_MESSAGES,
+  authErrorMessage,
+  type AuthErrorContext,
+} from "./authErrorMessage";
+import { checkEmailPath, setPendingEmail } from "./pendingEmail";
 import { resolveRoleRedirect } from "./resolveRoleRedirect";
 
 /** Server Action wrapper so Client Components (e.g. the account menu) can sign out. */
@@ -32,6 +38,8 @@ export type SignInActionState = {
   status: "idle" | "error";
   message?: string;
   fieldErrors?: Record<string, string[]>;
+  /** The account exists but its email isn't confirmed yet; offer a resend. */
+  unconfirmed?: boolean;
 };
 
 export type SignUpActionState = {
@@ -39,6 +47,22 @@ export type SignUpActionState = {
   message?: string;
   fieldErrors?: Record<string, string[]>;
 };
+
+/** Field errors pass through; Supabase failures become friendly copy. */
+function toErrorState(
+  error: AuthError,
+  context: AuthErrorContext,
+): {
+  status: "error";
+  message?: string;
+  fieldErrors?: Record<string, string[]>;
+} {
+  if (error.type === "validation") {
+    return { status: "error", fieldErrors: error.fieldErrors };
+  }
+
+  return { status: "error", ...authErrorMessage(error, context) };
+}
 
 function isLocalhost(host: string): boolean {
   const hostname = host.split(":")[0];
@@ -86,9 +110,7 @@ export async function requestPasswordResetAction(
   });
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    return toErrorState(result.error, "resetRequest");
   }
 
   return {
@@ -118,9 +140,7 @@ export async function resendVerificationEmailAction(
   );
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    return toErrorState(result.error, "resend");
   }
 
   return {
@@ -140,9 +160,7 @@ export async function verifyResetCodeAction(
   });
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    return toErrorState(result.error, "resetVerify");
   }
 
   return { status: "success" };
@@ -170,9 +188,7 @@ export async function updatePasswordAction(
   });
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    return toErrorState(result.error, "resetUpdate");
   }
 
   redirect("/dashboard");
@@ -182,15 +198,26 @@ export async function signInAction(
   _prevState: SignInActionState,
   formData: FormData,
 ): Promise<SignInActionState> {
+  const email = String(formData.get("email") ?? "");
   const result = await signInWithEmail({
-    email: String(formData.get("email") ?? ""),
+    email,
     password: String(formData.get("password") ?? ""),
   });
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    if (
+      result.error.type === "backend" &&
+      result.error.code === "email_not_confirmed"
+    ) {
+      await setPendingEmail(email);
+      return {
+        status: "error",
+        message: AUTH_MESSAGES.emailNotConfirmed,
+        unconfirmed: true,
+      };
+    }
+
+    return toErrorState(result.error, "signIn");
   }
 
   const user = result.data.user;
@@ -209,16 +236,18 @@ export async function signUpAction(
 ): Promise<SignUpActionState> {
   const headersList = await headers();
   const origin = resolveOrigin(headersList);
-  const safeNext = getSafeRedirectPath(
-    String(formData.get("next") ?? ""),
-    "/dashboard",
-  );
+  const rawNext = String(formData.get("next") ?? "");
+  const safeNext = getSafeRedirectPath(rawNext, "/dashboard");
+  // Only carried to /check-email when the user was headed somewhere specific.
+  const pendingPath = checkEmailPath(rawNext ? safeNext : undefined);
+
+  const email = String(formData.get("email") ?? "");
 
   const result = await signUpWithEmail(
     {
       firstName: String(formData.get("firstName") ?? ""),
       lastName: String(formData.get("lastName") ?? ""),
-      email: String(formData.get("email") ?? ""),
+      email,
       password: String(formData.get("password") ?? ""),
     },
     origin
@@ -229,17 +258,27 @@ export async function signUpAction(
   );
 
   if (!result.ok) {
-    return result.error.type === "validation"
-      ? { status: "error", fieldErrors: result.error.fieldErrors }
-      : { status: "error", message: result.error.message };
+    // Some Supabase settings report a taken address as an error instead of an
+    // obfuscated user. Send it to /check-email too, so the form never reveals
+    // whether an account exists (decided for FOR-104).
+    const { error } = result;
+    if (
+      error.type === "backend" &&
+      (error.code === "user_already_exists" || error.code === "email_exists")
+    ) {
+      await setPendingEmail(email);
+      redirect(pendingPath);
+    }
+    return toErrorState(error, "signUp");
   }
 
   if (result.data.session) {
     redirect(safeNext);
   }
 
-  return {
-    status: "success",
-    message: "Check your email to confirm your account.",
-  };
+  // A taken address lands here too: Supabase returns an obfuscated user and
+  // sends nothing. Treating it like a new sign-up means the form never reveals
+  // whether an account exists (decided for FOR-104).
+  await setPendingEmail(email);
+  redirect(pendingPath);
 }

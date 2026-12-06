@@ -18,7 +18,13 @@ import {
 
 export type AuthError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
-  | { type: "backend"; message: string };
+  | {
+      type: "backend";
+      /** Raw Supabase text. Log it if needed; never show it to users. */
+      message: string;
+      code?: string;
+      status?: number;
+    };
 
 export type AuthResult<T> =
   | { ok: true; data: T }
@@ -33,8 +39,21 @@ function validationError(fieldErrors: Record<string, string[]>): AuthError {
   return { type: "validation", fieldErrors };
 }
 
-function backendError(message: string): AuthError {
-  return { type: "backend", message };
+/**
+ * Keeps Supabase's `code`/`status` so callers can map the failure to
+ * friendly copy (see `authErrorMessage`) instead of showing raw text.
+ */
+function backendError(error: {
+  message: string;
+  code?: string;
+  status?: number;
+}): AuthError {
+  return {
+    type: "backend",
+    message: error.message,
+    ...(error.code !== undefined ? { code: error.code } : {}),
+    ...(error.status !== undefined ? { status: error.status } : {}),
+  };
 }
 
 /**
@@ -59,7 +78,7 @@ export async function signInWithEmail(
   });
 
   if (error) {
-    return { ok: false, error: backendError(error.message) };
+    return { ok: false, error: backendError(error) };
   }
 
   return { ok: true, data: { user: data.user, session: data.session } };
@@ -97,7 +116,7 @@ export async function signUpWithEmail(
   });
 
   if (error) {
-    return { ok: false, error: backendError(error.message) };
+    return { ok: false, error: backendError(error) };
   }
 
   return { ok: true, data: { user: data.user, session: data.session } };
@@ -145,7 +164,7 @@ export async function resendVerificationEmail(
 
   if (error) {
     if (isRateLimitError(error)) {
-      return { ok: false, error: backendError(error.message) };
+      return { ok: false, error: backendError(error) };
     }
     console.error("resendVerificationEmail suppressed error", {
       code: error.code,
@@ -165,7 +184,7 @@ export async function signOut(): Promise<AuthResult<null>> {
   const { error } = await supabase.auth.signOut();
 
   if (error) {
-    return { ok: false, error: backendError(error.message) };
+    return { ok: false, error: backendError(error) };
   }
 
   return { ok: true, data: null };
@@ -201,7 +220,7 @@ export async function requestPasswordReset(
   );
 
   if (error) {
-    return { ok: false, error: backendError(error.message) };
+    return { ok: false, error: backendError(error) };
   }
 
   return { ok: true, data: null };
@@ -233,7 +252,7 @@ export async function verifyResetCode(
   });
 
   if (error) {
-    return { ok: false, error: backendError(error.message) };
+    return { ok: false, error: backendError(error) };
   }
 
   return { ok: true, data: { user: data.user, session: data.session } };
@@ -262,7 +281,7 @@ export async function updatePassword(
   });
 
   if (error) {
-    return { ok: false, error: backendError(error.message) };
+    return { ok: false, error: backendError(error) };
   }
 
   return { ok: true, data: null };
