@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { getUserRole } from "@/features/auth"
+import type { VolunteerAvailabilitySlot } from "@/lib/adapters"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
@@ -30,7 +31,7 @@ export interface VolunteerEventHistoryItem {
 }
 
 export interface VolunteerDetails {
-  volunteer: Tables<"volunteers">
+  volunteer: Tables<"volunteers"> & { availability: VolunteerAvailabilitySlot[] }
   /** Null only if RLS hides the user row. */
   user: Pick<Tables<"users">, "id" | "first_name" | "last_name" | "email"> | null
   latestApplication: VolunteerLatestApplication | null
@@ -87,7 +88,7 @@ export async function getVolunteerDetails(
 
   const { data: row, error: volunteerError } = await supabase
     .from("volunteers")
-    .select("*, user:users(id, first_name, last_name, email)")
+    .select("*, user:users(id, first_name, last_name, email), availability:volunteer_availability(weekday, shift)")
     .eq("id", volunteerId)
     .maybeSingle()
   if (volunteerError) return { ok: false, error: { type: "backend", message: volunteerError.message } }

@@ -6,6 +6,7 @@ import type {
   EventRepository,
   EventUpdate,
   Volunteer,
+  VolunteerAvailabilitySlot,
   VolunteerCreate,
   VolunteerRepository,
   VolunteerUpdate,
@@ -24,7 +25,13 @@ describe("volunteer contracts", () => {
     expectTypeOf<VolunteerCreate>().not.toHaveProperty("status")
     expectTypeOf<VolunteerCreate>().not.toHaveProperty("organization_id")
     expectTypeOf<VolunteerUpdate>().not.toHaveProperty("user_id")
-    expectTypeOf<VolunteerUpdate["availability_days"]>().toEqualTypeOf<("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[] | undefined>()
+    // Availability lives in its own table, not a column on volunteers.
+    expectTypeOf<VolunteerCreate>().not.toHaveProperty("availability_days")
+    expectTypeOf<VolunteerUpdate>().not.toHaveProperty("shift_preference")
+    expectTypeOf<VolunteerAvailabilitySlot["weekday"]>().toEqualTypeOf<
+      "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday"
+    >()
+    expectTypeOf<VolunteerAvailabilitySlot["shift"]>().toEqualTypeOf<"morning" | "afternoon" | "evening">()
   })
 })
 

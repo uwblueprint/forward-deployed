@@ -21,8 +21,6 @@ function toProfileColumns(payload: VolunteerProfileUpdate) {
   return {
     phone: payload.phone,
     location: payload.location,
-    availability_days: payload.weekdays,
-    shift_preference: payload.shiftPreference,
     skills: payload.skills,
     emergency_contact_name: payload.emergencyContactName,
     emergency_contact_phone: payload.emergencyContactPhone,
@@ -34,9 +32,10 @@ function toProfileColumns(payload: VolunteerProfileUpdate) {
  * Plain server-side functions - not Server Actions. Call them from inside a
  * Server Action or Route Handler; do not add "use server" to this file.
  *
- * Updates an existing volunteer's phone, location, availability, shift
- * preference, skills, and emergency contact. Never touches `status` or
- * `consent_accepted_at`:
+ * Updates an existing volunteer's phone, location, availability (the day x
+ * shift grid in public.volunteer_availability, a separate table - replaced
+ * wholesale, not diffed), skills, and emergency contact. Never touches
+ * `status` or `consent_accepted_at`:
  * - `status` isn't even in the API's column grant for this table (see
  *   supabase/migrations/20261104002935_access_control.sql) - status changes
  *   only through FOR-78, never through this function, for either caller.
@@ -91,6 +90,23 @@ export async function updateVolunteerProfile(
   }
   if (!data) {
     return { ok: false, error: { type: "not-found" } }
+  }
+
+  // Availability is a separate table (one row per selected day x shift
+  // cell) - the whole grid is replaced wholesale rather than diffed, same as
+  // the draft table's "saving again replaces it" pattern. Only reached once
+  // the volunteers row above confirms this caller may touch this volunteer,
+  // so nothing is deleted on a not-found.
+  const { error: deleteError } = await supabase.from("volunteer_availability").delete().eq("volunteer_id", volunteerId)
+  if (deleteError) {
+    return { ok: false, error: { type: "backend", message: deleteError.message } }
+  }
+
+  const { error: insertError } = await supabase.from("volunteer_availability").insert(
+    parsed.data.availability.map((slot) => ({ volunteer_id: volunteerId, weekday: slot.weekday, shift: slot.shift }))
+  )
+  if (insertError) {
+    return { ok: false, error: { type: "backend", message: insertError.message } }
   }
 
   return { ok: true, data }

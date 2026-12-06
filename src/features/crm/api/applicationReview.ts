@@ -71,7 +71,7 @@ const STAFF_ROLES = ["admin", "manager"]
 const PAGE_SIZE = 1000
 
 const REVIEW_COLUMNS =
-  "id, status, submitted_at, reviewed_at, applicant_message, questions, responses, volunteer_id, reviewer:users!applications_reviewed_by_fkey(first_name, last_name), volunteer:volunteers(*, user:users(first_name, last_name, email))"
+  "id, status, submitted_at, reviewed_at, applicant_message, questions, responses, volunteer_id, reviewer:users!applications_reviewed_by_fkey(first_name, last_name), volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))"
 
 // Same order as private.sync_volunteer_status: latest by submitted_at, then id.
 function newestFirst<T extends { submitted_at: string; id: string }>(a: T, b: T) {

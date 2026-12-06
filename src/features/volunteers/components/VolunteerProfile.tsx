@@ -4,13 +4,13 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useTransition, type ReactNode } from "react"
 
+import { AvailabilityGrid } from "@/components/common/availability-grid"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 import type { VolunteerDetails } from "../api/volunteerDetails"
-import { SHIFTS, WEEKDAYS } from "../schemas/volunteerSchema"
 import { UserNameForm } from "./UserNameForm"
 import { VolunteerProfileForm, type VolunteerProfileFormValues } from "./VolunteerProfileForm"
 
@@ -48,12 +48,10 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function formValues({ volunteer }: VolunteerDetails): VolunteerProfileFormValues {
-  const shift = SHIFTS.find((value) => value === volunteer.shift_preference)
   return {
     phone: volunteer.phone ?? "",
     location: volunteer.location ?? "",
-    weekdays: WEEKDAYS.filter((day) => volunteer.availability_days.includes(day)),
-    shiftPreference: shift ?? "",
+    availability: volunteer.availability,
     skills: volunteer.skills,
     emergencyContactName: volunteer.emergency_contact_name ?? "",
     emergencyContactPhone: volunteer.emergency_contact_phone ?? "",
@@ -129,14 +127,6 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
             <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Detail label="Phone">{volunteer.phone}</Detail>
               <Detail label="Location">{volunteer.location}</Detail>
-              <Detail label="Available days">
-                {WEEKDAYS.filter((day) => volunteer.availability_days.includes(day))
-                  .map((day) => capitalize(day.slice(0, 3)))
-                  .join(", ")}
-              </Detail>
-              <Detail label="Shift preference">
-                {volunteer.shift_preference && capitalize(volunteer.shift_preference)}
-              </Detail>
               <Detail label="Skills">{volunteer.skills.join(", ")}</Detail>
               <Detail label="Emergency contact">
                 {[
@@ -148,6 +138,10 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
                   .join(" ")}
               </Detail>
               <Detail label="Joined">{formatDate(volunteer.created_at)}</Detail>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <dt className="mb-1 text-xs text-muted-foreground">Weekly availability</dt>
+                <AvailabilityGrid value={volunteer.availability} />
+              </div>
             </dl>
           )}
         </CardContent>

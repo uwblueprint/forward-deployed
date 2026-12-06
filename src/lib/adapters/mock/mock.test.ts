@@ -4,6 +4,7 @@ import {
   MOCK_LATENCY_MS,
   MOCK_ORGANIZATIONS,
   MOCK_USERS,
+  MOCK_VOLUNTEER_AVAILABILITY,
   MOCK_VOLUNTEERS,
   MockEventRepository,
   MockVolunteerRepository,
@@ -58,9 +59,13 @@ describe("MockVolunteerRepository", () => {
     const { value } = await timed(new MockVolunteerRepository().getAllWithUser())
     expect(value).toHaveLength(MOCK_VOLUNTEERS.length)
     const user = MOCK_USERS.find((u) => u.id === MOCK_VOLUNTEERS[0].user_id)!
+    const availability = MOCK_VOLUNTEER_AVAILABILITY.filter((slot) => slot.volunteer_id === MOCK_VOLUNTEERS[0].id).map(
+      ({ weekday, shift }) => ({ weekday, shift })
+    )
     expect(value[0]).toEqual({
       ...MOCK_VOLUNTEERS[0],
       user: { first_name: user.first_name, last_name: user.last_name, email: user.email },
+      availability,
     })
   })
 

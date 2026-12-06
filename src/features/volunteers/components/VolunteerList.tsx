@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 
+import { summarizeAvailability } from "@/components/common/availability-grid"
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
-import type { VolunteerWithUser, Weekday } from "@/lib/adapters"
+import type { VolunteerWithUser } from "@/lib/adapters"
 
 export type VolunteerListProps = {
   volunteers: VolunteerWithUser[]
@@ -11,8 +12,6 @@ export type VolunteerListProps = {
 
 // Fixed locale and zone so server and client render the same text. Same zone as the profile page.
 const joinedFormat = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: "America/Toronto" })
-
-const WEEKDAY_ORDER: Weekday[] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 function fullName({ user }: VolunteerWithUser) {
   return [user?.first_name, user?.last_name].filter(Boolean).join(" ")
@@ -41,10 +40,7 @@ const columns: DataTableColumnDef<VolunteerWithUser>[] = [
     id: "availability",
     header: "Availability",
     enableSorting: false,
-    accessorFn: (v) =>
-      WEEKDAY_ORDER.filter((day) => v.availability_days.includes(day))
-        .map((day) => capitalize(day.slice(0, 3)))
-        .join(", ") || "—",
+    accessorFn: (v) => summarizeAvailability(v.availability) || "—",
   },
   {
     id: "skills",

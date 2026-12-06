@@ -3,21 +3,15 @@
 import { useRef, useState } from "react"
 import { z } from "zod"
 
+import { AvailabilityGrid } from "@/components/common/availability-grid"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 import { updateVolunteerProfileAction } from "../api/actions"
-import { SHIFTS, WEEKDAYS, volunteerProfileUpdateSchema, type VolunteerProfileUpdate } from "../schemas/volunteerSchema"
+import { volunteerProfileUpdateSchema, type VolunteerProfileUpdate } from "../schemas/volunteerSchema"
 
-type Shift = (typeof SHIFTS)[number]
-type Weekday = (typeof WEEKDAYS)[number]
-
-/** The form's in-progress values: a shift can still be unpicked. */
-export type VolunteerProfileFormValues = Omit<VolunteerProfileUpdate, "shiftPreference"> & {
-  shiftPreference: Shift | ""
-}
+export type VolunteerProfileFormValues = VolunteerProfileUpdate
 
 export type VolunteerProfileFormProps = {
   volunteerId: string
@@ -152,42 +146,11 @@ export function VolunteerProfileForm({
         </div>
       </div>
 
-      <fieldset className="flex flex-col gap-2" {...fieldsetError("weekdays")}>
-        <legend className="mb-2 text-sm font-medium">Available days</legend>
-        <div className="flex flex-wrap gap-3">
-          {WEEKDAYS.map((day: Weekday) => (
-            <label key={day} className="flex items-center gap-1.5 text-sm capitalize">
-              <input
-                type="checkbox"
-                checked={values.weekdays.includes(day)}
-                onChange={() => update({ weekdays: toggle(values.weekdays, day) })}
-              />
-              {day}
-            </label>
-          ))}
-        </div>
-        <FieldError name="weekdays" errors={errors} />
+      <fieldset className="flex flex-col gap-2" {...fieldsetError("availability")}>
+        <legend className="mb-2 text-sm font-medium">Weekly availability</legend>
+        <AvailabilityGrid value={values.availability} onChange={(availability) => update({ availability })} />
+        <FieldError name="availability" errors={errors} />
       </fieldset>
-
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="shiftPreference">Shift preference</Label>
-        <Select
-          value={values.shiftPreference}
-          onValueChange={(value) => update({ shiftPreference: (value ?? "") as Shift | "" })}
-        >
-          <SelectTrigger id="shiftPreference" className="w-full capitalize sm:w-48" {...invalid("shiftPreference")}>
-            <SelectValue placeholder="Pick a shift" />
-          </SelectTrigger>
-          <SelectContent>
-            {SHIFTS.map((shift) => (
-              <SelectItem key={shift} value={shift} className="capitalize">
-                {shift}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <FieldError name="shiftPreference" errors={errors} />
-      </div>
 
       <fieldset className="flex flex-col gap-2" {...fieldsetError("skills")}>
         <legend className="mb-2 text-sm font-medium">Skills</legend>

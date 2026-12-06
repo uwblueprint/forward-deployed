@@ -56,7 +56,7 @@ describe("SupabaseVolunteerRepository", () => {
     await new SupabaseVolunteerRepository(factory).getAllWithUser()
     expect(calls).toEqual([
       ["from", ["volunteers"]],
-      ["select", ["*, user:users(first_name, last_name, email)"]],
+      ["select", ["*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift)"]],
       ["order", ["created_at"]],
       ["order", ["id"]],
       ["range", [0, 999]],
