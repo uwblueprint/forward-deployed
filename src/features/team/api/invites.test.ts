@@ -96,6 +96,6 @@ describe("listUnusedInvites", () => {
   it("returns database errors as backend errors", async () => {
     queued.invitations = [{ data: null, error: { message: "boom" } }]
 
-    await expect(listUnusedInvites()).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(listUnusedInvites()).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })

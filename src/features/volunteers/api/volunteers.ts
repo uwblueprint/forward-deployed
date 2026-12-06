@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { backendError } from "@/lib/server-errors"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 import { availabilitySchema, personalDetailsSchema } from "../schemas/volunteerSchema"
@@ -17,10 +18,6 @@ export type VolunteerOnboardingResult<T> =
 
 function validationError(fieldErrors: Record<string, string[]>): VolunteerOnboardingError {
   return { type: "validation", fieldErrors }
-}
-
-function backendError(message: string): VolunteerOnboardingError {
-  return { type: "backend", message }
 }
 
 // The guard_volunteer_consent trigger stamps the authoritative time itself
@@ -95,7 +92,7 @@ export async function submitVolunteerOnboarding(
     .single()
 
   if (volunteersError) {
-    return { ok: false, error: backendError(volunteersError.message) }
+    return { ok: false, error: backendError("volunteers/volunteers", volunteersError) }
   }
 
   const { error: availabilityError } = await supabase.from("volunteer_availability").insert(
@@ -103,7 +100,7 @@ export async function submitVolunteerOnboarding(
   )
 
   if (availabilityError) {
-    return { ok: false, error: backendError(availabilityError.message) }
+    return { ok: false, error: backendError("volunteers/volunteers", availabilityError) }
   }
 
   return { ok: true, data: { id: volunteer.id } }

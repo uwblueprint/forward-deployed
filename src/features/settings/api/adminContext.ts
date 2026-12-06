@@ -4,6 +4,7 @@ import type { Database, Json, Tables } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 import { CUSTOM_FIELD_TYPES, type CustomFieldType } from "../schemas/settingsSchema"
+import { backendError } from "@/lib/server-errors"
 
 export type SettingsError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -48,7 +49,7 @@ export async function getAdminContext(): Promise<{ ok: true; data: AdminContext 
     .maybeSingle()
 
   if (error) {
-    return { ok: false, error: { type: "backend", message: error.message } }
+    return { ok: false, error: backendError("settings/adminContext", error) }
   }
   if (membership?.role !== "admin") {
     return { ok: false, error: { type: "not-allowed" } }
@@ -72,9 +73,12 @@ export function fromDatabaseError(error: PostgrestError): SettingsError {
   }
   if (error.code === "23514") {
     const match = CHECK_CONSTRAINT_FIELDS.find(([constraint]) => error.message.includes(constraint))
-    return { type: "validation", fieldErrors: match ? { [match[1]]: [match[2]] } : { form: [error.message] } }
+    if (match) return { type: "validation", fieldErrors: { [match[1]]: [match[2]] } }
+    // A check this list doesn't know. Its text names database rules, so log it and say something plain.
+    console.error("[settings/adminContext] unmapped check violation", error)
+    return { type: "validation", fieldErrors: { form: ["One of these values isn't allowed. Check the form and try again."] } }
   }
-  return { type: "backend", message: error.message }
+  return backendError("settings/adminContext", error)
 }
 
 /** A JSON list of strings, ignoring anything else. */

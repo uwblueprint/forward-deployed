@@ -11,8 +11,10 @@ function optionStrings(options: Json): string[] {
   return Array.isArray(options) ? options.filter((option): option is string => typeof option === "string") : []
 }
 
+// Blank text (empty, or only spaces and line breaks) is no answer. Matches the database's check.
 function isEmpty(value: unknown): boolean {
-  return value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)
+  if (typeof value === "string") return value.trim() === ""
+  return value === undefined || value === null || (Array.isArray(value) && value.length === 0)
 }
 
 /** A real YYYY-MM-DD date, like a date input sends. Matches the database's check. */

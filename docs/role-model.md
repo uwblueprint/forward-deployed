@@ -79,9 +79,11 @@ Invitations expire after 7 days and work once. Inviting the same address again
 replaces the open invitation. Admins list their organization's invitations
 from `invitations` and cancel one with `revoke_invitation`. An invitation also
 stops working if the admin who issued it is demoted or removed. Redeeming
-fails with a fixed message when the invitation is unknown, used, revoked, or
-expired, is for another address, the address isn't confirmed, or the user
-belongs to another organization. Retrying after a success returns the same
+fails, with its own fixed message for each case, when the invitation is
+unknown, used, revoked, or expired, is for another address, the address isn't
+confirmed, or the user belongs to another organization. The messages differ so
+the person can tell what to do next; the token is 256 random bits, so only
+someone already holding the link learns anything from them. Retrying after a success returns the same
 organization.
 
 The confirmed-address check only means something while email confirmation is
@@ -208,7 +210,8 @@ an object keyed by question id. The database applies the same rules as
 `validateCustomFieldAnswers` in `src/lib/customFieldAnswers.ts`: every required
 question has an answer, every answer matches its question's type (a select
 answer is one of its options, a date is `YYYY-MM-DD`), and answers to questions
-the organization didn't ask are dropped. A bad answer fails with
+the organization didn't ask are dropped. Text that is empty or only spaces
+and line breaks counts as no answer. A bad answer fails with
 `<question> is required` or `<question> has an invalid value` (code 22023).
 
 Each row also keeps `questions`, a snapshot of the questions as they were
@@ -241,7 +244,8 @@ holds a placeholder until she approves the wording.
   published event can go back to draft, be cancelled, or be completed.
   Cancelled and completed are final. Publishing needs the event not to have
   started, completing needs it to have started, and going back to draft needs
-  that nobody has ever signed up (a cancelled signup counts). The database
+  that nobody has ever signed up (a cancelled signup counts). A new event
+  starts as a draft, or as published if it hasn't started yet. The database
   enforces this, the same rules as `EVENT_TRANSITIONS` in
   `src/features/events/utils/eventState.ts`, and refuses anything else with
   code 55000. The app checks first so it can say why.

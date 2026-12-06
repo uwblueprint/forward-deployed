@@ -1,5 +1,6 @@
 import type { UnusedInvite } from "../types"
 import { adminSession, type TeamResult } from "./session"
+import { backendError } from "@/lib/server-errors"
 
 /**
  * Plain server-side function - not a Server Action. Call from a Server
@@ -21,7 +22,7 @@ export async function listUnusedInvites(): Promise<TeamResult<UnusedInvite[]>> {
     .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false })
 
-  if (error) return { ok: false, error: { type: "backend", message: error.message } }
+  if (error) return { ok: false, error: backendError("team/invites", error) }
 
   return {
     ok: true,

@@ -200,7 +200,8 @@ npm run db:seed
 
 The seed targets the project in `.env.local` and needs `SUPABASE_SECRET_KEY`.
 It creates admin logins with a shared password, so never run it against a
-project with real users.
+project with real users. It refuses any project that isn't a local stack unless
+you pass `-- --allow-remote`.
 The project runs in single-organization mode, so the seed makes one
 organization with 12 users (an admin, a manager, and 10 volunteers) and 10
 volunteers, applications, events, registrations, and invitations. One event is

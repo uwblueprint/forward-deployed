@@ -1,5 +1,6 @@
 /**
  * Seeds the Supabase project in .env.local with generated demo data: `npm run db:seed`.
+ * Only a local stack by default; a hosted project needs `-- --allow-remote`.
  * Server-only: SUPABASE_SECRET_KEY bypasses RLS, so never import this from app code.
  * Safe to re-run: rows have fixed IDs, so a re-run replaces only the seed's own data.
  * All logins use SEED_USER_PASSWORD, so re-runs never change the team's logins.
@@ -61,6 +62,19 @@ if (!url || !secretKey || !password) {
 }
 if (!secretKey.startsWith("sb_secret_")) {
   console.error("SUPABASE_SECRET_KEY must be the secret key (sb_secret_...), not the publishable key.")
+  process.exit(1)
+}
+
+// The seed makes an admin login with a known email and a shared password, so
+// it only runs against a local stack unless told otherwise. .env.local often
+// points at a hosted project; this stops a habitual `npm run db:seed` there.
+const LOCAL_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
+const seedHost = new URL(url).hostname
+if (!LOCAL_HOSTS.includes(seedHost) && !process.argv.includes("--allow-remote")) {
+  console.error(
+    `Refusing to seed ${seedHost}: it is not a local Supabase stack, and the seed creates admin logins that share one password.\n` +
+      "If this project has no real users and you mean it, run: npm run db:seed -- --allow-remote",
+  )
   process.exit(1)
 }
 

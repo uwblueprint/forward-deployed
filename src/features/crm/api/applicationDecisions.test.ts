@@ -144,7 +144,7 @@ describe("approveOrRejectApplication", () => {
 
     await expect(approveOrRejectApplication(APPLICATION_ID, "approved")).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "boom" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 

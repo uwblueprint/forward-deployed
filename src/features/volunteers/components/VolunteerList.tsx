@@ -7,17 +7,13 @@ import { summarizeAvailability } from "@/components/common/availability-grid"
 import { InitialsAvatar, VOLUNTEER_STATUS_LABEL, VolunteerStatusChip } from "@/components/common/data-display"
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
 import type { VolunteerWithUser } from "@/lib/adapters"
+import { formatDate, fullName } from "@/lib/format"
 
 export type VolunteerListProps = {
   volunteers: VolunteerWithUser[]
 }
 
-// Fixed locale and zone so server and client render the same text. Same zone as the profile page.
-const joinedFormat = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: "America/Toronto" })
-
-function fullName({ user }: VolunteerWithUser) {
-  return [user?.first_name, user?.last_name].filter(Boolean).join(" ")
-}
+const nameOf = ({ user }: VolunteerWithUser) => fullName(user)
 
 // Figma "Volunteer CRM" > Volunteer Directory. Availability and skills stay
 // out of the table but are still searched, so "tutoring" finds who can tutor.
@@ -27,10 +23,10 @@ const columns: DataTableColumnDef<VolunteerWithUser>[] = [
   {
     id: "name",
     header: "Name",
-    accessorFn: (v) => fullName(v) || "—",
+    accessorFn: (v) => nameOf(v) || "—",
     cell: ({ row, getValue }) => (
       <span className="flex items-center gap-2.5">
-        <InitialsAvatar name={fullName(row.original)} />
+        <InitialsAvatar name={nameOf(row.original)} />
         <Link href={`/admin/volunteers/${row.original.id}`} className="font-medium underline-offset-4 hover:underline">
           {getValue<string>()}
         </Link>
@@ -65,10 +61,11 @@ const columns: DataTableColumnDef<VolunteerWithUser>[] = [
   },
   {
     // ISO strings sort chronologically; the cell shows a readable date.
-    id: "joined",
-    header: "Joined",
+    // The sign-up date. "Joined" is the approval date, shown on the profile.
+    id: "signedUp",
+    header: "Signed up",
     accessorKey: "created_at",
-    cell: ({ getValue }) => joinedFormat.format(new Date(getValue<string>())),
+    cell: ({ getValue }) => formatDate(getValue<string>()),
   },
   {
     id: "open",
@@ -78,7 +75,7 @@ const columns: DataTableColumnDef<VolunteerWithUser>[] = [
     cell: ({ row }) => (
       <Link
         href={`/admin/volunteers/${row.original.id}`}
-        aria-label={`Open ${fullName(row.original) || "this volunteer"}'s profile`}
+        aria-label={`Open ${nameOf(row.original) || "this volunteer"}'s profile`}
         className="flex justify-end text-muted-foreground hover:text-foreground"
       >
         <ChevronRightIcon aria-hidden className="size-4" />

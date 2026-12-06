@@ -12,19 +12,18 @@ import {
   TagList,
 } from "@/components/common/data-display"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { capitalize, formatDate, fullName } from "@/lib/format"
 
 import type { ApplicationReview } from "../api/applicationReview"
 import { ApplicationDecisionPanel } from "./ApplicationDecisionPanel"
 import { ApplicationNoteCard } from "./ApplicationNoteCard"
 import { ApplicationStatusBadge } from "./ApplicationStatusBadge"
-import { formatAnswer, formatDate, fullName } from "./format"
+import { formatAnswer } from "./format"
 
 export type ApplicationDetailProps = {
   application: ApplicationReview
-}
-
-function capitalize(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1)
+  /** Another application still waiting, to move to after this one is decided. */
+  nextApplicationId?: string | null
 }
 
 /**
@@ -32,7 +31,7 @@ function capitalize(value: string) {
  * applied and what they answered in the main column, the decision and its
  * context beside it.
  */
-export function ApplicationDetail({ application }: ApplicationDetailProps) {
+export function ApplicationDetail({ application, nextApplicationId = null }: ApplicationDetailProps) {
   const { volunteer } = application
   const name = fullName(volunteer.user) || volunteer.user?.email || "This applicant"
   const reviewer = fullName(application.reviewer)
@@ -74,6 +73,7 @@ export function ApplicationDetail({ application }: ApplicationDetailProps) {
               applicantMessage={application.applicantMessage}
               canWriteNote={application.canManageNote}
               hasNote={application.note !== null}
+              nextApplicationId={nextApplicationId}
             />
           )
         }

@@ -38,6 +38,20 @@ describe("validateCustomFieldAnswers", () => {
     expect(result).toEqual({ ok: false, fieldErrors: { f1: ["Shirt size is required"] } })
   })
 
+  it.each([["   "], ["\n\t "], [""]])("treats blank text %j as no answer", (blank) => {
+    const required = validateCustomFieldAnswers([field({ id: "f1", field_type: "text", required: true })], { f1: blank })
+    expect(required).toEqual({ ok: false, fieldErrors: { f1: ["Shirt size is required"] } })
+
+    // Optional: dropped, not stored as an empty answer.
+    const optional = validateCustomFieldAnswers([field({ id: "f1", field_type: "text", required: false })], { f1: blank })
+    expect(optional).toEqual({ ok: true, data: {} })
+  })
+
+  it("keeps text that has content around its spaces", () => {
+    const result = validateCustomFieldAnswers([field({ id: "f1", field_type: "text", required: true })], { f1: "  hi  " })
+    expect(result).toEqual({ ok: true, data: { f1: "  hi  " } })
+  })
+
   it("passes when an optional field is missing", () => {
     const result = validateCustomFieldAnswers([field({ id: "f1", required: false })], {})
 

@@ -2,6 +2,7 @@ import type { Json } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import type { CustomField } from "@/lib/customFieldAnswers"
 import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
+import { backendError } from "@/lib/server-errors"
 
 export type ApplicationQuestionsError =
   | { type: "unauthenticated" }
@@ -68,7 +69,7 @@ export async function getApplicationQuestions(): Promise<ApplicationQuestionsRes
     .maybeSingle()
 
   if (membershipError) {
-    return { ok: false, error: { type: "backend", message: membershipError.message } }
+    return { ok: false, error: backendError("volunteers/applicationStatus", membershipError) }
   }
   if (!membership) {
     return { ok: false, error: { type: "no-organization" } }
@@ -84,7 +85,7 @@ export async function getApplicationQuestions(): Promise<ApplicationQuestionsRes
     .order("id")
 
   if (fieldsError) {
-    return { ok: false, error: { type: "backend", message: fieldsError.message } }
+    return { ok: false, error: backendError("volunteers/applicationStatus", fieldsError) }
   }
 
   return { ok: true, data: fields ?? [] }
@@ -146,7 +147,7 @@ export async function getApplicationStatus(): Promise<ApplicationStatusResult<Ap
     .maybeSingle()
 
   if (volunteerError) {
-    return { ok: false, error: { type: "backend", message: volunteerError.message } }
+    return { ok: false, error: backendError("volunteers/applicationStatus", volunteerError) }
   }
   if (!volunteer) {
     return { ok: false, error: { type: "no-profile" } }
@@ -162,7 +163,7 @@ export async function getApplicationStatus(): Promise<ApplicationStatusResult<Ap
     .maybeSingle()
 
   if (applicationError) {
-    return { ok: false, error: { type: "backend", message: applicationError.message } }
+    return { ok: false, error: backendError("volunteers/applicationStatus", applicationError) }
   }
   if (!application) {
     return { ok: true, data: null }

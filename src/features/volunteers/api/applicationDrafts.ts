@@ -1,6 +1,7 @@
 import type { Json } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { isPlainObject } from "@/lib/isPlainObject"
+import { backendError } from "@/lib/server-errors"
 
 export type ApplicationDraftError =
   | { type: "validation"; message: string }
@@ -70,7 +71,7 @@ export async function saveDraft(
     .maybeSingle()
 
   if (volunteerError) {
-    return { ok: false, error: { type: "backend", message: volunteerError.message } }
+    return { ok: false, error: backendError("volunteers/applicationDrafts", volunteerError) }
   }
   if (!volunteer) {
     return { ok: false, error: { type: "no-profile" } }
@@ -90,7 +91,7 @@ export async function saveDraft(
     .upsert({ volunteer_id: volunteer.id, responses: responses as Record<string, Json> }, { onConflict: "volunteer_id" })
 
   if (error) {
-    return { ok: false, error: { type: "backend", message: error.message } }
+    return { ok: false, error: backendError("volunteers/applicationDrafts", error) }
   }
 
   return { ok: true, data: null }
@@ -110,7 +111,7 @@ export async function loadDraft(): Promise<ApplicationDraftResult<ApplicationDra
   const { data, error } = await supabase.from("application_drafts").select("responses, updated_at").maybeSingle()
 
   if (error) {
-    return { ok: false, error: { type: "backend", message: error.message } }
+    return { ok: false, error: backendError("volunteers/applicationDrafts", error) }
   }
   if (!data) {
     return { ok: true, data: null }
@@ -143,7 +144,7 @@ export async function deleteDraft(): Promise<ApplicationDraftResult<null>> {
   const { error } = await supabase.from("application_drafts").delete()
 
   if (error) {
-    return { ok: false, error: { type: "backend", message: error.message } }
+    return { ok: false, error: backendError("volunteers/applicationDrafts", error) }
   }
 
   return { ok: true, data: null }

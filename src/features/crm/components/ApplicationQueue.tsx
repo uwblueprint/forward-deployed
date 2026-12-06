@@ -8,11 +8,12 @@ import { InitialsAvatar, VOLUNTEER_STATUS_LABEL } from "@/components/common/data
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { formatDate, fullName } from "@/lib/format"
 import type { Enums } from "@/lib/supabase/database.types"
 
 import type { ApplicationSummary } from "../api/applicationReview"
 import { ApplicationStatusBadge } from "./ApplicationStatusBadge"
-import { daysSince, formatDate, formatDays, fullName } from "./format"
+import { daysSince, formatDays } from "./format"
 
 export type ApplicationQueueProps = {
   applications: ApplicationSummary[]
@@ -155,7 +156,8 @@ export function ApplicationQueue({ applications, now }: ApplicationQueueProps) {
         </div>
       )}
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
+      {/* The tab row scrolls inside itself on a narrow screen, so the page never scrolls sideways. */}
+      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="min-w-0 overflow-x-auto">
         <TabsList variant="line" aria-label="Filter by status">
           {TABS.map(({ value, label }) => (
             <TabsTrigger key={value} value={value}>

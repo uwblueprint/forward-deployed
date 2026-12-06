@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 
 import { PageHeader } from "@/components/common/data-display"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { ErrorState, LoadingState } from "@/components/common/states"
 import { requireRole } from "@/features/auth"
 import { ApplicationQueue, listApplications } from "@/features/crm"
 
@@ -13,10 +13,7 @@ async function Applications() {
   if (!result.ok) {
     console.error("Failed to load applications", result.error)
     return (
-      <Alert variant="destructive">
-        <AlertTitle>Couldn&apos;t load applications</AlertTitle>
-        <AlertDescription>Refresh the page to try again.</AlertDescription>
-      </Alert>
+      <ErrorState title="Couldn't load applications" description="Refresh the page to try again." />
     )
   }
 
@@ -36,7 +33,7 @@ export default function AdminApplicationsPage() {
         description="Each volunteer's latest application, pending first."
       />
 
-      <Suspense fallback={<p className="text-body-sm text-muted-foreground">Loading applications…</p>}>
+      <Suspense fallback={<LoadingState label="Loading applications" />}>
         <Applications />
       </Suspense>
     </div>
