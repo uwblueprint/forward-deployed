@@ -1,14 +1,13 @@
 import { z } from "zod"
 
 /**
- * Independently composable Zod schemas for the volunteer onboarding wizard.
+ * Independently composable Zod schemas for the volunteer onboarding wizard
+ * and the profile-edit form.
  *
- * The five field groups below are the smallest composable units. The three
- * step schemas compose them into the step boundaries the wizard currently
- * uses. Both the units and the step groupings are provisional and expected
- * to shift as the onboarding hi-fi design evolves - nothing here depends on
- * generated database row types, so regrouping never forces a form-engine
- * rewrite.
+ * The field groups below are the smallest composable units; the step
+ * schemas and volunteerProfileUpdateSchema each compose whichever ones they
+ * need. Nothing here depends on generated database row types, so regrouping
+ * never forces a form-engine rewrite.
  */
 
 export const WEEKDAYS = [
@@ -45,9 +44,17 @@ export const personalDetailsSchema = z.object({
   location: z.string().trim().min(1, "Location is required"),
 })
 
+// A day x shift grid (FOR-105): any combination of (weekday, shift) is
+// independently selectable - e.g. Saturday morning and Tuesday evening,
+// without being available Saturday evening or Tuesday morning. Matches
+// public.volunteer_availability, one row per selected cell.
+export const availabilitySlotSchema = z.object({
+  weekday: weekdayEnum,
+  shift: shiftEnum,
+})
+
 export const availabilitySchema = z.object({
-  weekdays: z.array(weekdayEnum).min(1, "Select at least one day you're available"),
-  shiftPreference: shiftEnum,
+  availability: z.array(availabilitySlotSchema).min(1, "Select at least one time you're available"),
 })
 
 export const skillsSchema = z.object({
@@ -67,32 +74,50 @@ export const consentSchema = z.object({
   agreedToTerms: z.literal(true, { message: "You must accept the terms to continue" }),
 })
 
-// --- Three composed steps ----------------------------------------------------
-// Step boundaries are provisional; each step is just a merge of whichever
-// field groups currently belong together, so the grouping can change later
-// without touching the units themselves.
+/** The one fixed field on the "Questions" step - the organization's own
+ * custom questions are the rest of that step, but aren't representable as a
+ * static schema (see stepThreeSchema below). */
+export const resumeSchema = z.object({
+  resumePath: z.string().trim().min(1, "Attach your resume as a PDF"),
+})
+
+// --- Four composed onboarding steps, matching the frozen Figma design ----------
+// Skills and emergency contact are no longer collected at onboarding at all -
+// the design replaced them with the organization's own configurable
+// questions. Only a later profile edit (volunteerProfileUpdateSchema below)
+// still offers them.
+//
+// Step 3 ("Questions") also includes the organization's custom questions,
+// fetched at runtime and validated with validateCustomFieldAnswers
+// (src/lib/customFieldAnswers.ts) - not part of this static schema, since
+// they vary per organization. stepThreeSchema only covers this step's one
+// fixed field, the resume.
 
 export const stepOneSchema = personalDetailsSchema
 export const stepTwoSchema = availabilitySchema
-export const stepThreeSchema = skillsSchema.merge(emergencyContactSchema).merge(consentSchema)
+export const stepThreeSchema = resumeSchema
+export const stepFourSchema = consentSchema
 
 /** Ordered step schemas, ready to pass directly as useMultiStepWizard's `stepSchemas`. */
-export const volunteerOnboardingStepSchemas = [stepOneSchema, stepTwoSchema, stepThreeSchema] as const
+export const volunteerOnboardingStepSchemas = [stepOneSchema, stepTwoSchema, stepThreeSchema, stepFourSchema] as const
 
-/** The full, combined payload across all three steps. */
-export const volunteerOnboardingSchema = stepOneSchema.merge(stepTwoSchema).merge(stepThreeSchema)
+/** The full, combined payload across all four steps. */
+export const volunteerOnboardingSchema = stepOneSchema.merge(stepTwoSchema).merge(stepThreeSchema).merge(stepFourSchema)
 
 // --- Form-input types (never generated database row types) -------------------
 
 export type PersonalDetails = z.infer<typeof personalDetailsSchema>
 export type Availability = z.infer<typeof availabilitySchema>
+export type AvailabilitySlot = z.infer<typeof availabilitySlotSchema>
 export type Skills = z.infer<typeof skillsSchema>
 export type EmergencyContact = z.infer<typeof emergencyContactSchema>
 export type Consent = z.infer<typeof consentSchema>
+export type Resume = z.infer<typeof resumeSchema>
 
 export type VolunteerOnboardingStepOne = z.infer<typeof stepOneSchema>
 export type VolunteerOnboardingStepTwo = z.infer<typeof stepTwoSchema>
 export type VolunteerOnboardingStepThree = z.infer<typeof stepThreeSchema>
+export type VolunteerOnboardingStepFour = z.infer<typeof stepFourSchema>
 
 export type VolunteerOnboardingPayload = z.infer<typeof volunteerOnboardingSchema>
 

@@ -8,7 +8,8 @@ export type ClientFactory = () => Promise<SupabaseClient<Database>>
 // Embeds users through volunteers_user_id_fkey, renamed to `user`.
 const PAGE_SIZE = 1000
 
-const VOLUNTEER_WITH_USER_COLUMNS = "*, user:users(first_name, last_name, email)"
+const VOLUNTEER_WITH_USER_COLUMNS =
+  "*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift)"
 
 /** Volunteers through Supabase. RLS decides which rows the signed-in user can read or change. */
 export class SupabaseVolunteerRepository implements VolunteerRepository {

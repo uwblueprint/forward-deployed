@@ -17,8 +17,9 @@ tables from the dashboard.
 
 ## Setup
 
-A Supabase owner adds one repository secret (GitHub → Settings → Secrets and
-variables → Actions), and repository admins control who can change it:
+A repository admin creates an environment named `production` (GitHub →
+Settings → Environments), limits it to the `main` branch under "Deployment
+branches and tags", and adds one secret to that environment:
 
 - `SUPABASE_DB_URL`: the project's **session pooler** connection string
   (Project settings → Database → Connect), with the database password
@@ -26,6 +27,11 @@ variables → Actions), and repository admins control who can change it:
 
 Until it's set, the workflow skips with a notice. The password never goes in
 the repo, `.env` files, or workflow logs.
+
+Keep it on the environment, not as a repository secret. A repository secret
+can be read by a workflow on any branch, so anyone who can push a branch could
+print the production database password; an environment limited to `main`
+can't be used from a pull request.
 
 Deploying this app for another organization? Create its own Supabase project
 and set that project's connection string as the secret. To keep a separate
@@ -62,7 +68,7 @@ changed in the dashboard. The log shows the difference.
 
   ```bash
   npx supabase db reset --db-url "<url>"
-  npm run db:seed   # with .env.local pointing at the hosted project
+  npm run db:seed -- --allow-remote   # with .env.local pointing at the hosted project
   ```
 
   `db:seed` targets the project in `.env.local`, so first set

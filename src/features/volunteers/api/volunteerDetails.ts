@@ -1,8 +1,10 @@
 import { z } from "zod"
 
 import { getUserRole } from "@/features/auth"
+import type { VolunteerAvailabilitySlot } from "@/lib/adapters"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { backendError } from "@/lib/server-errors"
 
 export type VolunteerDetailsError =
   | { type: "unauthenticated" }
@@ -30,7 +32,7 @@ export interface VolunteerEventHistoryItem {
 }
 
 export interface VolunteerDetails {
-  volunteer: Tables<"volunteers">
+  volunteer: Tables<"volunteers"> & { availability: VolunteerAvailabilitySlot[] }
   /** Null only if RLS hides the user row. */
   user: Pick<Tables<"users">, "id" | "first_name" | "last_name" | "email"> | null
   latestApplication: VolunteerLatestApplication | null
@@ -87,10 +89,10 @@ export async function getVolunteerDetails(
 
   const { data: row, error: volunteerError } = await supabase
     .from("volunteers")
-    .select("*, user:users(id, first_name, last_name, email)")
+    .select("*, user:users(id, first_name, last_name, email), availability:volunteer_availability(weekday, shift)")
     .eq("id", volunteerId)
     .maybeSingle()
-  if (volunteerError) return { ok: false, error: { type: "backend", message: volunteerError.message } }
+  if (volunteerError) return { ok: false, error: backendError("volunteers/volunteerDetails", volunteerError) }
   if (!row) return { ok: false, error: { type: "not-found" } }
 
   const { user: volunteerUser, ...volunteer } = row
@@ -114,7 +116,7 @@ export async function getVolunteerDetails(
   ])
 
   const failed = applicationResult.error ?? registrationsResult.error ?? organizationResult.error
-  if (failed) return { ok: false, error: { type: "backend", message: failed.message } }
+  if (failed) return { ok: false, error: backendError("volunteers/volunteerDetails", failed) }
 
   const application = applicationResult.data
   const events: VolunteerEventHistoryItem[] = (registrationsResult.data ?? [])

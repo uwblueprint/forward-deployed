@@ -74,9 +74,12 @@ update public.memberships set role = 'admin' where user_id in ('f0000000-0000-00
 insert into public.applications (id, volunteer_id) select '$APP', id from public.volunteers where user_id = 'f0000000-0000-0000-0000-0000000000a3';
 SQL
 approve() { echo "set local role authenticated; set local request.jwt.claims = '{\"sub\": \"$1\", \"role\": \"authenticated\"}'; select public.decide_application('$APP', 'approved')"; }
+DECIDE_STARTED=$(db -c "select clock_timestamp()")
 race "$(approve f0000000-0000-0000-0000-0000000000a1)" "$(approve f0000000-0000-0000-0000-0000000000a2)" "decide" | grep -q "Application is already approved" \
   || fail "decide: the second approval wasn't refused"
-[ "$(db -c "select count(*) from public.audit_log where entity_id = '$APP'")" = 1 ] || fail "decide: the decision was recorded twice"
+# The audit log is append-only and outlives the test's rows, so on a database
+# that has run this script before, count only what this race wrote.
+[ "$(db -c "select count(*) from public.audit_log where entity_id = '$APP' and created_at >= '$DECIDE_STARTED'")" = 1 ] || fail "decide: the decision was recorded twice"
 [ "$(db -c "select reviewed_by from public.applications where id = '$APP'")" = f0000000-0000-0000-0000-0000000000a1 ] || fail "decide: the wrong reviewer was kept"
 echo "ok - two staff approving the same application at once record one decision"
 

@@ -53,7 +53,7 @@ export function CustomQuestionsEditor({ entityType, questions }: CustomQuestions
   return (
     <div className="flex flex-col gap-3">
       {questions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No {noun} questions yet.</p>
+        <p className="text-body-sm text-muted-foreground">No {noun} questions yet.</p>
       ) : (
         <ol className="flex flex-col divide-y rounded-lg border" aria-busy={pending || undefined}>
           {questions.map((question, index) => (
@@ -63,12 +63,12 @@ export function CustomQuestionsEditor({ entityType, questions }: CustomQuestions
                   <span className="mr-1 text-muted-foreground tabular-nums">{index + 1}.</span>{" "}
                   {question.fieldName}
                 </p>
-                <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-1.5 text-body-sm text-muted-foreground">
                   <span>{QUESTION_TYPE_LABELS[question.fieldType]}</span>
                   {question.required ? <Badge variant="secondary">Required</Badge> : <Badge variant="outline">Optional</Badge>}
                 </div>
                 {question.options.length > 0 && (
-                  <p className="text-sm text-muted-foreground break-words">Options: {question.options.join(", ")}</p>
+                  <p className="text-body-sm text-muted-foreground break-words">Options: {question.options.join(", ")}</p>
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -109,7 +109,7 @@ export function CustomQuestionsEditor({ entityType, questions }: CustomQuestions
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body-sm text-destructive">
           {error}
         </p>
       )}
@@ -171,7 +171,7 @@ function DeleteQuestionDialog({ question, disabled }: { question: CustomQuestion
           </DialogDescription>
         </DialogHeader>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-body-sm text-destructive">
             {error}
           </p>
         )}

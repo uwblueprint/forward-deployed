@@ -5,6 +5,7 @@ import type { Event } from "@/lib/adapters/types"
 import type { CustomField } from "@/lib/customFieldAnswers"
 import type { Database, Enums } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { backendError } from "@/lib/server-errors"
 
 export type VolunteerStatusError =
   | { type: "unauthenticated" }
@@ -67,7 +68,7 @@ export async function getMyVolunteerStatus(): Promise<
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const { data, error } = await myVolunteer(supabase, user.id)
-  if (error) return { ok: false, error: { type: "backend", message: error.message } }
+  if (error) return { ok: false, error: backendError("events/eventDetails", error) }
   return { ok: true, data: data?.status ?? null }
 }
 
@@ -94,7 +95,7 @@ export async function getEventDetails(eventId: string): Promise<EventDetailsResu
     .select(EVENT_COLUMNS)
     .eq("id", eventId)
     .maybeSingle()
-  if (eventError) return { ok: false, error: { type: "backend", message: eventError.message } }
+  if (eventError) return { ok: false, error: backendError("events/eventDetails", eventError) }
   if (!event) return { ok: false, error: { type: "not-found" } }
 
   const [fieldsResult, volunteerResult] = await Promise.all([
@@ -107,10 +108,10 @@ export async function getEventDetails(eventId: string): Promise<EventDetailsResu
     myVolunteer(supabase, user.id),
   ])
   if (fieldsResult.error) {
-    return { ok: false, error: { type: "backend", message: fieldsResult.error.message } }
+    return { ok: false, error: backendError("events/eventDetails", fieldsResult.error) }
   }
   if (volunteerResult.error) {
-    return { ok: false, error: { type: "backend", message: volunteerResult.error.message } }
+    return { ok: false, error: backendError("events/eventDetails", volunteerResult.error) }
   }
 
   const volunteer = volunteerResult.data
@@ -122,7 +123,7 @@ export async function getEventDetails(eventId: string): Promise<EventDetailsResu
       .eq("event_id", eventId)
       .eq("volunteer_id", volunteer.id)
       .maybeSingle()
-    if (error) return { ok: false, error: { type: "backend", message: error.message } }
+    if (error) return { ok: false, error: backendError("events/eventDetails", error) }
     registration = data
   }
 

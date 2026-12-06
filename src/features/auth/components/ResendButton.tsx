@@ -14,6 +14,8 @@ type ResendButtonProps = {
   /** Server Action that resends; reads `email` from the form data. */
   action: ResendAction;
   email: string;
+  /** Where the confirmation link should lead after confirming (e.g. an invite). */
+  next?: string;
   label?: string;
   /** Start counting down on mount, because an email was just sent. */
   startWithCooldown?: boolean;
@@ -37,6 +39,7 @@ const REQUEST_FAILED =
 export function ResendButton({
   action,
   email,
+  next,
   label = "Resend",
   startWithCooldown = true,
   cooldownSeconds = RESEND_COOLDOWN_SECONDS,
@@ -86,6 +89,7 @@ export function ResendButton({
         onClick={() => {
           const formData = new FormData();
           formData.set("email", email);
+          if (next) formData.set("next", next);
           startTransition(() => formAction(formData));
         }}
         disabled={pending || coolingDown}

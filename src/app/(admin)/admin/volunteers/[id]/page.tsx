@@ -1,7 +1,7 @@
+import { ErrorState, LoadingState } from "@/components/common/states"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { getUserRole, requireRole } from "@/features/auth"
 import { getVolunteerDetailsAction, VolunteerProfile } from "@/features/volunteers"
 
@@ -15,10 +15,7 @@ async function Volunteer({ id }: { id: string }) {
     if (result.error.type !== "backend") notFound()
     console.error("Failed to load volunteer", result.error)
     return (
-      <Alert variant="destructive">
-        <AlertTitle>Couldn&apos;t load this volunteer</AlertTitle>
-        <AlertDescription>Refresh the page to try again.</AlertDescription>
-      </Alert>
+      <ErrorState title="Couldn't load this volunteer" description="Refresh the page to try again." />
     )
   }
 
@@ -30,7 +27,7 @@ async function Volunteer({ id }: { id: string }) {
 
 export default function VolunteerProfilePage({ params }: PageProps<"/admin/volunteers/[id]">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading volunteer…</p>}>
+    <Suspense fallback={<LoadingState label="Loading volunteer" />}>
       {params.then(({ id }) => (
         <Volunteer id={id} />
       ))}

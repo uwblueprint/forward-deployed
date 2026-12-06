@@ -53,14 +53,14 @@ isOneToOne: false
                   ]
                 },"applications": {
                   Row: {
-                    "applicant_message": string | null,"created_at": string,"id": string,"questions": NonNullable<Json>,"responses": NonNullable<Json>,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["volunteer_status"],"submitted_at": string,"updated_at": string,"volunteer_id": string
+                    "applicant_message": string | null,"created_at": string,"id": string,"questions": NonNullable<Json>,"responses": NonNullable<Json>,"resume_path": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["volunteer_status"],"submitted_at": string,"updated_at": string,"volunteer_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "applicant_message"?: string | null,"created_at"?: string,"id"?: string,"questions"?: NonNullable<Json>,"responses"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["volunteer_status"],"submitted_at"?: string,"updated_at"?: string,"volunteer_id": string
+                    "applicant_message"?: string | null,"created_at"?: string,"id"?: string,"questions"?: NonNullable<Json>,"responses"?: NonNullable<Json>,"resume_path"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["volunteer_status"],"submitted_at"?: string,"updated_at"?: string,"volunteer_id": string
                   }
                   Update: {
-                    "applicant_message"?: string | null,"created_at"?: string,"id"?: string,"questions"?: NonNullable<Json>,"responses"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["volunteer_status"],"submitted_at"?: string,"updated_at"?: string,"volunteer_id"?: string
+                    "applicant_message"?: string | null,"created_at"?: string,"id"?: string,"questions"?: NonNullable<Json>,"responses"?: NonNullable<Json>,"resume_path"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["volunteer_status"],"submitted_at"?: string,"updated_at"?: string,"volunteer_id"?: string
                   }
                   Relationships: [
                     {
@@ -243,16 +243,36 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"volunteers": {
+                },"volunteer_availability": {
                   Row: {
-                    "availability_days": (Database["public"]['Enums']["weekday"])[],"consent_accepted_at": string | null,"created_at": string,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"emergency_contact_relationship": string | null,"id": string,"location": string | null,"organization_id": string | null,"phone": string | null,"shift_preference": Database["public"]['Enums']["shift"] | null,"skills": (string)[],"status": Database["public"]['Enums']["volunteer_status"],"updated_at": string,"user_id": string
+                    "shift": Database["public"]['Enums']["shift"],"volunteer_id": string,"weekday": Database["public"]['Enums']["weekday"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "availability_days"?: (Database["public"]['Enums']["weekday"])[],"consent_accepted_at"?: string | null,"created_at"?: string,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string | null,"phone"?: string | null,"shift_preference"?: Database["public"]['Enums']["shift"] | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id": string
+                    "shift": Database["public"]['Enums']["shift"],"volunteer_id": string,"weekday": Database["public"]['Enums']["weekday"]
                   }
                   Update: {
-                    "availability_days"?: (Database["public"]['Enums']["weekday"])[],"consent_accepted_at"?: string | null,"created_at"?: string,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string | null,"phone"?: string | null,"shift_preference"?: Database["public"]['Enums']["shift"] | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id"?: string
+                    "shift"?: Database["public"]['Enums']["shift"],"volunteer_id"?: string,"weekday"?: Database["public"]['Enums']["weekday"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "volunteer_availability_volunteer_id_fkey"
+      columns: ["volunteer_id"]
+isOneToOne: false
+      referencedRelation: "volunteers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"volunteers": {
+                  Row: {
+                    "consent_accepted_at": string | null,"created_at": string,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"emergency_contact_relationship": string | null,"id": string,"location": string | null,"organization_id": string | null,"phone": string | null,"skills": (string)[],"status": Database["public"]['Enums']["volunteer_status"],"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "consent_accepted_at"?: string | null,"created_at"?: string,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string | null,"phone"?: string | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "consent_accepted_at"?: string | null,"created_at"?: string,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string | null,"phone"?: string | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -287,6 +307,7 @@ isOneToOne: false
 "id": string,
 "questions": NonNullable<Json>,
 "responses": NonNullable<Json>,
+"resume_path": string | null,
 "reviewed_at": string | null,
 "reviewed_by": string | null,
 "status": Database["public"]['Enums']["volunteer_status"],
@@ -307,6 +328,7 @@ isOneToOne: false
 "id": string,
 "questions": NonNullable<Json>,
 "responses": NonNullable<Json>,
+"resume_path": string | null,
 "reviewed_at": string | null,
 "reviewed_by": string | null,
 "status": Database["public"]['Enums']["volunteer_status"],

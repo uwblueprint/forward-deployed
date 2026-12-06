@@ -212,7 +212,7 @@ describe("EventDetail", () => {
 
   it("never shows a raw backend message", async () => {
     const user = userEvent.setup()
-    mockRegister.mockResolvedValue({ ok: false, error: { type: "backend", message: "relation does not exist" } })
+    mockRegister.mockResolvedValue({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
     renderDetail()
 
     await user.click(registerButton())

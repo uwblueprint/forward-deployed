@@ -4,6 +4,7 @@ import { getUserRole } from "@/features/auth"
 import type { VolunteerWithUser } from "@/lib/adapters"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { backendError } from "@/lib/server-errors"
 
 export type EventRegistration = Pick<
   Tables<"registrations">,
@@ -36,7 +37,7 @@ const filterSchema = z.object({
 })
 
 const REGISTRATION_COLUMNS =
-  "id, event_id, status, attendance_status, custom_responses, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email))"
+  "id, event_id, status, attendance_status, custom_responses, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))"
 
 const STAFF_ROLES = ["admin", "manager"]
 
@@ -83,14 +84,14 @@ export async function getEventRegistrations(
     .select("id")
     .eq("id", eventId)
     .maybeSingle()
-  if (eventError) return { ok: false, error: { type: "backend", message: eventError.message } }
+  if (eventError) return { ok: false, error: backendError("events/eventRegistrations", eventError) }
   if (!event) return { ok: false, error: { type: "not-found" } }
 
   let query = supabase.from("registrations").select(REGISTRATION_COLUMNS).eq("event_id", eventId)
   if (status) query = query.eq("status", status)
 
   const { data, error } = await query.order("created_at")
-  if (error) return { ok: false, error: { type: "backend", message: error.message } }
+  if (error) return { ok: false, error: backendError("events/eventRegistrations", error) }
   return { ok: true, data }
 }
 
@@ -135,7 +136,7 @@ export async function setAttendance(
     .select("status, event:events(starts_at)")
     .eq("id", registrationId)
     .maybeSingle()
-  if (readError) return { ok: false, error: { type: "backend", message: readError.message } }
+  if (readError) return { ok: false, error: backendError("events/eventRegistrations", readError) }
   if (!current?.event) return { ok: false, error: { type: "not-found" } }
   if (current.status === "cancelled") {
     return { ok: false, error: { type: "attendance-not-allowed", reason: "registration-cancelled" } }
@@ -157,7 +158,7 @@ export async function setAttendance(
     if (error.code === ATTENDANCE_RULE) {
       return { ok: false, error: { type: "attendance-not-allowed", reason: "event-not-started" } }
     }
-    return { ok: false, error: { type: "backend", message: error.message } }
+    return { ok: false, error: backendError("events/eventRegistrations", error) }
   }
   if (!data) {
     // Nothing matched: it was cancelled or removed after the read. Say which.

@@ -86,7 +86,7 @@ describe("getEventRegistrations", () => {
       [
         "select",
         [
-          "id, event_id, status, attendance_status, custom_responses, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email))",
+          "id, event_id, status, attendance_status, custom_responses, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))",
         ],
       ],
       ["eq", ["event_id", EVENT_ID]],
@@ -149,7 +149,7 @@ describe("getEventRegistrations", () => {
 
   it("passes database errors through as backend errors", async () => {
     mockRegistrations.mockResolvedValue({ data: null, error: { message: "boom" } })
-    await expect(getEventRegistrations(EVENT_ID)).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(getEventRegistrations(EVENT_ID)).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })
 
@@ -252,6 +252,6 @@ describe("setAttendance", () => {
     mockUpdate.mockResolvedValue({ data: null, error: { code: "42501", message: "denied" } })
     await expect(setAttendance(REGISTRATION_ID, "attended")).resolves.toEqual({ ok: false, error: { type: "forbidden" } })
     mockUpdate.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom" } })
-    await expect(setAttendance(REGISTRATION_ID, "attended")).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(setAttendance(REGISTRATION_ID, "attended")).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })

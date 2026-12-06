@@ -60,7 +60,7 @@ const volunteer = {
   user_id: "u-ana",
   organization_id: "org1",
   phone: "555-0100",
-  availability_days: ["monday"],
+  availability: [{ weekday: "monday", shift: "morning" }],
   skills: ["Cooking"],
   user: person("Ana"),
 }
@@ -198,7 +198,7 @@ describe("listApplications", () => {
 
   it("returns database errors as backend errors", async () => {
     queued.applications = [{ data: null, error: { message: "boom" } }]
-    await expect(listApplications()).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(listApplications()).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })
 
@@ -329,6 +329,6 @@ describe("getApplicationReview", () => {
   it("returns a failed follow-up query as a backend error", async () => {
     queued.applications = [{ data: applicationRow(), error: null }, { data: null, error: { message: "boom" } }]
 
-    await expect(getApplicationReview(APP_ID)).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(getApplicationReview(APP_ID)).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })

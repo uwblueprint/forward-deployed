@@ -46,6 +46,8 @@ const question = {
   updated_at: "2026-01-01T00:00:00.000Z",
 }
 
+const resumePath = "volunteer-1/resume.pdf"
+
 function volunteerWithQuestions(questions: (typeof question)[], organizationId: string | null = "org-1") {
   mockGetUser.mockResolvedValue({ data: { user } })
   mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1", organization_id: organizationId }, error: null })
@@ -57,35 +59,55 @@ beforeEach(() => {
 })
 
 describe("submitVolunteerApplication", () => {
+  it("returns a validation error when the resume is missing", async () => {
+    const result = await submitVolunteerApplication({}, undefined)
+
+    expect(result).toEqual({
+      ok: false,
+      error: { type: "validation", fieldErrors: { resumePath: ["Attach your resume as a PDF"] } },
+    })
+    expect(mockGetUser).not.toHaveBeenCalled()
+  })
+
   it("returns unauthenticated when there is no session", async () => {
     mockGetUser.mockResolvedValue({ data: { user: null } })
 
-    await expect(submitVolunteerApplication({})).resolves.toEqual({ ok: false, error: { type: "unauthenticated" } })
+    await expect(submitVolunteerApplication({}, resumePath)).resolves.toEqual({
+      ok: false,
+      error: { type: "unauthenticated" },
+    })
   })
 
   it("returns no-profile when the caller has no volunteer profile yet", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
     mockVolunteerMaybeSingle.mockResolvedValue({ data: null, error: null })
 
-    await expect(submitVolunteerApplication({})).resolves.toEqual({ ok: false, error: { type: "no-profile" } })
+    await expect(submitVolunteerApplication({}, resumePath)).resolves.toEqual({
+      ok: false,
+      error: { type: "no-profile" },
+    })
     expect(mockInsert).not.toHaveBeenCalled()
   })
 
-  it("inserts answers keyed by question id for the caller's own volunteer_id, dropping anything else", async () => {
+  it("inserts answers keyed by question id and the resume path for the caller's own volunteer_id, dropping anything else", async () => {
     volunteerWithQuestions([question])
     mockSingle.mockResolvedValue({ data: { id: "application-1" }, error: null })
 
-    const result = await submitVolunteerApplication({ q1: "I like helping", phone: "555-123-4567" })
+    const result = await submitVolunteerApplication({ q1: "I like helping", phone: "555-123-4567" }, resumePath)
 
     expect(result).toEqual({ ok: true, data: { id: "application-1" } })
     expect(mockVolunteerEq).toHaveBeenCalledWith("user_id", user.id)
-    expect(mockInsert).toHaveBeenCalledWith({ volunteer_id: "volunteer-1", responses: { q1: "I like helping" } })
+    expect(mockInsert).toHaveBeenCalledWith({
+      volunteer_id: "volunteer-1",
+      responses: { q1: "I like helping" },
+      resume_path: resumePath,
+    })
   })
 
   it("returns a validation error keyed by question id when a required question isn't answered", async () => {
     volunteerWithQuestions([question])
 
-    await expect(submitVolunteerApplication({})).resolves.toEqual({
+    await expect(submitVolunteerApplication({}, resumePath)).resolves.toEqual({
       ok: false,
       error: { type: "validation", fieldErrors: { q1: ["Why do you want to volunteer? is required"] } },
     })
@@ -96,15 +118,21 @@ describe("submitVolunteerApplication", () => {
     volunteerWithQuestions([])
     mockSingle.mockResolvedValue({ data: { id: "application-1" }, error: null })
 
-    await expect(submitVolunteerApplication()).resolves.toEqual({ ok: true, data: { id: "application-1" } })
-    expect(mockInsert).toHaveBeenCalledWith({ volunteer_id: "volunteer-1", responses: {} })
+    await expect(submitVolunteerApplication(undefined, resumePath)).resolves.toEqual({
+      ok: true,
+      data: { id: "application-1" },
+    })
+    expect(mockInsert).toHaveBeenCalledWith({ volunteer_id: "volunteer-1", responses: {}, resume_path: resumePath })
   })
 
   it("doesn't look up questions for a profile that hasn't joined an organization", async () => {
     volunteerWithQuestions([question], null)
     mockSingle.mockResolvedValue({ data: { id: "application-1" }, error: null })
 
-    await expect(submitVolunteerApplication({})).resolves.toEqual({ ok: true, data: { id: "application-1" } })
+    await expect(submitVolunteerApplication({}, resumePath)).resolves.toEqual({
+      ok: true,
+      data: { id: "application-1" },
+    })
     expect(mockFieldsEq).not.toHaveBeenCalled()
   })
 
@@ -112,11 +140,11 @@ describe("submitVolunteerApplication", () => {
     ["23505", "duplicate key value", { type: "duplicate" }],
     ["42501", "new row violates row-level security policy", { type: "not-eligible" }],
     ["22023", "Why do you want to volunteer? is required", { type: "validation", fieldErrors: { answers: ["Why do you want to volunteer? is required"] } }],
-    ["08006", "connection failure", { type: "backend", message: "connection failure" }],
+    ["08006", "connection failure", { type: "backend", message: "Something went wrong. Please try again." }],
   ])("maps database error %s", async (code, message, error) => {
     volunteerWithQuestions([])
     mockSingle.mockResolvedValue({ data: null, error: { code, message } })
 
-    await expect(submitVolunteerApplication({})).resolves.toEqual({ ok: false, error })
+    await expect(submitVolunteerApplication({}, resumePath)).resolves.toEqual({ ok: false, error })
   })
 })

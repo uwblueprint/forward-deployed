@@ -96,7 +96,7 @@ describe("getOpportunities", () => {
 
     await expect(getOpportunities()).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "boom" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 

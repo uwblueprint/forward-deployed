@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { getUserRole } from "@/features/auth"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { backendError } from "@/lib/server-errors"
 
 export type ApplicationNoteError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -50,7 +51,7 @@ export async function saveApplicationNote(applicationId: string, note: string): 
 
   if (!text) {
     const { error } = await supabase.from("application_notes").delete().eq("application_id", id)
-    if (error) return { ok: false, error: { type: "backend", message: error.message } }
+    if (error) return { ok: false, error: backendError("crm/applicationNotes", error) }
     return { ok: true, data: { note: null } }
   }
 
@@ -60,19 +61,19 @@ export async function saveApplicationNote(applicationId: string, note: string): 
     supabase.from("application_notes").update({ internal_note: text }).eq("application_id", id).select("internal_note")
 
   const updated = await update()
-  if (updated.error) return { ok: false, error: { type: "backend", message: updated.error.message } }
+  if (updated.error) return { ok: false, error: backendError("crm/applicationNotes", updated.error) }
   if (updated.data.length > 0) return { ok: true, data: { note: updated.data[0].internal_note } }
 
   const inserted = await supabase.from("application_notes").insert({ application_id: id, internal_note: text })
   if (inserted.error?.code === UNIQUE_VIOLATION) {
     // Another admin saved one first; theirs is replaced, as an edit would.
     const retried = await update()
-    if (retried.error) return { ok: false, error: { type: "backend", message: retried.error.message } }
+    if (retried.error) return { ok: false, error: backendError("crm/applicationNotes", retried.error) }
     if (retried.data.length === 0) return { ok: false, error: { type: "not-allowed" } }
     return { ok: true, data: { note: text } }
   }
   if (inserted.error?.code === RLS_VIOLATION) return { ok: false, error: { type: "not-allowed" } }
-  if (inserted.error) return { ok: false, error: { type: "backend", message: inserted.error.message } }
+  if (inserted.error) return { ok: false, error: backendError("crm/applicationNotes", inserted.error) }
 
   return { ok: true, data: { note: text } }
 }

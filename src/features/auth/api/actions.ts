@@ -20,7 +20,7 @@ import {
   authErrorMessage,
   type AuthErrorContext,
 } from "./authErrorMessage";
-import { CHECK_EMAIL_PATH, setPendingEmail } from "./pendingEmail";
+import { checkEmailPath, setPendingEmail } from "./pendingEmail";
 import { resolveRoleRedirect } from "./resolveRoleRedirect";
 
 /** Server Action wrapper so Client Components (e.g. the account menu) can sign out. */
@@ -236,10 +236,10 @@ export async function signUpAction(
 ): Promise<SignUpActionState> {
   const headersList = await headers();
   const origin = resolveOrigin(headersList);
-  const safeNext = getSafeRedirectPath(
-    String(formData.get("next") ?? ""),
-    "/dashboard",
-  );
+  const rawNext = String(formData.get("next") ?? "");
+  const safeNext = getSafeRedirectPath(rawNext, "/dashboard");
+  // Only carried to /check-email when the user was headed somewhere specific.
+  const pendingPath = checkEmailPath(rawNext ? safeNext : undefined);
 
   const email = String(formData.get("email") ?? "");
 
@@ -267,7 +267,7 @@ export async function signUpAction(
       (error.code === "user_already_exists" || error.code === "email_exists")
     ) {
       await setPendingEmail(email);
-      redirect(CHECK_EMAIL_PATH);
+      redirect(pendingPath);
     }
     return toErrorState(error, "signUp");
   }
@@ -280,5 +280,5 @@ export async function signUpAction(
   // sends nothing. Treating it like a new sign-up means the form never reveals
   // whether an account exists (decided for FOR-104).
   await setPendingEmail(email);
-  redirect(CHECK_EMAIL_PATH);
+  redirect(pendingPath);
 }

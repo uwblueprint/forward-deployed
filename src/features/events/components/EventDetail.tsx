@@ -7,6 +7,8 @@ import { cn } from "cn"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import type { QuestionValues } from "@/components/common/custom-fields"
+import { CustomFieldQuestions, toCustomFieldAnswers } from "@/components/common/custom-fields"
 import {
   Dialog,
   DialogClose,
@@ -23,8 +25,6 @@ import type { EventDetails, MyRegistration } from "../api/eventDetails"
 import { deriveEventState } from "../utils/eventState"
 import { formatEventDay, formatEventTimeRange } from "../utils/formatEvent"
 import { EventStatusChip, eventChip } from "./EventStatusChip"
-import type { QuestionValues } from "./RegistrationQuestions"
-import { RegistrationQuestions, toAnswers } from "./RegistrationQuestions"
 import {
   GENERIC_ERROR,
   cancellationErrorMessage,
@@ -100,7 +100,7 @@ export function EventDetail({
   const Title = headingLevel === 1 ? "h1" : "h2"
 
   async function submitRegistration() {
-    const answers = returning ? {} : toAnswers(questions, values)
+    const answers = returning ? {} : toCustomFieldAnswers(questions, values)
     const checked = validateCustomFieldAnswers(returning ? [] : questions, answers)
     if (!checked.ok) {
       setFieldErrors(checked.fieldErrors)
@@ -219,7 +219,7 @@ export function EventDetail({
               }}
             >
               <h3 className="text-header-sm">Registration</h3>
-              <RegistrationQuestions
+              <CustomFieldQuestions
                 questions={questions}
                 values={values}
                 errors={fieldErrors}

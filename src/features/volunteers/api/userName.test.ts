@@ -119,7 +119,7 @@ describe("updateUserName", () => {
 
     await expect(updateUserName(OTHER, { firstName: "Sam", lastName: "Lee" })).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "boom" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 })

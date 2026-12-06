@@ -1,5 +1,6 @@
 import type { TeamMember } from "../types"
 import { adminSession, type TeamResult } from "./session"
+import { backendError } from "@/lib/server-errors"
 
 function compareNullableNames(a: string | null, b: string | null): number {
   if (a === null && b === null) return 0
@@ -30,7 +31,7 @@ export async function listMembers(): Promise<TeamResult<TeamMember[]>> {
     .from("memberships")
     .select("role, user:users(id, first_name, last_name, email)")
 
-  if (error) return { ok: false, error: { type: "backend", message: error.message } }
+  if (error) return { ok: false, error: backendError("team/members", error) }
 
   return {
     ok: true,

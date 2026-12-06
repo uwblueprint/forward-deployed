@@ -114,9 +114,7 @@ describe("SignInForm", () => {
     expect(document.querySelector('input[name="next"]')).toHaveValue(
       "/auth/invite?token=abc",
     );
-    expect(
-      screen.getByRole("link", { name: "Register" }),
-    ).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Register" })).toHaveAttribute(
       "href",
       `/register?next=${encodeURIComponent("/auth/invite?token=abc")}`,
     );
@@ -163,10 +161,7 @@ describe("SignInForm", () => {
     expect(emailInput).toHaveAttribute("aria-invalid", "true");
     expect(emailInput).toHaveAttribute("aria-describedby", "email-error");
     expect(passwordInput).toHaveAttribute("aria-invalid", "true");
-    expect(passwordInput).toHaveAttribute(
-      "aria-describedby",
-      "password-error",
-    );
+    expect(passwordInput).toHaveAttribute("aria-describedby", "password-error");
   });
 
   it("shows the wrong-password message from the returned state", async () => {
@@ -203,6 +198,28 @@ describe("SignInForm", () => {
     expect(
       await screen.findByRole("link", { name: "Resend confirmation email" }),
     ).toHaveAttribute("href", "/check-email");
+  });
+
+  it("keeps next on the resend link", async () => {
+    signInAction.mockResolvedValue({
+      status: "error",
+      message:
+        "Confirm your email before logging in. Check your inbox for the link.",
+      unconfirmed: true,
+    });
+
+    const user = userEvent.setup();
+    render(<SignInForm next="/auth/invite?token=abc" />);
+
+    await goToPasswordStep(user, "person@example.com");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(
+      await screen.findByRole("link", { name: "Resend confirmation email" }),
+    ).toHaveAttribute(
+      "href",
+      "/check-email?next=%2Fauth%2Finvite%3Ftoken%3Dabc",
+    );
   });
 
   it("drops the resend link once the email is changed", async () => {

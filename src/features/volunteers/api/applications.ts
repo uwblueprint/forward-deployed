@@ -1,6 +1,9 @@
 import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
 import type { CustomField } from "@/lib/customFieldAnswers"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { backendError } from "@/lib/server-errors"
+
+import { resumeSchema } from "../schemas/volunteerSchema"
 
 export type VolunteerApplicationError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -53,12 +56,22 @@ const INVALID_ANSWERS = "22023"
  * "do they already have an open application." This function only translates
  * those outcomes into a typed result for the caller.
  *
+ * `resumePath` is the storage path of a resume already uploaded to the
+ * `resumes` bucket - upload first, then submit the resulting path. Required,
+ * per the frozen onboarding design (FOR-105).
+ *
  * Deliberately backend-only: no wizard integration here. The returned `id`
  * is for a later ticket to use for frontend draft cleanup.
  */
 export async function submitVolunteerApplication(
-  responses: unknown = {}
+  responses: unknown = {},
+  resumePath?: unknown
 ): Promise<VolunteerApplicationResult<{ id: string }>> {
+  const parsedResume = resumeSchema.safeParse({ resumePath })
+  if (!parsedResume.success) {
+    return { ok: false, error: { type: "validation", fieldErrors: { resumePath: ["Attach your resume as a PDF"] } } }
+  }
+
   const supabase = await createServerSupabaseClient()
   const {
     data: { user },
@@ -75,7 +88,7 @@ export async function submitVolunteerApplication(
     .maybeSingle()
 
   if (volunteerError) {
-    return { ok: false, error: { type: "backend", message: volunteerError.message } }
+    return { ok: false, error: backendError("volunteers/applications", volunteerError) }
   }
   if (!volunteer) {
     return { ok: false, error: { type: "no-profile" } }
@@ -91,7 +104,7 @@ export async function submitVolunteerApplication(
       .eq("entity_type", "application")
 
     if (fieldsError) {
-      return { ok: false, error: { type: "backend", message: fieldsError.message } }
+      return { ok: false, error: backendError("volunteers/applications", fieldsError) }
     }
     fields = data ?? []
   }
@@ -103,7 +116,7 @@ export async function submitVolunteerApplication(
 
   const { data: application, error: applicationError } = await supabase
     .from("applications")
-    .insert({ volunteer_id: volunteer.id, responses: validated.data })
+    .insert({ volunteer_id: volunteer.id, responses: validated.data, resume_path: parsedResume.data.resumePath })
     .select("id")
     .single()
 
@@ -117,7 +130,7 @@ export async function submitVolunteerApplication(
     if (applicationError.code === INVALID_ANSWERS) {
       return { ok: false, error: { type: "validation", fieldErrors: { answers: [applicationError.message] } } }
     }
-    return { ok: false, error: { type: "backend", message: applicationError.message } }
+    return { ok: false, error: backendError("volunteers/applications", applicationError) }
   }
 
   return { ok: true, data: { id: application.id } }

@@ -105,6 +105,33 @@ describe("CheckEmailPanel", () => {
     ).toBeEnabled();
   });
 
+  it("keeps next on the resend and on the links", async () => {
+    resendVerificationEmailAction.mockResolvedValue({
+      status: "success",
+      message: "Sent.",
+    });
+
+    const user = userEvent.setup();
+    render(<CheckEmailPanel email={null} next="/auth/invite?token=abc" />);
+
+    await user.type(screen.getByLabelText("Email"), "typed@example.com");
+    await user.click(
+      screen.getByRole("button", { name: "Resend confirmation email" }),
+    );
+    await screen.findByRole("status");
+
+    const formData = resendVerificationEmailAction.mock.calls[0][1] as FormData;
+    expect(formData.get("next")).toBe("/auth/invite?token=abc");
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fauth%2Finvite%3Ftoken%3Dabc",
+    );
+    expect(screen.getByRole("link", { name: "Sign up again" })).toHaveAttribute(
+      "href",
+      "/register?next=%2Fauth%2Finvite%3Ftoken%3Dabc",
+    );
+  });
+
   it("links back to login and register", () => {
     render(<CheckEmailPanel email="new@example.com" />);
 
@@ -116,5 +143,12 @@ describe("CheckEmailPanel", () => {
       "href",
       "/register",
     );
+  });
+
+  it("tells someone who already has an account what to do, without saying whether they do", () => {
+    render(<CheckEmailPanel email="zara@example.com" />);
+    expect(screen.getByText(/Already have an account with this address\? No new email is sent\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "reset your password" })).toHaveAttribute("href", "/forgot-password");
   });
 });

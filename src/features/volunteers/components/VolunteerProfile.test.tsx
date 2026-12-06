@@ -26,8 +26,10 @@ const details: VolunteerDetails = {
     status: "rejected",
     phone: "555-123-4567",
     location: "Waterloo, ON",
-    availability_days: ["saturday", "monday"],
-    shift_preference: "evening",
+    availability: [
+      { weekday: "monday", shift: "evening" },
+      { weekday: "saturday", shift: "evening" },
+    ],
     skills: ["Cooking", "Driving"],
     emergency_contact_name: "Jamie Lee",
     emergency_contact_phone: "555-987-6543",
@@ -85,15 +87,17 @@ describe("VolunteerProfile", () => {
 
     expect(screen.getByRole("heading", { name: "Sam Lee" })).toBeInTheDocument()
     expect(screen.getByText("sam@example.com")).toBeInTheDocument()
-    expect(screen.getByText("Mon, Sat")).toBeInTheDocument()
-    expect(screen.getByText("Evening")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Monday evening" })).toHaveClass("bg-primary")
+    expect(screen.getByRole("button", { name: "Saturday evening" })).toHaveClass("bg-primary")
+    expect(screen.getByRole("button", { name: "Monday morning" })).not.toHaveClass("bg-primary")
     expect(screen.getByText("Jamie Lee (Sibling) · 555-987-6543")).toBeInTheDocument()
 
     expect(screen.getByText("Not this season")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Open application" })).toHaveAttribute("href", "/admin/applications/a1")
 
     expect(screen.getByText("1 event attended · 3.5 hours")).toBeInTheDocument()
-    const rows = screen.getAllByRole("row").slice(1)
+    const eventTable = screen.getByRole("table", { name: "" }) // only the event history table has a <table>
+    const rows = within(eventTable).getAllByRole("row").slice(1)
     expect(within(rows[0]).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
       "Park cleanup",
       "Sep 12, 2026",
@@ -120,6 +124,31 @@ describe("VolunteerProfile", () => {
     expect(screen.getByText("No application yet.")).toBeInTheDocument()
     expect(screen.getByText("No event signups yet.")).toBeInTheDocument()
     expect(screen.getByText("0 events attended · 0 hours")).toBeInTheDocument()
+  })
+
+  describe("joined date", () => {
+    const row = (label: string) => screen.queryByText(label)?.nextElementSibling?.textContent
+
+    it("is the day the application was approved, not the sign-up day", () => {
+      render(
+        <VolunteerProfile
+          details={{
+            ...details,
+            volunteer: { ...details.volunteer, status: "approved" },
+            latestApplication: { ...details.latestApplication!, status: "approved", reviewedAt: "2026-10-09T12:00:00Z" },
+          }}
+          canRename={false}
+        />,
+      )
+      expect(row("Joined")).toBe("Oct 9, 2026")
+      expect(row("Signed up")).toBe("Oct 1, 2026")
+    })
+
+    it("is not shown for someone who was never approved", () => {
+      render(<VolunteerProfile details={details} canRename={false} />)
+      expect(screen.queryByText("Joined")).not.toBeInTheDocument()
+      expect(row("Signed up")).toBe("Oct 1, 2026")
+    })
   })
 
   it("only offers rename when allowed", () => {
@@ -159,7 +188,13 @@ describe("VolunteerProfile", () => {
     await waitFor(() => expect(refresh).toHaveBeenCalled())
     expect(mockUpdateVolunteerProfileAction).toHaveBeenCalledWith(
       "v1",
-      expect.objectContaining({ phone: "555-000-1111", weekdays: ["monday", "saturday"], shiftPreference: "evening" })
+      expect.objectContaining({
+        phone: "555-000-1111",
+        availability: [
+          { weekday: "monday", shift: "evening" },
+          { weekday: "saturday", shift: "evening" },
+        ],
+      })
     )
     expect(screen.queryByRole("form", { name: "Edit profile" })).not.toBeInTheDocument()
   })
