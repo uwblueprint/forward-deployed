@@ -100,14 +100,14 @@ export async function updateVolunteerProfile(
   // so nothing is deleted on a not-found.
   const { error: deleteError } = await supabase.from("volunteer_availability").delete().eq("volunteer_id", volunteerId)
   if (deleteError) {
-    return { ok: false, error: { type: "backend", message: deleteError.message } }
+    return { ok: false, error: backendError("volunteers/volunteerProfile", deleteError) }
   }
 
   const { error: insertError } = await supabase.from("volunteer_availability").insert(
     parsed.data.availability.map((slot) => ({ volunteer_id: volunteerId, weekday: slot.weekday, shift: slot.shift }))
   )
   if (insertError) {
-    return { ok: false, error: { type: "backend", message: insertError.message } }
+    return { ok: false, error: backendError("volunteers/volunteerProfile", insertError) }
   }
 
   return { ok: true, data }
