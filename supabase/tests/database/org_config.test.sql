@@ -5,7 +5,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(49);
 
 -- Start from no organization, so the suite also passes on a seeded database.
 delete from public.organizations;
@@ -112,6 +112,10 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "20000000-0000-0000-0000-0000000000a1", "role": "authenticated"}';
 select throws_ok($$ insert into public.registrations (event_id, volunteer_id, custom_responses) values ('40000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-0000000000a1', '{}') $$,
   '22023', 'Shirt size is required', 'a required question must be answered');
+select throws_ok($$ insert into public.registrations (event_id, volunteer_id, custom_responses) values ('40000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-0000000000a1', '{"70000000-0000-0000-0000-000000000072": "   "}') $$,
+  '22023', 'Shirt size is required', 'spaces do not answer a required question');
+select throws_ok($$ insert into public.registrations (event_id, volunteer_id, custom_responses) values ('40000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-0000000000a1', '{"70000000-0000-0000-0000-000000000072": " \n\t "}') $$,
+  '22023', 'Shirt size is required', 'line breaks and tabs do not answer a required question');
 select throws_ok($$ insert into public.registrations (event_id, volunteer_id, custom_responses) values ('40000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-0000000000a1', '{"70000000-0000-0000-0000-000000000072": "XXL"}') $$,
   '22023', 'Shirt size has an invalid value', 'a select answer must be one of its options');
 select throws_ok($$ insert into public.registrations (event_id, volunteer_id, custom_responses) values ('40000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-0000000000a1', '{"70000000-0000-0000-0000-000000000072": "M", "70000000-0000-0000-0000-000000000073": ["Vegan", "Keto"]}') $$,
@@ -176,6 +180,12 @@ select results_eq($$ select responses, jsonb_array_length(questions) from public
 reset role;
 select throws_ok($$ update public.applications set responses = '{"70000000-0000-0000-0000-000000000071": ""}' where volunteer_id = '30000000-0000-0000-0000-0000000000a2' $$,
   '22023', 'Why do you want to help? is required', 'edits to application answers are checked too');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "20000000-0000-0000-0000-0000000000a1", "role": "authenticated"}';
+select throws_ok(format($f$ update public.volunteers set location = %L where id = '30000000-0000-0000-0000-0000000000a1' $f$, repeat('x', 301)),
+  '23514', null, 'a volunteer cannot store an oversized location');
+reset role;
 
 select * from finish();
 rollback;
