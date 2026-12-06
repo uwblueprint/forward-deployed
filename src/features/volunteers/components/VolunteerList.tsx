@@ -65,8 +65,9 @@ const columns: DataTableColumnDef<VolunteerWithUser>[] = [
   },
   {
     // ISO strings sort chronologically; the cell shows a readable date.
-    id: "joined",
-    header: "Joined",
+    // The sign-up date. "Joined" is the approval date, shown on the profile.
+    id: "signedUp",
+    header: "Signed up",
     accessorKey: "created_at",
     cell: ({ getValue }) => joinedFormat.format(new Date(getValue<string>())),
   },

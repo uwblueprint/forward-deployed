@@ -63,6 +63,9 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
   const [renaming, setRenaming] = useState(false)
   const { volunteer, user, latestApplication, events, eventsAttended, hours } = details
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || "Unnamed volunteer"
+  // Someone joins the organization when their application is approved, not when they sign up.
+  const joinedAt =
+    volunteer.status === "approved" && latestApplication?.status === "approved" ? latestApplication.reviewedAt : null
 
   const [refreshing, startRefresh] = useTransition()
 
@@ -135,7 +138,8 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
                     .filter(Boolean)
                     .join(" ")}
                 </DetailRow>
-                <DetailRow label="Joined">{formatDate(volunteer.created_at)}</DetailRow>
+                {joinedAt && <DetailRow label="Joined">{formatDate(joinedAt)}</DetailRow>}
+                <DetailRow label="Signed up">{formatDate(volunteer.created_at)}</DetailRow>
               </DetailList>
             </DetailSection>
 

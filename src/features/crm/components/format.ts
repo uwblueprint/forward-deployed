@@ -18,6 +18,24 @@ export function formatAnswer(answer: Json | null): string {
   return String(answer)
 }
 
+/**
+ * The pending application to open after deciding `currentId`: the next one
+ * after it in the queue's order, wrapping to the first. Null when nobody else
+ * is waiting. `applications` is the queue as listApplications returns it.
+ */
+export function nextPendingApplicationId(
+  applications: { id: string; status: string }[],
+  currentId: string,
+): string | null {
+  const pending = applications.filter((a) => a.status === "pending" || a.id === currentId)
+  const others = pending.filter((a) => a.id !== currentId)
+  if (others.length === 0) return null
+  const index = pending.findIndex((a) => a.id === currentId)
+  // Not in the list (already decided elsewhere): start from the top.
+  if (index === -1) return others[0].id
+  return (pending[index + 1] ?? pending[0]).id
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Whole days between `iso` and `now`, never negative. */

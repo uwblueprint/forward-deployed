@@ -32,6 +32,8 @@ export type ApplicationDecisionPanelProps = {
   /** Admins can write an internal note with the decision. */
   canWriteNote: boolean
   hasNote: boolean
+  /** Another application still waiting. After a first decision the reviewer is taken there. */
+  nextApplicationId?: string | null
 }
 
 const MESSAGE_LIMIT = 2000
@@ -57,6 +59,7 @@ export function ApplicationDecisionPanel({
   applicantMessage,
   canWriteNote,
   hasNote,
+  nextApplicationId = null,
 }: ApplicationDecisionPanelProps) {
   const [mode, setMode] = useState<Mode | null>(null)
 
@@ -98,6 +101,7 @@ export function ApplicationDecisionPanel({
           applicantMessage={applicantMessage}
           canWriteNote={canWriteNote && mode !== "message"}
           hasNote={hasNote}
+          nextApplicationId={nextApplicationId}
           onClose={() => setMode(null)}
         />
       )}
@@ -131,6 +135,7 @@ function DecisionDialog({
   applicantMessage,
   canWriteNote,
   hasNote,
+  nextApplicationId = null,
   onClose,
 }: Omit<ApplicationDecisionPanelProps, "canWriteNote"> & { mode: Mode; canWriteNote: boolean; onClose: () => void }) {
   const router = useRouter()
@@ -170,7 +175,11 @@ function DecisionDialog({
         return
       }
       onClose()
-      startSaving(() => router.refresh())
+      // Working through the queue: a first decision moves on to whoever is
+      // waiting next (Figma "Volunteer CRM"). Changing an earlier decision or
+      // editing a message stays put, since that is a correction, not triage.
+      const moveOn = mode !== "message" && seenStatus === "pending" && nextApplicationId
+      startSaving(() => (moveOn ? router.push(`/admin/applications/${nextApplicationId}`) : router.refresh()))
     })
   }
 

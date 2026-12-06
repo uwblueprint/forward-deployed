@@ -52,7 +52,7 @@ describe("VolunteerList", () => {
       "Email",
       "Status",
       "Location",
-      "Joined",
+      "Signed up",
       "Open",
     ])
   })

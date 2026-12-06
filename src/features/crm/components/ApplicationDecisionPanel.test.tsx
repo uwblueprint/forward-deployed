@@ -1,14 +1,15 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { mockDecide, mockEditMessage, mockRefresh } = vi.hoisted(() => ({
+const { mockDecide, mockEditMessage, mockRefresh, mockPush } = vi.hoisted(() => ({
   mockDecide: vi.fn(),
   mockEditMessage: vi.fn(),
   mockRefresh: vi.fn(),
+  mockPush: vi.fn(),
 }))
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh }) }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh, push: mockPush }) }))
 vi.mock("../api/actions", () => ({
   approveOrRejectApplicationAction: mockDecide,
   editApplicantMessageAction: mockEditMessage,
@@ -143,5 +144,46 @@ describe("ApplicationDecisionPanel", () => {
 
     await waitFor(() => expect(mockEditMessage).toHaveBeenCalledWith(APP_ID, "New"))
     expect(mockDecide).not.toHaveBeenCalled()
+  })
+
+  describe("moving to the next application", () => {
+    const NEXT_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+
+    it("opens the next waiting application after a first decision", async () => {
+      const user = userEvent.setup()
+      render(panel({ nextApplicationId: NEXT_ID }))
+      await user.click(screen.getByRole("button", { name: "Approve" }))
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve" }))
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`/admin/applications/${NEXT_ID}`))
+      expect(mockRefresh).not.toHaveBeenCalled()
+    })
+
+    it("stays on the page when nobody else is waiting", async () => {
+      const user = userEvent.setup()
+      render(panel({ nextApplicationId: null }))
+      await user.click(screen.getByRole("button", { name: "Reject" }))
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reject" }))
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalled())
+      expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it("stays on the page when changing an earlier decision", async () => {
+      const user = userEvent.setup()
+      render(panel({ status: "approved", nextApplicationId: NEXT_ID }))
+      await user.click(screen.getByRole("button", { name: "Change to rejected" }))
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reject" }))
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalled())
+      expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it("stays on the page when the decision fails", async () => {
+      mockDecide.mockResolvedValue({ ok: false, error: { type: "backend", message: "boom" } })
+      const user = userEvent.setup()
+      render(panel({ nextApplicationId: NEXT_ID }))
+      await user.click(screen.getByRole("button", { name: "Approve" }))
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve" }))
+      await waitFor(() => expect(mockDecide).toHaveBeenCalled())
+      expect(mockPush).not.toHaveBeenCalled()
+    })
   })
 })

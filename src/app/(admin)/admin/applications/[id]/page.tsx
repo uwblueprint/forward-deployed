@@ -3,7 +3,7 @@ import { Suspense } from "react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { requireRole } from "@/features/auth"
-import { ApplicationDetail, getApplicationReview } from "@/features/crm"
+import { ApplicationDetail, getApplicationReview, listApplications, nextPendingApplicationId } from "@/features/crm"
 
 async function Application({ id }: { id: string }) {
   await requireRole(["admin", "manager"])
@@ -20,7 +20,15 @@ async function Application({ id }: { id: string }) {
     )
   }
 
-  return <ApplicationDetail application={result.data} />
+  // Only a first decision moves the reviewer on, so only a pending application
+  // needs to know who is next. If the queue can't be read, deciding still works.
+  let nextApplicationId: string | null = null
+  if (result.data.status === "pending") {
+    const queue = await listApplications()
+    if (queue.ok) nextApplicationId = nextPendingApplicationId(queue.data, result.data.id)
+  }
+
+  return <ApplicationDetail application={result.data} nextApplicationId={nextApplicationId} />
 }
 
 export default function AdminApplicationPage({ params }: PageProps<"/admin/applications/[id]">) {

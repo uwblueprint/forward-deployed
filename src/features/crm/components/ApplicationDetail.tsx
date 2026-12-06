@@ -21,6 +21,8 @@ import { formatAnswer, formatDate, fullName } from "./format"
 
 export type ApplicationDetailProps = {
   application: ApplicationReview
+  /** Another application still waiting, to move to after this one is decided. */
+  nextApplicationId?: string | null
 }
 
 function capitalize(value: string) {
@@ -32,7 +34,7 @@ function capitalize(value: string) {
  * applied and what they answered in the main column, the decision and its
  * context beside it.
  */
-export function ApplicationDetail({ application }: ApplicationDetailProps) {
+export function ApplicationDetail({ application, nextApplicationId = null }: ApplicationDetailProps) {
   const { volunteer } = application
   const name = fullName(volunteer.user) || volunteer.user?.email || "This applicant"
   const reviewer = fullName(application.reviewer)
@@ -74,6 +76,7 @@ export function ApplicationDetail({ application }: ApplicationDetailProps) {
               applicantMessage={application.applicantMessage}
               canWriteNote={application.canManageNote}
               hasNote={application.note !== null}
+              nextApplicationId={nextApplicationId}
             />
           )
         }
