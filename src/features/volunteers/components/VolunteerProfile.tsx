@@ -18,6 +18,7 @@ import {
   type BreadcrumbItem,
 } from "@/components/common/data-display"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { formatDate, fullName } from "@/lib/format"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 import type { VolunteerDetails } from "../api/volunteerDetails"
@@ -30,19 +31,11 @@ export type VolunteerProfileProps = {
   canRename: boolean
 }
 
-// A fixed zone and locale so server and client render the same text. The
-// organization is in Waterloo; change this if a deployment serves elsewhere.
-const TIME_ZONE = "America/Toronto"
-const dateFormat = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: TIME_ZONE })
 const hoursFormat = new Intl.NumberFormat("en-CA", { maximumFractionDigits: 1 })
 
 const BREADCRUMBS: BreadcrumbItem[] = [{ label: "Volunteers", href: "/admin/volunteers" }, { label: "Profile" }]
 const REGISTRATION_LABEL = { registered: "Registered", cancelled: "Cancelled" } as const
 const ATTENDANCE_LABEL = { attended: "Attended", no_show: "No-show" } as const
-
-function formatDate(iso: string) {
-  return dateFormat.format(new Date(iso))
-}
 
 function formValues({ volunteer }: VolunteerDetails): VolunteerProfileFormValues {
   return {
@@ -62,7 +55,7 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
   const [editing, setEditing] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const { volunteer, user, latestApplication, events, eventsAttended, hours } = details
-  const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || "Unnamed volunteer"
+  const name = fullName(user) || "Unnamed volunteer"
   // Someone joins the organization when their application is approved, not when they sign up.
   const joinedAt =
     volunteer.status === "approved" && latestApplication?.status === "approved" ? latestApplication.reviewedAt : null

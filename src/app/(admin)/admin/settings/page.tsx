@@ -1,6 +1,6 @@
 import { Suspense } from "react"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { ErrorState, LoadingState } from "@/components/common/states"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { requireRole } from "@/features/auth"
 import { CustomQuestionsEditor, OrganizationSettingsForm, getSettings } from "@/features/settings"
@@ -13,10 +13,7 @@ async function OrganizationSettings() {
   if (!result.ok) {
     console.error("Failed to load settings", result.error)
     return (
-      <Alert variant="destructive">
-        <AlertTitle>Couldn&apos;t load settings</AlertTitle>
-        <AlertDescription>Refresh the page to try again.</AlertDescription>
-      </Alert>
+      <ErrorState title="Couldn't load settings" description="Refresh the page to try again." />
     )
   }
 
@@ -59,7 +56,7 @@ async function OrganizationSettings() {
 
 export default function AdminSettingsPage() {
   return (
-    <Suspense fallback={<p className="text-body-sm text-muted-foreground">Loading settings…</p>}>
+    <Suspense fallback={<LoadingState label="Loading settings" />}>
       <OrganizationSettings />
     </Suspense>
   )
