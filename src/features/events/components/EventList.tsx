@@ -37,7 +37,9 @@ export function EventList({ events, volunteerStatus, filtered, now }: EventListP
       ) : (
         // grid-cols-1 and min-w-0 let a card shrink to the screen; without them a long
         // title sets the column's width and the page scrolls sideways on a phone.
-        <ul aria-label="Events" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        // Two columns start at lg: at tablet width the sidebar leaves too little room
+        // for two cards, and the status chip was pushed past the edge of the screen.
+        <ul aria-label="Events" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {events.map((event) => (
             <li key={event.id} className="min-w-0">
               <EventDiscoveryCard event={event} eligible={!blockedReason} now={now} />
