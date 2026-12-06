@@ -7,6 +7,17 @@ const PENDING_EMAIL_COOKIE = "fd_pending_email";
 export const CHECK_EMAIL_PATH = "/check-email";
 
 /**
+ * /check-email, keeping where the user was headed (e.g. an invite link) so a
+ * resent confirmation email still leads there. `next` is a path, not personal
+ * data, so unlike the email it can go in the URL.
+ */
+export function checkEmailPath(next?: string): string {
+  return next
+    ? `${CHECK_EMAIL_PATH}?next=${encodeURIComponent(next)}`
+    : CHECK_EMAIL_PATH;
+}
+
+/**
  * Remembers which address is waiting on a confirmation email so
  * /check-email can show it and resend to it. A short-lived httpOnly cookie,
  * not a query param, so the address stays out of URLs, history and logs.

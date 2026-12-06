@@ -25,14 +25,15 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <div className="absolute inset-x-0 top-[300px] h-[438px] bg-linear-to-b from-primary to-primary/0" />
         <div className="absolute inset-x-0 top-[434px] bottom-0 bg-primary opacity-40" />
         <div className="absolute inset-0 bg-[url(/auth/texture.jpg)] bg-cover opacity-50 mix-blend-color-dodge" />
+        {/* Figma's panel frame starts at y=-18, so its y=104/177 are 86/159 here. */}
         <Image
           src="/auth/blueprint-logo.png"
           alt="blueprint"
           width={205}
           height={47}
-          className="absolute top-[104px] left-[59px] h-[47px] w-[205px]"
+          className="absolute top-[86px] left-[59px] h-[47px] w-[205px]"
         />
-        <p className="absolute top-[177px] left-[59px] max-w-[318px] text-body-lg text-primary-foreground">
+        <p className="absolute top-[159px] left-[59px] max-w-[318px] text-body-lg text-primary-foreground">
           Blueprint is a design team that builds bespoke tech for local and
           global nonprofits.
         </p>

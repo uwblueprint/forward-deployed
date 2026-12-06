@@ -73,6 +73,26 @@ describe("ResendButton", () => {
     ).toBeDisabled();
   });
 
+  it("sends next with the email when given", async () => {
+    action.mockResolvedValue({ status: "success", message: "Sent." });
+
+    const user = setup();
+    render(
+      <ResendButton
+        action={action}
+        email="a@example.com"
+        next="/auth/invite?token=abc"
+        startWithCooldown={false}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Resend" }));
+
+    await screen.findByRole("status");
+    const formData = action.mock.calls[0][1] as FormData;
+    expect(formData.get("next")).toBe("/auth/invite?token=abc");
+  });
+
   it("shows the error and stays available after a failed resend", async () => {
     action.mockResolvedValue({
       status: "error",

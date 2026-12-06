@@ -5,8 +5,11 @@ import { usePathname } from "next/navigation"
 
 import { cn } from "@/lib/utils"
 
-// Each settings page is admin-only. Add new ones here, e.g. Team.
-export const SETTINGS_NAV_ITEMS = [{ label: "Organization", href: "/admin/settings" }]
+// Each settings page is admin-only. Add new ones here.
+export const SETTINGS_NAV_ITEMS = [
+  { label: "Organization", href: "/admin/settings" },
+  { label: "Team", href: "/admin/settings/team" },
+]
 
 export function SettingsNav() {
   const pathname = usePathname()
