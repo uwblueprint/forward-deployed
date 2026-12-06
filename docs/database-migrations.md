@@ -68,7 +68,7 @@ changed in the dashboard. The log shows the difference.
 
   ```bash
   npx supabase db reset --db-url "<url>"
-  npm run db:seed   # with .env.local pointing at the hosted project
+  npm run db:seed -- --allow-remote   # with .env.local pointing at the hosted project
   ```
 
   `db:seed` targets the project in `.env.local`, so first set
