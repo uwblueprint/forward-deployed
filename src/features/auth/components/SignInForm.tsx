@@ -131,7 +131,14 @@ export function SignInForm({ next }: { next?: string }) {
               {state.unconfirmed && email === submittedEmail && (
                 <>
                   {" "}
-                  <Link href="/check-email" className={authLinkClassName}>
+                  <Link
+                    href={
+                      next
+                        ? `/check-email?next=${encodeURIComponent(next)}`
+                        : "/check-email"
+                    }
+                    className={authLinkClassName}
+                  >
                     Resend confirmation email
                   </Link>
                 </>
