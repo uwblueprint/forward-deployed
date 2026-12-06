@@ -155,7 +155,8 @@ export function ApplicationQueue({ applications, now }: ApplicationQueueProps) {
         </div>
       )}
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
+      {/* The tab row scrolls inside itself on a narrow screen, so the page never scrolls sideways. */}
+      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="min-w-0 overflow-x-auto">
         <TabsList variant="line" aria-label="Filter by status">
           {TABS.map(({ value, label }) => (
             <TabsTrigger key={value} value={value}>
