@@ -3,6 +3,7 @@ import { z } from "zod"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 import { volunteerProfileUpdateSchema, type VolunteerProfileUpdate } from "../schemas/volunteerSchema"
+import { backendError } from "@/lib/server-errors"
 
 export type { VolunteerProfileUpdate }
 
@@ -86,7 +87,7 @@ export async function updateVolunteerProfile(
     .maybeSingle()
 
   if (error) {
-    return { ok: false, error: { type: "backend", message: error.message } }
+    return { ok: false, error: backendError("volunteers/volunteerProfile", error) }
   }
   if (!data) {
     return { ok: false, error: { type: "not-found" } }
@@ -99,14 +100,14 @@ export async function updateVolunteerProfile(
   // so nothing is deleted on a not-found.
   const { error: deleteError } = await supabase.from("volunteer_availability").delete().eq("volunteer_id", volunteerId)
   if (deleteError) {
-    return { ok: false, error: { type: "backend", message: deleteError.message } }
+    return { ok: false, error: backendError("volunteers/volunteerProfile", deleteError) }
   }
 
   const { error: insertError } = await supabase.from("volunteer_availability").insert(
     parsed.data.availability.map((slot) => ({ volunteer_id: volunteerId, weekday: slot.weekday, shift: slot.shift }))
   )
   if (insertError) {
-    return { ok: false, error: { type: "backend", message: insertError.message } }
+    return { ok: false, error: backendError("volunteers/volunteerProfile", insertError) }
   }
 
   return { ok: true, data }
@@ -132,7 +133,7 @@ export async function updateMyVolunteerProfile(
     .maybeSingle()
 
   if (volunteerError) {
-    return { ok: false, error: { type: "backend", message: volunteerError.message } }
+    return { ok: false, error: backendError("volunteers/volunteerProfile", volunteerError) }
   }
   if (!volunteer) {
     return { ok: false, error: { type: "no-profile" } }

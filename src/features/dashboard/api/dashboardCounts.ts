@@ -1,5 +1,6 @@
 import { getUserRole } from "@/features/auth"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { backendError } from "@/lib/server-errors"
 
 export type DashboardCountsError =
   | { type: "unauthenticated" }
@@ -52,7 +53,7 @@ export async function getDashboardCounts(): Promise<DashboardCountsResult<Dashbo
   ])
 
   const failed = volunteers.error ?? applications.error ?? events.error
-  if (failed) return { ok: false, error: { type: "backend", message: failed.message } }
+  if (failed) return { ok: false, error: backendError("dashboard/dashboardCounts", failed) }
 
   const upcomingEvents = events.data ?? []
   const nearFullEvents = upcomingEvents.filter(

@@ -1,6 +1,7 @@
 import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
 import type { CustomField } from "@/lib/customFieldAnswers"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { backendError } from "@/lib/server-errors"
 
 import { resumeSchema } from "../schemas/volunteerSchema"
 
@@ -87,7 +88,7 @@ export async function submitVolunteerApplication(
     .maybeSingle()
 
   if (volunteerError) {
-    return { ok: false, error: { type: "backend", message: volunteerError.message } }
+    return { ok: false, error: backendError("volunteers/applications", volunteerError) }
   }
   if (!volunteer) {
     return { ok: false, error: { type: "no-profile" } }
@@ -103,7 +104,7 @@ export async function submitVolunteerApplication(
       .eq("entity_type", "application")
 
     if (fieldsError) {
-      return { ok: false, error: { type: "backend", message: fieldsError.message } }
+      return { ok: false, error: backendError("volunteers/applications", fieldsError) }
     }
     fields = data ?? []
   }
@@ -129,7 +130,7 @@ export async function submitVolunteerApplication(
     if (applicationError.code === INVALID_ANSWERS) {
       return { ok: false, error: { type: "validation", fieldErrors: { answers: [applicationError.message] } } }
     }
-    return { ok: false, error: { type: "backend", message: applicationError.message } }
+    return { ok: false, error: backendError("volunteers/applications", applicationError) }
   }
 
   return { ok: true, data: { id: application.id } }

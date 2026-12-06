@@ -4,6 +4,7 @@ import { getUserRole } from "@/features/auth"
 import type { VolunteerWithUser } from "@/lib/adapters"
 import type { Enums, Json, Tables } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { backendError } from "@/lib/server-errors"
 
 type ApplicationStatus = Enums<"volunteer_status">
 type Person = Pick<Tables<"users">, "first_name" | "last_name" | "email">
@@ -123,7 +124,7 @@ export async function listApplications(): Promise<ApplicationReviewResult<Applic
   const data: NonNullable<Awaited<ReturnType<typeof page>>["data"]> = []
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data: rows, error } = await page(from)
-    if (error) return { ok: false, error: { type: "backend", message: error.message } }
+    if (error) return { ok: false, error: backendError("crm/applicationReview", error) }
     data.push(...rows)
     if (rows.length < PAGE_SIZE) break
   }
@@ -190,7 +191,7 @@ export async function getApplicationReview(
     .eq("id", applicationId)
     .maybeSingle()
 
-  if (error) return { ok: false, error: { type: "backend", message: error.message } }
+  if (error) return { ok: false, error: backendError("crm/applicationReview", error) }
   if (!application || !application.volunteer) return { ok: false, error: { type: "not-found" } }
 
   const isOwn = application.volunteer.user_id === userId
@@ -226,7 +227,7 @@ export async function getApplicationReview(
   ])
 
   const failed = siblings.error ?? questions.error ?? note.error
-  if (failed) return { ok: false, error: { type: "backend", message: failed.message } }
+  if (failed) return { ok: false, error: backendError("crm/applicationReview", failed) }
 
   const ordered = [...(siblings.data ?? [])].sort(newestFirst)
   const latestId = ordered[0]?.id ?? application.id

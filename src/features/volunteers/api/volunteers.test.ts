@@ -101,7 +101,7 @@ describe("submitVolunteerOnboarding", () => {
 
     const result = await submitVolunteerOnboarding(validPayload)
 
-    expect(result).toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    expect(result).toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
     expect(mockAvailabilityInsert).not.toHaveBeenCalled()
   })
 
@@ -112,6 +112,6 @@ describe("submitVolunteerOnboarding", () => {
 
     const result = await submitVolunteerOnboarding(validPayload)
 
-    expect(result).toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    expect(result).toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })

@@ -114,7 +114,7 @@ describe("getEventDetails", () => {
 
     await expect(getEventDetails(EVENT_ID)).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "boom" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 
@@ -163,7 +163,7 @@ describe("getEventDetails", () => {
 
     await expect(getEventDetails(EVENT_ID)).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "fields down" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 })

@@ -4,6 +4,7 @@ import { getUserRole } from "@/features/auth"
 import type { VolunteerAvailabilitySlot } from "@/lib/adapters"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { backendError } from "@/lib/server-errors"
 
 export type VolunteerDetailsError =
   | { type: "unauthenticated" }
@@ -91,7 +92,7 @@ export async function getVolunteerDetails(
     .select("*, user:users(id, first_name, last_name, email), availability:volunteer_availability(weekday, shift)")
     .eq("id", volunteerId)
     .maybeSingle()
-  if (volunteerError) return { ok: false, error: { type: "backend", message: volunteerError.message } }
+  if (volunteerError) return { ok: false, error: backendError("volunteers/volunteerDetails", volunteerError) }
   if (!row) return { ok: false, error: { type: "not-found" } }
 
   const { user: volunteerUser, ...volunteer } = row
@@ -115,7 +116,7 @@ export async function getVolunteerDetails(
   ])
 
   const failed = applicationResult.error ?? registrationsResult.error ?? organizationResult.error
-  if (failed) return { ok: false, error: { type: "backend", message: failed.message } }
+  if (failed) return { ok: false, error: backendError("volunteers/volunteerDetails", failed) }
 
   const application = applicationResult.data
   const events: VolunteerEventHistoryItem[] = (registrationsResult.data ?? [])

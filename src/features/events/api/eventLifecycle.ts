@@ -5,6 +5,7 @@ import type { Event } from "@/lib/adapters/types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 import { EVENT_TRANSITIONS, transitionBlocker, type EventStatus } from "../utils/eventState"
+import { backendError } from "@/lib/server-errors"
 
 export type EventTransitionError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -62,7 +63,7 @@ export async function changeEventStatus(
     .select(EVENT_COLUMNS)
     .eq("id", eventId)
     .maybeSingle()
-  if (readError) return { ok: false, error: { type: "backend", message: readError.message } }
+  if (readError) return { ok: false, error: backendError("events/eventLifecycle", readError) }
   if (!event) return { ok: false, error: { type: "not-found" } }
 
   if (event.status === status) return { ok: true, data: event }
@@ -76,7 +77,7 @@ export async function changeEventStatus(
       .from("registrations")
       .select("id", { count: "exact", head: true })
       .eq("event_id", eventId)
-    if (countError) return { ok: false, error: { type: "backend", message: countError.message } }
+    if (countError) return { ok: false, error: backendError("events/eventLifecycle", countError) }
     if (count) reason = "An event people have registered for can't go back to draft; cancel it instead"
   }
   if (reason) return { ok: false, error: { type: "invalid-transition", from: event.status, to: status, reason } }
@@ -93,7 +94,7 @@ export async function changeEventStatus(
     // The database applies the same transition rules (guard_event_status). It
     // only disagrees with the check above if the event changed in between.
     if (writeError.code === INVALID_STATE) return { ok: false, error: { type: "conflict" } }
-    return { ok: false, error: { type: "backend", message: writeError.message } }
+    return { ok: false, error: backendError("events/eventLifecycle", writeError) }
   }
   if (!updated) return { ok: false, error: { type: "conflict" } }
   return { ok: true, data: updated }

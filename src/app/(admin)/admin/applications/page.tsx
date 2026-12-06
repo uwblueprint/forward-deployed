@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { PageHeader } from "@/components/common/data-display"
+import { ErrorState, LoadingState } from "@/components/common/states"
 import { requireRole } from "@/features/auth"
 import { ApplicationQueue, listApplications } from "@/features/crm"
 
@@ -12,27 +13,27 @@ async function Applications() {
   if (!result.ok) {
     console.error("Failed to load applications", result.error)
     return (
-      <Alert variant="destructive">
-        <AlertTitle>Couldn&apos;t load applications</AlertTitle>
-        <AlertDescription>Refresh the page to try again.</AlertDescription>
-      </Alert>
+      <ErrorState title="Couldn't load applications" description="Refresh the page to try again." />
     )
   }
 
-  return <ApplicationQueue applications={result.data} />
+  // Server Component: renders once per request, after the request-bound query,
+  // so this is the request's time. The queue reuses it for "days waiting".
+  // eslint-disable-next-line react-hooks/purity -- see above
+  const now = Date.now()
+  return <ApplicationQueue applications={result.data} now={now} />
 }
 
 export default function AdminApplicationsPage() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Applications</h1>
-        <p className="text-sm text-muted-foreground">
-          Each volunteer&apos;s latest application, pending first.
-        </p>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: "Volunteers", href: "/admin/volunteers" }, { label: "Applications" }]}
+        title="Applications"
+        description="Each volunteer's latest application, pending first."
+      />
 
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading applications…</p>}>
+      <Suspense fallback={<LoadingState label="Loading applications" />}>
         <Applications />
       </Suspense>
     </div>

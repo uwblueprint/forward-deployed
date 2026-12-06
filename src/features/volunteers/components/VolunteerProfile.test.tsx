@@ -126,6 +126,31 @@ describe("VolunteerProfile", () => {
     expect(screen.getByText("0 events attended · 0 hours")).toBeInTheDocument()
   })
 
+  describe("joined date", () => {
+    const row = (label: string) => screen.queryByText(label)?.nextElementSibling?.textContent
+
+    it("is the day the application was approved, not the sign-up day", () => {
+      render(
+        <VolunteerProfile
+          details={{
+            ...details,
+            volunteer: { ...details.volunteer, status: "approved" },
+            latestApplication: { ...details.latestApplication!, status: "approved", reviewedAt: "2026-10-09T12:00:00Z" },
+          }}
+          canRename={false}
+        />,
+      )
+      expect(row("Joined")).toBe("Oct 9, 2026")
+      expect(row("Signed up")).toBe("Oct 1, 2026")
+    })
+
+    it("is not shown for someone who was never approved", () => {
+      render(<VolunteerProfile details={details} canRename={false} />)
+      expect(screen.queryByText("Joined")).not.toBeInTheDocument()
+      expect(row("Signed up")).toBe("Oct 1, 2026")
+    })
+  })
+
   it("only offers rename when allowed", () => {
     const { rerender } = render(<VolunteerProfile details={details} canRename={false} />)
     expect(screen.queryByRole("button", { name: "Rename" })).not.toBeInTheDocument()

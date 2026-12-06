@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
+import { backendError } from "@/lib/server-errors"
 
 export type EventRegistrationError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -58,7 +59,7 @@ function mapWriteError(error: { code?: string; message: string }): EventRegistra
   if (error.code === CAPACITY_VIOLATION) return { type: "full" }
   if (error.code === RLS_VIOLATION) return { type: "not-eligible" }
   if (error.code === INVALID_ANSWERS) return { type: "validation", fieldErrors: { answers: [error.message] } }
-  return { type: "backend", message: error.message }
+  return backendError("events/registrations", error)
 }
 
 /**
@@ -101,7 +102,7 @@ export async function registerForEvent(
     .maybeSingle()
 
   if (volunteerError) {
-    return { ok: false, error: { type: "backend", message: volunteerError.message } }
+    return { ok: false, error: backendError("events/registrations", volunteerError) }
   }
   if (!volunteer) {
     return { ok: false, error: { type: "no-profile" } }
@@ -114,7 +115,7 @@ export async function registerForEvent(
     .maybeSingle()
 
   if (eventError) {
-    return { ok: false, error: { type: "backend", message: eventError.message } }
+    return { ok: false, error: backendError("events/registrations", eventError) }
   }
   if (!event) {
     return { ok: false, error: { type: "event-not-found" } }
@@ -128,7 +129,7 @@ export async function registerForEvent(
     .maybeSingle()
 
   if (existingError) {
-    return { ok: false, error: { type: "backend", message: existingError.message } }
+    return { ok: false, error: backendError("events/registrations", existingError) }
   }
 
   if (existing) {
@@ -161,7 +162,7 @@ export async function registerForEvent(
     .eq("entity_type", "registration")
 
   if (fieldsError) {
-    return { ok: false, error: { type: "backend", message: fieldsError.message } }
+    return { ok: false, error: backendError("events/registrations", fieldsError) }
   }
 
   const validated = validateCustomFieldAnswers(fields ?? [], responses)
@@ -206,7 +207,7 @@ export async function cancelRegistration(registrationId: string): Promise<EventC
     if (error.code === RLS_VIOLATION) {
       return { ok: false, error: { type: "not-eligible" } }
     }
-    return { ok: false, error: { type: "backend", message: error.message } }
+    return { ok: false, error: backendError("events/registrations", error) }
   }
   if (!data) {
     return { ok: false, error: { type: "not-found" } }
