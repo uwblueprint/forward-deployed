@@ -122,3 +122,11 @@ alter table public.volunteers
 
 revoke execute on all functions in schema private from public, anon;
 grant execute on all functions in schema private to authenticated, service_role;
+
+-------------------------------------------------------------------------------
+-- New sequences start with no access for service_role either. The hosted
+-- project is already in this state; a database built from the migrations
+-- kept one leftover permission, which the drift check on main reported.
+-------------------------------------------------------------------------------
+
+alter default privileges for role postgres in schema public revoke all on sequences from service_role;
