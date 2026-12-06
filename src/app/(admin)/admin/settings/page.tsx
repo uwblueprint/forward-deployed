@@ -59,7 +59,7 @@ async function OrganizationSettings() {
 
 export default function AdminSettingsPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading settings…</p>}>
+    <Suspense fallback={<p className="text-body-sm text-muted-foreground">Loading settings…</p>}>
       <OrganizationSettings />
     </Suspense>
   )

@@ -38,6 +38,11 @@ const MESSAGE_LIMIT = 2000
 const NOTE_LIMIT = 5000
 // Long text scrolls inside the box instead of pushing the buttons off screen.
 const TEXTAREA_CLASS = "max-h-40 overflow-y-auto wrap-anywhere"
+// Figma "Volunteer CRM" accept and reject buttons: tinted, not solid, so two
+// opposite decisions sit side by side without one shouting.
+const APPROVE_CLASS = "border-success-border/40 bg-success-muted text-success hover:bg-success-muted/70 hover:text-success"
+const REJECT_CLASS =
+  "border-destructive/30 bg-destructive-muted text-destructive hover:bg-destructive-muted/70 hover:text-destructive"
 
 /**
  * Approve, reject, change a decision, or fix a rejection's message. Each
@@ -59,8 +64,10 @@ export function ApplicationDecisionPanel({
     <div className="flex flex-wrap gap-2">
       {status === "pending" && (
         <>
-          <Button onClick={() => setMode("approved")}>Approve</Button>
-          <Button variant="destructive" onClick={() => setMode("rejected")}>
+          <Button variant="outline" className={APPROVE_CLASS} onClick={() => setMode("approved")}>
+            Approve
+          </Button>
+          <Button variant="outline" className={REJECT_CLASS} onClick={() => setMode("rejected")}>
             Reject
           </Button>
         </>
@@ -193,7 +200,7 @@ function DecisionDialog({
                 onChange={(e) => setMessage(e.target.value)}
                 aria-describedby={`${messageId}-hint`}
               />
-              <p id={`${messageId}-hint`} className="text-xs text-muted-foreground">
+              <p id={`${messageId}-hint`} className="text-caption-sm text-muted-foreground">
                 Optional. Leave blank to use your organization&apos;s default message.
               </p>
             </div>
@@ -203,7 +210,7 @@ function DecisionDialog({
             <div className="flex flex-col gap-2">
               <Label htmlFor={noteId}>Internal note</Label>
               <Textarea id={noteId} value={note} maxLength={NOTE_LIMIT} className={TEXTAREA_CLASS} onChange={(e) => setNote(e.target.value)} aria-describedby={`${noteId}-hint`} />
-              <p id={`${noteId}-hint`} className="text-xs text-muted-foreground">
+              <p id={`${noteId}-hint`} className="text-caption-sm text-muted-foreground">
                 Optional. Only admins see it{hasNote ? "; it replaces the current note" : ""}.
               </p>
             </div>

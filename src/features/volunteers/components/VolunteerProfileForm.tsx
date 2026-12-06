@@ -28,7 +28,7 @@ function FieldError({ name, errors }: { name: string; errors: FieldErrors }) {
   const message = errors[name]?.[0]
   if (!message) return null
   return (
-    <p id={`${name}-error`} role="alert" className="text-sm text-destructive">
+    <p id={`${name}-error`} role="alert" className="text-body-sm text-destructive">
       {message}
     </p>
   )
@@ -147,16 +147,16 @@ export function VolunteerProfileForm({
       </div>
 
       <fieldset className="flex flex-col gap-2" {...fieldsetError("availability")}>
-        <legend className="mb-2 text-sm font-medium">Weekly availability</legend>
+        <legend className="mb-2 text-body-sm font-medium">Weekly availability</legend>
         <AvailabilityGrid value={values.availability} onChange={(availability) => update({ availability })} />
         <FieldError name="availability" errors={errors} />
       </fieldset>
 
       <fieldset className="flex flex-col gap-2" {...fieldsetError("skills")}>
-        <legend className="mb-2 text-sm font-medium">Skills</legend>
+        <legend className="mb-2 text-body-sm font-medium">Skills</legend>
         <div className="flex flex-wrap gap-3">
           {allSkills.map((skill) => (
-            <label key={skill} className="flex items-center gap-1.5 text-sm">
+            <label key={skill} className="flex items-center gap-1.5 text-body-sm">
               <input
                 type="checkbox"
                 checked={values.skills.includes(skill)}
@@ -187,7 +187,7 @@ export function VolunteerProfileForm({
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-3">
-        <legend className="mb-2 text-sm font-medium">Emergency contact</legend>
+        <legend className="mb-2 text-body-sm font-medium">Emergency contact</legend>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="emergencyContactName">Contact name</Label>
           <Input
@@ -222,7 +222,7 @@ export function VolunteerProfileForm({
       </fieldset>
 
       {formError && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body-sm text-destructive">
           {formError}
         </p>
       )}

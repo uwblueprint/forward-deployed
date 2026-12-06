@@ -30,7 +30,7 @@ async function Volunteer({ id }: { id: string }) {
 
 export default function VolunteerProfilePage({ params }: PageProps<"/admin/volunteers/[id]">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading volunteer…</p>}>
+    <Suspense fallback={<p className="text-body-sm text-muted-foreground">Loading volunteer…</p>}>
       {params.then(({ id }) => (
         <Volunteer id={id} />
       ))}
