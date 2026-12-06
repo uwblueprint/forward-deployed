@@ -235,7 +235,7 @@ describe("reorderCustomFields", () => {
 
     await expect(reorderCustomFields({ entityType: "application", ids: [Q2, Q1] })).resolves.toEqual({
       ok: false,
-      error: { type: "backend", message: "boom" },
+      error: { type: "backend", message: "Something went wrong. Please try again." },
     })
   })
 

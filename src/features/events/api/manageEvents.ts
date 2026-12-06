@@ -4,6 +4,7 @@ import { eventRepo, type Event } from "@/lib/adapters"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 import { eventDateErrors, eventSchema, eventUpdateSchema } from "../schemas/eventSchema"
+import { backendError } from "@/lib/server-errors"
 
 export type EventMutationError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -25,9 +26,9 @@ const RLS_VIOLATION = "42501"
 const STAFF_ROLES = ["admin", "manager"]
 
 function mapWriteError(error: unknown): EventMutationError {
-  const { code, message } = (error ?? {}) as { code?: string; message?: string }
+  const { code } = (error ?? {}) as { code?: string }
   if (code === RLS_VIOLATION) return { type: "forbidden" }
-  return { type: "backend", message: message ?? "Unknown error" }
+  return backendError("events/manageEvents", error)
 }
 
 /**
@@ -49,7 +50,7 @@ async function requireStaffOrganization(): Promise<
     .select("organization_id, role")
     .eq("user_id", user.id)
     .maybeSingle()
-  if (error) return { ok: false, error: { type: "backend", message: error.message } }
+  if (error) return { ok: false, error: backendError("events/manageEvents", error) }
   if (!membership || !STAFF_ROLES.includes(membership.role)) {
     return { ok: false, error: { type: "forbidden" } }
   }

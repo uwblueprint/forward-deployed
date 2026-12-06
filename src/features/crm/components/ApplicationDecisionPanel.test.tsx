@@ -177,7 +177,7 @@ describe("ApplicationDecisionPanel", () => {
     })
 
     it("stays on the page when the decision fails", async () => {
-      mockDecide.mockResolvedValue({ ok: false, error: { type: "backend", message: "boom" } })
+      mockDecide.mockResolvedValue({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
       const user = userEvent.setup()
       render(panel({ nextApplicationId: NEXT_ID }))
       await user.click(screen.getByRole("button", { name: "Approve" }))

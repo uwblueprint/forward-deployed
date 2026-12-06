@@ -168,24 +168,24 @@ describe("getDashboardCounts", () => {
   describe("a failing count query is reported as an error, not folded into zero", () => {
     it("surfaces a volunteers query failure", async () => {
       mockVolunteers.mockResolvedValue({ count: null, error: { message: "volunteers down" } })
-      await expect(getDashboardCounts()).resolves.toEqual({ ok: false, error: { type: "backend", message: "volunteers down" } })
+      await expect(getDashboardCounts()).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
     })
 
     it("surfaces an applications query failure", async () => {
       mockApplications.mockResolvedValue({ count: null, error: { message: "applications down" } })
-      await expect(getDashboardCounts()).resolves.toEqual({ ok: false, error: { type: "backend", message: "applications down" } })
+      await expect(getDashboardCounts()).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
     })
 
     it("surfaces an events query failure", async () => {
       mockEvents.mockResolvedValue({ data: null, error: { message: "events down" } })
-      await expect(getDashboardCounts()).resolves.toEqual({ ok: false, error: { type: "backend", message: "events down" } })
+      await expect(getDashboardCounts()).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
     })
 
     it("surfaces the volunteers error first when multiple queries fail", async () => {
       mockVolunteers.mockResolvedValue({ count: null, error: { message: "volunteers down" } })
       mockApplications.mockResolvedValue({ count: null, error: { message: "applications down" } })
       mockEvents.mockResolvedValue({ data: null, error: { message: "events down" } })
-      await expect(getDashboardCounts()).resolves.toEqual({ ok: false, error: { type: "backend", message: "volunteers down" } })
+      await expect(getDashboardCounts()).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
     })
   })
 })

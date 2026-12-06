@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import type { Enums } from "@/lib/supabase/database.types"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { backendError } from "@/lib/server-errors"
 
 export type ApplicationDecision = "approved" | "rejected"
 
@@ -95,7 +96,7 @@ export async function approveOrRejectApplication(
 
   if (error) {
     const type = ERROR_TYPES[error.code]
-    return { ok: false, error: type ? { type } : { type: "backend", message: error.message } }
+    return { ok: false, error: type ? { type } : backendError("crm/applicationDecisions", error) }
   }
 
   return { ok: true, data: { status: parsed.data.decision } }
@@ -155,7 +156,7 @@ export async function editApplicantMessage(
 
   if (error) {
     const type = MESSAGE_ERROR_TYPES[error.code]
-    return { ok: false, error: type ? { type } : { type: "backend", message: error.message } }
+    return { ok: false, error: type ? { type } : backendError("crm/applicationDecisions", error) }
   }
 
   return { ok: true, data: { applicantMessage: data.applicant_message } }

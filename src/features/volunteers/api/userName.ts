@@ -4,6 +4,7 @@ import { getUserRole } from "@/features/auth"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 import { userNameSchema, type UserName } from "../schemas/volunteerSchema"
+import { backendError } from "@/lib/server-errors"
 
 export type UserNameError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -50,7 +51,7 @@ export async function updateUserName(userId: string, input: unknown): Promise<Us
     .select("first_name, last_name")
     .maybeSingle()
 
-  if (error) return { ok: false, error: { type: "backend", message: error.message } }
+  if (error) return { ok: false, error: backendError("volunteers/userName", error) }
   if (!data) return { ok: false, error: { type: "not-found" } }
 
   return { ok: true, data: { firstName: data.first_name ?? "", lastName: data.last_name ?? "" } }

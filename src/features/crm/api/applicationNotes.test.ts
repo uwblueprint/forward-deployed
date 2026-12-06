@@ -108,6 +108,6 @@ describe("saveApplicationNote", () => {
 
   it("returns database errors as backend errors", async () => {
     mockUpdate.mockResolvedValue({ data: null, error: { message: "boom" } })
-    await expect(saveApplicationNote(APP_ID, "x")).resolves.toEqual({ ok: false, error: { type: "backend", message: "boom" } })
+    await expect(saveApplicationNote(APP_ID, "x")).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
 })
