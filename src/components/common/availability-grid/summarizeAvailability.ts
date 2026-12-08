@@ -1,6 +1,6 @@
 import type { Shift, VolunteerAvailabilitySlot } from "@/lib/adapters"
 import { capitalize } from "@/lib/format"
-import { SHIFTS, WEEKDAYS } from "./slots"
+import { SHIFTS, WEEKDAYS } from "@/lib/availability-slots"
 
 const SHIFT_ABBREVIATION: Record<Shift, string> = { morning: "AM", afternoon: "PM", evening: "Eve" }
 

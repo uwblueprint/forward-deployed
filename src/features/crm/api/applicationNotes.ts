@@ -20,7 +20,6 @@ const noteSchema = z.object({
   note: z.string().max(5000),
 })
 
-
 /**
  * Plain server-side function - not a Server Action. Call it from inside a
  * Server Action or Route Handler; do not add "use server" to this file.

@@ -3,8 +3,7 @@
 import type { Shift, VolunteerAvailabilitySlot, Weekday } from "@/lib/adapters"
 import { cn } from "@/lib/utils"
 import { capitalize } from "@/lib/format"
-import { SHIFTS, WEEKDAYS } from "./slots"
-
+import { SHIFTS, WEEKDAYS } from "@/lib/availability-slots"
 
 function isSelected(value: VolunteerAvailabilitySlot[], weekday: Weekday, shift: Shift) {
   return value.some((slot) => slot.weekday === weekday && slot.shift === shift)

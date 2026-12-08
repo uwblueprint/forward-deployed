@@ -40,7 +40,6 @@ const filterSchema = z.object({
 const REGISTRATION_COLUMNS =
   "id, event_id, status, attendance_status, custom_responses, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))"
 
-
 /**
  * Plain server-side function - not a Server Action. Call it from inside a
  * Server Action or Route Handler; do not add "use server" to this file.

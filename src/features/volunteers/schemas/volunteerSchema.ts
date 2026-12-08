@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { SHIFTS, WEEKDAYS } from "@/components/common/availability-grid/slots"
+import { SHIFTS, WEEKDAYS } from "@/lib/availability-slots"
 
 /**
  * Independently composable Zod schemas for the volunteer onboarding wizard

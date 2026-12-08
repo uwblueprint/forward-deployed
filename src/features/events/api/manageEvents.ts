@@ -22,8 +22,6 @@ export type EventMutationResult<T> = Result<T, EventMutationError>
 // or not the caller's organization). The date and capacity checks are
 // validated first, so a 23514 check_violation here means a concurrent edit
 // moved the stored dates; it falls through as a backend error.
-
-
 function mapWriteError(error: unknown): EventMutationError {
   const { code } = (error ?? {}) as { code?: string }
   if (code === RLS_VIOLATION) return { type: "forbidden" }

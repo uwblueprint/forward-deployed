@@ -96,9 +96,10 @@ src/
   lib/
     adapters/           Repositories: contracts, Supabase and mock versions, and the switch
     supabase/           Clients, generated database types, and `getSession` (client + signed-in user)
-    result.ts           The `Result<T, E>` every server-side function returns
+    result.ts           The `Result<T, E>` server-side functions return (team invite functions still use their own shape)
     roles.ts            Staff roles and `isStaffRole`
     pg-errors.ts        Postgres error codes the server-side functions translate
+    availability-slots.ts  Weekdays and shifts, matching the database enums
     utils.ts            Defines `cn` with the project's type sizes; import it from here, not from `cn`
 components.json         shadcn/ui CLI configuration
 ```
