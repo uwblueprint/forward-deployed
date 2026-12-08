@@ -3,7 +3,7 @@ import { Suspense } from "react"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/states"
 import { buttonVariants } from "@/components/ui/button"
-import { RegisteredEventList, getMyEventsAction } from "@/features/events"
+import { RegisteredEventList, deriveEventState, getMyEventsAction } from "@/features/events"
 import type { Event } from "@/lib/adapters"
 
 function Group({ title, events }: { title: string; events: Event[] }) {
@@ -45,10 +45,17 @@ async function MyEvents() {
     )
   }
 
+  // Server Component: renders once per request, after the request-bound query above.
+  // eslint-disable-next-line react-hooks/purity -- see above
+  const now = Date.now()
+  // An event that is over but not yet marked completed by staff is in the past, not upcoming.
+  const ended = (event: Event) => deriveEventState(event, now).phase === "ended"
+  const past = [...upcoming.filter(ended), ...completed].sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+
   return (
     <>
-      <Group title="Upcoming" events={upcoming} />
-      <Group title="Completed" events={completed} />
+      <Group title="Upcoming" events={upcoming.filter((event) => !ended(event))} />
+      <Group title="Past" events={past} />
       <Group title="Cancelled" events={cancelled} />
     </>
   )

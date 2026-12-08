@@ -20,13 +20,13 @@ import { createEvent, updateEvent } from "./manageEvents"
 import type { EventMutationResult } from "./manageEvents"
 import { cancelRegistration, registerForEvent } from "./registrations"
 import type { EventCancellationResult, EventRegistrationResult } from "./registrations"
+import { getVolunteerHome, type VolunteerHome, type VolunteerHomeResult } from "./volunteerHome"
 
 /**
  * Server Action wrappers so a Client Component can call these directly. The
  * volunteer event screens (src/app/(volunteer)/events) use the opportunity,
  * event-details, volunteer-status, register, and cancel actions.
  */
-import { getVolunteerHome, type VolunteerHome, type VolunteerHomeResult } from "./volunteerHome"
 
 export async function registerForEventAction(
   eventId: string,

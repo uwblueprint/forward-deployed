@@ -12,26 +12,26 @@ export type VolunteerHomeResult<T> = { ok: true; data: T } | { ok: false; error:
 export interface VolunteerHome {
   /** Null before onboarding: someone with no profile can still browse. */
   volunteerStatus: Enums<"volunteer_status"> | null
-  /** Where the volunteer said they are, for the "near you" link. */
-  location: string | null
   /** Events they are signed up for that haven't ended, soonest first. */
   upcoming: Event[]
   /** Published events they could still join and haven't, soonest first. */
   discover: Event[]
   /** Event length summed over signups marked attended - the same rule staff see (docs/role-model.md). */
   hours: number
-  eventsCompleted: number
+  eventsAttended: number
 }
 
 // registration_count is a computed column, so it has to be asked for by name.
 const EVENT_COLUMNS = "*, registration_count"
 const HOUR_MS = 60 * 60 * 1000
+// Open events read for the Discover row. Full ones are dropped afterwards, so read a few extra.
+const DISCOVER_FETCH = 24
 
 /**
  * Plain server-side function - not a Server Action. Call it from a Server
  * Component, Server Action, or Route Handler; do not add "use server" here.
  *
- * Everything the volunteer home page shows, in three reads. RLS decides what
+ * Everything the volunteer home page shows, in four small reads. RLS decides what
  * comes back: a volunteer sees published events plus the ones they signed up
  * for, and only their own signups.
  */
@@ -45,18 +45,14 @@ export async function getVolunteerHome(now?: number): Promise<VolunteerHomeResul
     return { ok: false, error: { type: "unauthenticated" } }
   }
 
-  const [volunteerResult, eventsResult] = await Promise.all([
-    supabase.from("volunteers").select("id, status, location").eq("user_id", user.id).maybeSingle(),
-    supabase.from("events").select(EVENT_COLUMNS).order("starts_at"),
-  ])
-
-  const failed = volunteerResult.error ?? eventsResult.error
-  if (failed) {
-    return { ok: false, error: backendError("events/volunteerHome", failed) }
+  const { data: volunteer, error: volunteerError } = await supabase
+    .from("volunteers")
+    .select("id, status")
+    .eq("user_id", user.id)
+    .maybeSingle()
+  if (volunteerError) {
+    return { ok: false, error: backendError("events/volunteerHome", volunteerError) }
   }
-
-  const volunteer = volunteerResult.data
-  const events = eventsResult.data ?? []
 
   let registrations: { status: Enums<"registration_status">; attendance_status: string | null; event_id: string }[] = []
   if (volunteer) {
@@ -72,38 +68,53 @@ export async function getVolunteerHome(now?: number): Promise<VolunteerHomeResul
 
   // Read the clock only after the request-bound reads above (Cache Components).
   const at = now ?? Date.now()
-  const byEventId = new Map(registrations.map((registration) => [registration.event_id, registration]))
-  const upcoming: Event[] = []
-  const discover: Event[] = []
-  let hours = 0
-  let eventsCompleted = 0
+  const mine = new Map(
+    registrations.filter((registration) => registration.status === "registered").map((r) => [r.event_id, r])
+  )
 
-  for (const event of events) {
-    const registration = byEventId.get(event.id)
-    const state = deriveEventState(event, at)
-
-    if (registration?.status === "registered") {
-      if (registration.attendance_status === "attended") {
-        hours += (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / HOUR_MS
-        eventsCompleted += 1
-      }
-      if (event.status === "published" && state.phase !== "ended") upcoming.push(event)
-      continue
-    }
-
-    // A cancelled signup can be taken up again, so the event is offered like any other.
-    if (state.registration === "open") discover.push(event)
+  // Two bounded reads instead of every event: the volunteer's own, and the next few open ones.
+  const [mineResult, openResult] = await Promise.all([
+    mine.size > 0
+      ? supabase.from("events").select(EVENT_COLUMNS).in("id", [...mine.keys()]).order("starts_at")
+      : { data: [] as Event[], error: null },
+    supabase
+      .from("events")
+      .select(EVENT_COLUMNS)
+      .eq("status", "published")
+      .gt("starts_at", new Date(at).toISOString())
+      .order("starts_at")
+      .limit(DISCOVER_FETCH + mine.size),
+  ])
+  const failed = mineResult.error ?? openResult.error
+  if (failed) {
+    return { ok: false, error: backendError("events/volunteerHome", failed) }
   }
+
+  const upcoming: Event[] = []
+  let hours = 0
+  let eventsAttended = 0
+  for (const event of mineResult.data ?? []) {
+    // The staff rule (docs/role-model.md): still signed up and marked attended, whatever the event's status.
+    if (mine.get(event.id)?.attendance_status === "attended") {
+      hours += (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / HOUR_MS
+      eventsAttended += 1
+    }
+    if (event.status === "published" && deriveEventState(event, at).phase !== "ended") upcoming.push(event)
+  }
+
+  // A cancelled signup can be taken up again, so that event is offered like any other.
+  const discover = (openResult.data ?? [])
+    .filter((event) => !mine.has(event.id) && deriveEventState(event, at).registration === "open")
+    .slice(0, DISCOVER_FETCH)
 
   return {
     ok: true,
     data: {
       volunteerStatus: volunteer?.status ?? null,
-      location: volunteer?.location?.trim() || null,
       upcoming,
       discover,
       hours,
-      eventsCompleted,
+      eventsAttended,
     },
   }
 }

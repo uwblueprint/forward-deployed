@@ -39,9 +39,8 @@ describe("getVolunteerHome", () => {
     expect(db.queries).toHaveLength(0)
   })
 
-  it("sorts each event into upcoming, discover, or neither, and totals attended hours", async () => {
-    db.respond("volunteers.select", ok({ id: "v1", status: "approved", location: " Waterloo " }))
-    db.respond("events.select", ok([attended, noShow, underWay, joined, open, dropped, full, cancelledEvent]))
+  it("splits the volunteer's own events from open ones, and totals attended hours", async () => {
+    db.respond("volunteers.select", ok({ id: "v1", status: "approved" }))
     db.respond(
       "registrations.select",
       ok([
@@ -53,19 +52,28 @@ describe("getVolunteerHome", () => {
         { event_id: "cancelled-event", status: "registered", attendance_status: null },
       ])
     )
+    // First the volunteer's own events, then the open ones.
+    db.respond("events.select", ok([attended, noShow, underWay, joined, cancelledEvent]))
+    db.respond("events.select", ok([joined, open, dropped, full]))
 
     const result = await getVolunteerHome(NOW)
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.data.volunteerStatus).toBe("approved")
-    expect(result.data.location).toBe("Waterloo")
     // Still signed up and not over; the organizer's cancellation takes an event off the list.
     expect(result.data.upcoming.map((event) => event.id)).toEqual(["under-way", "joined"])
     // Joinable and not already signed up; a signup the volunteer cancelled can be taken up again.
     expect(result.data.discover.map((event) => event.id)).toEqual(["open", "dropped"])
     expect(result.data.hours).toBe(2.5)
-    expect(result.data.eventsCompleted).toBe(1)
+    expect(result.data.eventsAttended).toBe(1)
+
+    const [mine, discover] = db.find("events.select")
+    // Only signups still held are looked up; neither read is the whole events table.
+    expect(argsOf(mine, "in")).toEqual(["id", ["attended", "no-show", "under-way", "joined", "cancelled-event"]])
+    expect(argsOf(discover, "eq")).toEqual(["status", "published"])
+    expect(argsOf(discover, "gt")).toEqual(["starts_at", new Date(NOW).toISOString()])
+    expect(argsOf(discover, "limit")).toEqual([29])
     expect(argsOf(db.find("registrations.select")[0], "eq")).toEqual(["volunteer_id", "v1"])
     expect(argsOf(db.find("volunteers.select")[0], "eq")).toEqual(["user_id", "user-1"])
   })
@@ -76,28 +84,27 @@ describe("getVolunteerHome", () => {
 
     expect(await getVolunteerHome(NOW)).toEqual({
       ok: true,
-      data: { volunteerStatus: null, location: null, upcoming: [], discover: [open], hours: 0, eventsCompleted: 0 },
+      data: { volunteerStatus: null, upcoming: [], discover: [open], hours: 0, eventsAttended: 0 },
     })
     expect(db.find("registrations.select")).toHaveLength(0)
+    expect(db.find("events.select")).toHaveLength(1)
   })
 
   it("hides the database's own message when a read fails", async () => {
-    db.respond("volunteers.select", ok({ id: "v1", status: "approved", location: null }))
-    db.respond("events.select", failure)
+    const hidden = { ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } }
 
-    expect(await getVolunteerHome(NOW)).toEqual({
-      ok: false,
-      error: { type: "backend", message: "Something went wrong. Please try again." },
-    })
+    db.respond("volunteers.select", failure)
+    expect(await getVolunteerHome(NOW)).toEqual(hidden)
 
     db.reset()
-    db.respond("volunteers.select", ok({ id: "v1", status: "approved", location: null }))
-    db.respond("events.select", ok([]))
+    db.respond("volunteers.select", ok({ id: "v1", status: "approved" }))
     db.respond("registrations.select", failure)
+    expect(await getVolunteerHome(NOW)).toEqual(hidden)
 
-    expect(await getVolunteerHome(NOW)).toEqual({
-      ok: false,
-      error: { type: "backend", message: "Something went wrong. Please try again." },
-    })
+    db.reset()
+    db.respond("volunteers.select", ok({ id: "v1", status: "approved" }))
+    db.respond("registrations.select", ok([]))
+    db.respond("events.select", failure)
+    expect(await getVolunteerHome(NOW)).toEqual(hidden)
   })
 })

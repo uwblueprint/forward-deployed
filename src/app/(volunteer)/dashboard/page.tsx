@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
-import { ArrowUpRightIcon, MapPinIcon } from "lucide-react"
+import { ArrowUpRightIcon } from "lucide-react"
 
 import { accountIdentity } from "@/components/common/navigation"
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/states"
@@ -12,10 +12,17 @@ import { DiscoverEventCard, ImpactCard, RegisteredEventList, getVolunteerHomeAct
 const UPCOMING_SHOWN = 3
 const DISCOVER_SHOWN = 8
 
+// Only a real name: accountIdentity falls back to the email, which is no way to greet someone.
+function givenName(metadata: Record<string, unknown> | undefined): string | null {
+  const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+  return text(metadata?.first_name) || text(metadata?.full_name).split(/\s+/)[0] || null
+}
+
 async function VolunteerDashboard() {
   // Volunteer area policy (volunteer only) is pending team confirmation.
   const user = await requireRole("volunteer")
   const { name, email } = accountIdentity(user)
+  const firstName = givenName(user.user_metadata)
   const result = await getVolunteerHomeAction()
 
   if (!result.ok) {
@@ -24,11 +31,11 @@ async function VolunteerDashboard() {
     )
   }
 
-  const { upcoming, discover, hours, eventsCompleted, location } = result.data
+  const { upcoming, discover, hours, eventsAttended } = result.data
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-6 sm:px-6">
-      <h1 className="text-header-lg">Welcome, {name.split(/\s+/)[0]}</h1>
+      <h1 className="text-header-lg">{firstName ? `Welcome, ${firstName}` : "Welcome"}</h1>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="your-events" className="flex min-w-0 flex-col gap-4">
@@ -51,7 +58,7 @@ async function VolunteerDashboard() {
           <h2 id="your-impact" className="text-header-md">
             Your Impact
           </h2>
-          <ImpactCard name={name} email={email} hours={hours} eventsCompleted={eventsCompleted} />
+          <ImpactCard name={name} email={email} hours={hours} eventsCompleted={eventsAttended} />
         </section>
       </div>
 
@@ -61,18 +68,10 @@ async function VolunteerDashboard() {
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="discover-events" className="text-header-md">
-                Discover Events
-              </h2>
-              {location && (
-                <span className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-caption-md">
-                  <MapPinIcon aria-hidden className="size-3.5" />
-                  {location}
-                </span>
-              )}
-            </div>
-            <p className="text-body-md text-muted-foreground">Discover volunteer experiences near you.</p>
+            <h2 id="discover-events" className="text-header-md">
+              Discover Events
+            </h2>
+            <p className="text-body-md text-muted-foreground">Open events you can sign up for.</p>
           </div>
           <Link href="/events" className={buttonVariants()}>
             View all events <ArrowUpRightIcon aria-hidden />
