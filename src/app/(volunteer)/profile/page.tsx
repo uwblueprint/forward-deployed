@@ -1,13 +1,16 @@
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import { Suspense } from "react"
 
 import { ErrorState, LoadingState } from "@/components/common/states"
-import { MyProfileForm, getMyProfileAction } from "@/features/volunteers"
+import { MyProfileForm, getMyProfile } from "@/features/volunteers"
 
 async function Profile() {
-  const result = await getMyProfileAction()
+  const result = await getMyProfile()
 
   if (!result.ok) {
+    // The session ended between the layout's check and this read.
+    if (result.error.type === "unauthenticated") redirect("/login?next=/profile")
     return <ErrorState title="Couldn't load your profile" description="Something went wrong. Refresh the page to try again." />
   }
 

@@ -11,8 +11,6 @@ import type {
   ApplicationStatusResult,
 } from "./applicationStatus"
 import type { CustomField } from "@/lib/customFieldAnswers"
-import { getMyProfile } from "./myProfile"
-import type { MyProfile, MyProfileResult } from "./myProfile"
 import { updateUserName } from "./userName"
 import type { UserNameResult } from "./userName"
 import { getVolunteerDetails } from "./volunteerDetails"
@@ -107,8 +105,4 @@ export async function getVolunteerDetailsAction(
 /** Renames a user: yourself, or anyone in your organization if you're an admin. */
 export async function updateUserNameAction(userId: string, input: unknown): Promise<UserNameResult<UserName>> {
   return updateUserName(userId, input)
-}
-
-export async function getMyProfileAction(): Promise<MyProfileResult<MyProfile>> {
-  return getMyProfile()
 }

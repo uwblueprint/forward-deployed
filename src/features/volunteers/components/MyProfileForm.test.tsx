@@ -65,11 +65,73 @@ describe("MyProfileForm", () => {
     expect(mockUpdateDetails).not.toHaveBeenCalled()
   })
 
+  it("sends only the part that changed", async () => {
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={profile} />)
+
+    await user.clear(screen.getByLabelText("Last name"))
+    await user.type(screen.getByLabelText("Last name"), "Byron")
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved."))
+    expect(mockUpdateName).toHaveBeenCalledTimes(1)
+    // Availability is replaced wholesale on the server, so it is left alone.
+    expect(mockUpdateDetails).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+    expect(screen.getByRole("status")).toHaveTextContent("No changes to save.")
+    expect(mockUpdateName).toHaveBeenCalledTimes(1)
+  })
+
+  it("lets a rename through when the stored details wouldn't validate", async () => {
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={{ ...profile, details: { phone: "", location: "", availability: [] } }} />)
+
+    await user.clear(screen.getByLabelText("Last name"))
+    await user.type(screen.getByLabelText("Last name"), "Byron")
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() => expect(mockUpdateName).toHaveBeenCalled())
+    expect(screen.queryByText("Enter a valid phone number")).not.toBeInTheDocument()
+  })
+
+  it("says which part failed when the other was saved", async () => {
+    mockUpdateDetails.mockResolvedValue({ ok: false, error: { type: "backend", message: "x" } })
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={profile} />)
+
+    await user.clear(screen.getByLabelText("Last name"))
+    await user.type(screen.getByLabelText("Last name"), "Byron")
+    await user.clear(screen.getByLabelText("Location"))
+    await user.type(screen.getByLabelText("Location"), "Kitchener")
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your phone, location and availability couldn't be saved; the rest was. Try again."
+    )
+    expect(screen.getByRole("status")).toHaveTextContent("")
+    // The saved name is picked up by the rest of the page.
+    expect(mockRefresh).toHaveBeenCalled()
+  })
+
+  it("clears \"Saved.\" once a field is edited again", async () => {
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={profile} />)
+
+    await user.type(screen.getByLabelText("Location"), " North")
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved."))
+
+    await user.type(screen.getByLabelText("Location"), "!")
+    expect(screen.getByRole("status")).toHaveTextContent("")
+  })
+
   it("offers only the name before onboarding", async () => {
     const user = userEvent.setup()
     render(<MyProfileForm profile={{ ...profile, details: null }} />)
 
     expect(screen.queryByLabelText("Phone")).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText("First name"), "h")
     await user.click(screen.getByRole("button", { name: "Save changes" }))
 
     await waitFor(() => expect(mockUpdateName).toHaveBeenCalled())
@@ -81,6 +143,7 @@ describe("MyProfileForm", () => {
     const user = userEvent.setup()
     render(<MyProfileForm profile={profile} />)
 
+    await user.type(screen.getByLabelText("Location"), " North")
     await user.click(screen.getByRole("button", { name: "Save changes" }))
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Your session has expired")
