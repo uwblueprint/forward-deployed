@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 type Result = { data: unknown; error: { message: string } | null }
 
-const { mockGetUser, mockGetUserRole, queued, calls } = vi.hoisted(() => ({
+const { mockGetUser, mockGetUserRole, mockSignedUrl, queued, calls } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
+  mockSignedUrl: vi.fn(),
   mockGetUserRole: vi.fn(),
   queued: {} as Record<string, Result[]>,
   calls: [] as [string, string, unknown[]][],
@@ -30,12 +31,16 @@ function query(table: string) {
 }
 
 vi.mock("@/lib/supabase/server", () => ({
-  createServerSupabaseClient: vi.fn(async () => ({ auth: { getUser: mockGetUser }, from: query })),
+  createServerSupabaseClient: vi.fn(async () => ({
+    auth: { getUser: mockGetUser },
+    from: query,
+    storage: { from: () => ({ createSignedUrl: mockSignedUrl }) },
+  })),
 }))
 
 vi.mock("@/features/auth", () => ({ getUserRole: mockGetUserRole }))
 
-import { getApplicationReview, listApplications } from "./applicationReview"
+import { getApplicationResumeUrl, getApplicationReview, listApplications } from "./applicationReview"
 
 const APP_ID = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
 const OLD_APP_ID = "1f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
@@ -330,5 +335,50 @@ describe("getApplicationReview", () => {
     queued.applications = [{ data: applicationRow(), error: null }, { data: null, error: { message: "boom" } }]
 
     await expect(getApplicationReview(APP_ID)).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
+  })
+})
+
+describe("getApplicationResumeUrl", () => {
+  beforeEach(() => {
+    mockSignedUrl.mockReset()
+    mockGetUser.mockResolvedValue({ data: { user: { id: "u-staff" } } })
+    mockGetUserRole.mockResolvedValue("manager")
+  })
+
+  it("is forbidden for a volunteer, before anything is read", async () => {
+    mockGetUserRole.mockResolvedValue("volunteer")
+
+    expect(await getApplicationResumeUrl(APP_ID)).toEqual({ ok: false, error: { type: "forbidden" } })
+    expect(mockSignedUrl).not.toHaveBeenCalled()
+  })
+
+  it("reads a malformed id as not found", async () => {
+    expect(await getApplicationResumeUrl("nope")).toEqual({ ok: false, error: { type: "not-found" } })
+  })
+
+  it("is not found when the application is hidden or has no resume", async () => {
+    queued.applications = [
+      { data: null, error: null },
+      { data: { resume_path: null }, error: null },
+    ]
+
+    expect(await getApplicationResumeUrl(APP_ID)).toEqual({ ok: false, error: { type: "not-found" } })
+    expect(await getApplicationResumeUrl(APP_ID)).toEqual({ ok: false, error: { type: "not-found" } })
+    expect(mockSignedUrl).not.toHaveBeenCalled()
+  })
+
+  it("is not found when the file can't be signed", async () => {
+    queued.applications = [{ data: { resume_path: "v1/a.pdf" }, error: null }]
+    mockSignedUrl.mockResolvedValue({ data: null, error: { message: "Object not found" } })
+
+    expect(await getApplicationResumeUrl(APP_ID)).toEqual({ ok: false, error: { type: "not-found" } })
+  })
+
+  it("returns a short-lived link to the submitted file", async () => {
+    queued.applications = [{ data: { resume_path: "v1/a.pdf" }, error: null }]
+    mockSignedUrl.mockResolvedValue({ data: { signedUrl: "https://files.example/signed" }, error: null })
+
+    expect(await getApplicationResumeUrl(APP_ID)).toEqual({ ok: true, data: "https://files.example/signed" })
+    expect(mockSignedUrl).toHaveBeenCalledWith("v1/a.pdf", 60)
   })
 })

@@ -12,7 +12,7 @@ export type {
   ApplicationDecisionResult,
 } from "./applicationDecisions"
 export type { ApplicationNoteError, ApplicationNoteResult } from "./applicationNotes"
-export { getApplicationReview, listApplications } from "./applicationReview"
+export { getApplicationResumeUrl, getApplicationReview, listApplications } from "./applicationReview"
 export type {
   ApplicationAnswer,
   ApplicationReview,

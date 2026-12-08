@@ -305,6 +305,24 @@ check((await supabase.from("events").upsert(events)).error, "upserting events")
 check((await supabase.from("volunteers").insert(volunteers)).error, "inserting volunteers")
 check((await supabase.from("volunteer_availability").insert(volunteerAvailability)).error, "inserting volunteer availability")
 check((await supabase.from("applications").insert(applications)).error, "inserting applications")
+
+// A one-page placeholder behind every application's resume_path, so the
+// "View resume" link staff see opens something.
+const placeholderResume = new Blob(
+  [
+    "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
+      "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n" +
+      "4 0 obj<</Length 52>>stream\nBT /F1 24 Tf 72 700 Td (Sample resume - seed data) Tj ET\nendstream endobj\n" +
+      "5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+  ],
+  { type: "application/pdf" },
+)
+for (const application of applications) {
+  check(
+    (await supabase.storage.from("resumes").upload(application.resume_path, placeholderResume, { upsert: true })).error,
+    "uploading a placeholder resume",
+  )
+}
 check((await supabase.from("application_notes").insert(applicationNotes)).error, "inserting application notes")
 check((await supabase.from("registrations").insert(registrations)).error, "inserting registrations")
 check((await supabase.from("invitations").upsert(invitations)).error, "upserting invitations")

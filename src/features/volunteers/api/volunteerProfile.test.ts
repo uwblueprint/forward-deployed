@@ -45,7 +45,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }))
 
-import { updateMyVolunteerProfile, updateVolunteerProfile } from "./volunteerProfile"
+import { updateMyOnboardingDetails, updateMyVolunteerProfile, updateVolunteerProfile } from "./volunteerProfile"
 
 const user = { id: "user-1", email: "person@example.com" }
 const validPayload = {
@@ -206,5 +206,60 @@ describe("updateMyVolunteerProfile", () => {
     const sentColumns = Object.keys(mockUpdate.mock.calls[0][0])
     expect(sentColumns).not.toContain("status")
     expect(sentColumns).not.toContain("consent_accepted_at")
+  })
+})
+
+describe("updateMyOnboardingDetails", () => {
+  const details = {
+    phone: "555-123-4567",
+    location: "Waterloo",
+    availability: [{ weekday: "tuesday", shift: "evening" }],
+  }
+
+  it("refuses a payload the wizard's own steps would refuse", async () => {
+    const result = await updateMyOnboardingDetails({ ...details, availability: [] })
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.type).toBe("validation")
+    expect(mockGetUser).not.toHaveBeenCalled()
+  })
+
+  it("is unauthenticated without a session", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null } })
+
+    expect(await updateMyOnboardingDetails(details)).toEqual({ ok: false, error: { type: "unauthenticated" } })
+    expect(mockUpdate).not.toHaveBeenCalled()
+  })
+
+  it("reports no profile, and leaves availability alone, when the caller has none", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: null })
+
+    expect(await updateMyOnboardingDetails(details)).toEqual({ ok: false, error: { type: "no-profile" } })
+    expect(mockAvailabilityDeleteEq).not.toHaveBeenCalled()
+  })
+
+  it("saves only phone, location and availability on the caller's own profile", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1" }, error: null })
+
+    expect(await updateMyOnboardingDetails(details)).toEqual({ ok: true, data: { id: "volunteer-1" } })
+    expect(mockUpdate).toHaveBeenCalledWith({ phone: "555-123-4567", location: "Waterloo" })
+    expect(mockUpdateEq).toHaveBeenCalledWith("user_id", "user-1")
+    expect(mockAvailabilityDeleteEq).toHaveBeenCalledWith("volunteer_id", "volunteer-1")
+    expect(mockAvailabilityInsert).toHaveBeenCalledWith([
+      { volunteer_id: "volunteer-1", weekday: "tuesday", shift: "evening" },
+    ])
+  })
+
+  it("hides the database's own message when the save fails", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: { message: "column secret does not exist" } })
+
+    expect(await updateMyOnboardingDetails(details)).toEqual({
+      ok: false,
+      error: { type: "backend", message: "Something went wrong. Please try again." },
+    })
   })
 })

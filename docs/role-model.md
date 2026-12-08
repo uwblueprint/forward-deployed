@@ -168,6 +168,17 @@ the latest application.
 | `approved` | Also register for open events |
 | `rejected` | Same as pending, and reapply |
 
+A rejected volunteer applies again from their status screen, which reopens
+the onboarding form with their profile filled in. That is a new application;
+the earlier one keeps its answers, message and resume, and staff see it under
+"Other applications". Only one application can be open at a time.
+
+Each application has its own resume: a PDF of up to 5 MB in the private
+`resumes` bucket, in the volunteer's own folder. Once an application names a
+file, the volunteer can't replace or delete it. Staff of the organization open
+it from the application or the volunteer's profile, through a link that is
+checked and re-issued on every click.
+
 The applicant sees `applicant_message` as soon as it's saved. A rejection with
 a blank message gets the organization's `default_rejection_message`, which
 admins set. Approval clears the message. To fix a rejection's message without

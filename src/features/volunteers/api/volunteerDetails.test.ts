@@ -81,6 +81,7 @@ function found() {
       applicant_message: "Not this season",
       submitted_at: "2026-11-02T00:00:00Z",
       reviewed_at: "2026-11-03T00:00:00Z",
+      resume_path: "v1/resume.pdf",
     },
     error: null,
   })
@@ -135,6 +136,7 @@ describe("getVolunteerDetails", () => {
       applicantMessage: "Not this season",
       submittedAt: "2026-11-02T00:00:00Z",
       reviewedAt: "2026-11-03T00:00:00Z",
+      hasResume: true,
     })
     // Latest event first; a registration whose event RLS hides is left out.
     expect(result.data.events.map((item) => item.registrationId)).toEqual(["r4", "r2", "r1", "r3"])

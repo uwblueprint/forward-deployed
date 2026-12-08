@@ -17,7 +17,13 @@ import { Label } from "@/components/ui/label"
 import type { CustomField } from "@/lib/customFieldAnswers"
 import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
 
-import { deleteDraftAction, saveDraftAction, submitVolunteerApplicationAction, submitVolunteerOnboardingAction } from "../api/actions"
+import {
+  deleteDraftAction,
+  saveDraftAction,
+  submitVolunteerApplicationAction,
+  submitVolunteerOnboardingAction,
+  updateMyOnboardingDetailsAction,
+} from "../api/actions"
 import {
   availabilitySchema,
   consentSchema,
@@ -30,8 +36,16 @@ import {
 import { RESUME_DRAFT_KEY, type VolunteerOnboardingDraft } from "../utils/onboardingDraft"
 import { ResumeUpload } from "./ResumeUpload"
 
-/** Draft storage key. Fixed per-form, not per-user - no auth-scoped formId needed here. */
-const FORM_ID = "volunteer-onboarding"
+/**
+ * Draft storage key, one per account: the draft holds a phone number and a
+ * location, and a shared computer must not show it to whoever signs in next.
+ */
+function draftFormId(userId: string | null): string {
+  return `volunteer-onboarding:${userId ?? "signed-out"}`
+}
+
+/** The key every account used to share. Anything still under it is dropped. */
+const LEGACY_FORM_ID = "volunteer-onboarding"
 
 const INITIAL_STEP_VALUES: unknown[] = [
   { phone: "", location: "" },
@@ -173,8 +187,12 @@ export interface VolunteerOnboardingWizardProps {
   displayFirstName?: string
   displayLastName?: string
   displayEmail?: string
+  /** The signed-in account, which the browser draft is kept under. */
+  userId?: string | null
   /** Already created in an earlier visit, or null for a brand-new applicant. */
   initialVolunteerId?: string | null
+  /** What the existing profile already says, so nobody retypes it. */
+  initialProfile?: (Partial<PersonalDetails> & Partial<Availability>) | null
   /** The caller's organization's application questions. */
   questions?: CustomField[]
   /** A previously saved in-progress draft of the Questions step, if any. */
@@ -199,23 +217,26 @@ export function VolunteerOnboardingWizard({
   displayFirstName = "",
   displayLastName = "",
   displayEmail = "",
+  userId = null,
   initialVolunteerId = null,
+  initialProfile = null,
   questions = [],
   initialDraft = null,
 }: VolunteerOnboardingWizardProps = {}) {
   const router = useRouter()
+  const formId = draftFormId(userId)
   const wizard = useMultiStepWizard({
     totalSteps: 4,
     initialStep: initialVolunteerId ? 2 : 0,
-    formId: FORM_ID,
+    formId,
     stepSchemas: [personalDetailsSchema, availabilitySchema, resumeSchema, consentSchema],
     // Seeds the resume step from a server-loaded draft (resuming on a
     // fresh browser/session, so there's no localStorage draft to restore
     // from) - otherwise the wizard's own step value stays empty even
     // though `resumePath` state and the visible chip already show it.
     initialValues: [
-      INITIAL_STEP_VALUES[0],
-      INITIAL_STEP_VALUES[1],
+      initialProfile ? { phone: initialProfile.phone ?? "", location: initialProfile.location ?? "" } : INITIAL_STEP_VALUES[0],
+      initialProfile ? { availability: initialProfile.availability ?? [] } : INITIAL_STEP_VALUES[1],
       initialDraft?.resumePath ? { resumePath: initialDraft.resumePath } : INITIAL_STEP_VALUES[2],
       INITIAL_STEP_VALUES[3],
     ],
@@ -227,6 +248,10 @@ export function VolunteerOnboardingWizard({
   const [resumePath, setResumePath] = useState<string | null>(initialDraft?.resumePath ?? null)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+
+  useEffect(() => {
+    clearDraft(LEGACY_FORM_ID)
+  }, [])
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const [showTopFade, setShowTopFade] = useState(false)
@@ -270,13 +295,8 @@ export function VolunteerOnboardingWizard({
     wizard.next()
   }
 
-  /** Creates the volunteer profile (if it doesn't already exist) before moving on to Questions. */
+  /** Creates the volunteer profile, or saves the changes to an existing one, before moving on to Questions. */
   async function handleAvailabilityNext() {
-    if (volunteerId) {
-      wizard.next()
-      return
-    }
-
     const parsed = availabilitySchema.safeParse(availability)
     if (!parsed.success) {
       wizard.next()
@@ -286,7 +306,10 @@ export function VolunteerOnboardingWizard({
     setSubmitError(null)
     setSubmitting(true)
     try {
-      const result = await submitVolunteerOnboardingAction({ ...personalDetails, ...parsed.data })
+      const details = { ...personalDetails, ...parsed.data }
+      const result = volunteerId
+        ? await updateMyOnboardingDetailsAction(details)
+        : await submitVolunteerOnboardingAction(details)
       if (!result.ok) {
         setSubmitError(
           result.error.type === "unauthenticated"
@@ -340,7 +363,7 @@ export function VolunteerOnboardingWizard({
         return
       }
 
-      clearDraft(FORM_ID)
+      clearDraft(formId)
       await deleteDraftAction()
       router.refresh()
     } catch {

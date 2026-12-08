@@ -29,6 +29,18 @@ export function VolunteerLatestApplication({ application }: { application: Lates
           </DetailRow>
           <DetailRow label="Submitted">{formatDate(application.submittedAt)}</DetailRow>
           <DetailRow label="Reviewed">{application.reviewedAt && formatDate(application.reviewedAt)}</DetailRow>
+          <DetailRow label="Resume">
+            {application.hasResume && (
+              <a
+                href={`/admin/applications/${application.id}/resume`}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-4"
+              >
+                View resume (PDF)
+              </a>
+            )}
+          </DetailRow>
           {application.applicantMessage && (
             <DetailRow label="Message to the volunteer">{application.applicantMessage}</DetailRow>
           )}

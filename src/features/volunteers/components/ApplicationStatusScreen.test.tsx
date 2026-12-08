@@ -43,4 +43,26 @@ describe("ApplicationStatusScreen", () => {
 
     expect(screen.getByText("Your Application Wasn't Successful")).toBeInTheDocument()
   })
+
+  it("offers a rejected volunteer a way to apply again", () => {
+    render(<ApplicationStatusScreen status={{ ...base, status: "rejected" }} />)
+
+    expect(screen.getByRole("link", { name: "Apply Again" })).toHaveAttribute("href", "/volunteers/onboarding?reapply=1")
+  })
+
+  it("doesn't offer applying again while an application is pending or approved", () => {
+    const { rerender } = render(<ApplicationStatusScreen status={base} />)
+    expect(screen.queryByRole("link", { name: "Apply Again" })).not.toBeInTheDocument()
+
+    rerender(<ApplicationStatusScreen status={{ ...base, status: "approved" }} />)
+    expect(screen.queryByRole("link", { name: "Apply Again" })).not.toBeInTheDocument()
+  })
+
+  it("points Contact Us at the organization's address, and leaves it out when there is none", () => {
+    const { rerender } = render(<ApplicationStatusScreen status={base} contactEmail="hello@example.org" />)
+    expect(screen.getByRole("link", { name: "Contact Us" })).toHaveAttribute("href", "mailto:hello@example.org")
+
+    rerender(<ApplicationStatusScreen status={base} />)
+    expect(screen.queryByRole("link", { name: "Contact Us" })).not.toBeInTheDocument()
+  })
 })

@@ -20,14 +20,17 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** Matches the `resumes` bucket's own limit, so the reason is shown before the upload is tried. */
+const MAX_BYTES = 5 * 1024 * 1024
+
 /**
- * Always the same path per volunteer (not the original filename): a
- * re-upload replaces it via upsert instead of leaving the old file behind,
- * and nothing user-controlled (the original filename) ends up in a storage
- * path that RLS parses into folder segments.
+ * A new name for every upload, never the original filename: a submitted
+ * resume can't be overwritten (see the bucket's storage policies), so a
+ * reapplication needs its own file, and nothing user-controlled ends up in a
+ * storage path that RLS parses into folder segments.
  */
 function resumePath(volunteerId: string): string {
-  return `${volunteerId}/resume.pdf`
+  return `${volunteerId}/${crypto.randomUUID()}.pdf`
 }
 
 /** Resume attachment for the onboarding wizard's Questions step - upload first, then submit the resulting path. */
@@ -42,13 +45,17 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
       setUploadError("Attach a PDF file")
       return
     }
+    if (file.size > MAX_BYTES) {
+      setUploadError("Attach a PDF of 5 MB or less")
+      return
+    }
 
     setUploadError(null)
     setUploading(true)
     try {
       const supabase = createBrowserSupabaseClient()
       const path = resumePath(volunteerId)
-      const { error: uploadErr } = await supabase.storage.from("resumes").upload(path, file, { upsert: true })
+      const { error: uploadErr } = await supabase.storage.from("resumes").upload(path, file)
       if (uploadErr) {
         setUploadError("Couldn't upload your resume. Try again.")
         return
@@ -61,6 +68,8 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
   }
 
   function remove() {
+    // Best-effort: an upload that's never submitted is only clutter.
+    if (value) void createBrowserSupabaseClient().storage.from("resumes").remove([value])
     onChange(null)
     setSelectedFile(null)
     if (inputRef.current) inputRef.current.value = ""
@@ -77,7 +86,7 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
           *
         </span>
       </Label>
-      <p className="text-sm text-muted-foreground">Attach your resume as a PDF.</p>
+      <p className="text-sm text-muted-foreground">Attach your resume as a PDF, 5 MB or less.</p>
 
       {value ? (
         <div className="flex w-fit items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
