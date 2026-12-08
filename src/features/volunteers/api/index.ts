@@ -2,6 +2,7 @@ export {
   deleteDraftAction,
   getApplicationQuestionsAction,
   getApplicationStatusAction,
+  getMyProfileAction,
   loadDraftAction,
   saveDraftAction,
   submitVolunteerApplicationAction,
@@ -32,3 +33,4 @@ export type {
 } from "./volunteerDetails"
 export type { VolunteerOnboardingError, VolunteerOnboardingResult } from "./volunteers"
 export type { VolunteerProfileError, VolunteerProfileResult, VolunteerProfileUpdate } from "./volunteerProfile"
+export type { MyProfile, MyProfileError, MyProfileResult } from "./myProfile"
