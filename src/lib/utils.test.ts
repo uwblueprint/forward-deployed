@@ -10,4 +10,14 @@ describe("cn", () => {
   it("lets later Tailwind classes override conflicting earlier ones", () => {
     expect(cn("px-2 py-1", "px-4")).toBe("py-1 px-4")
   })
+
+  it("keeps a type token next to a text colour", () => {
+    expect(cn("text-body-sm", "text-destructive")).toBe("text-body-sm text-destructive")
+    expect(cn("h-6 text-caption-sm", "bg-info-muted text-info")).toBe("h-6 text-caption-sm bg-info-muted text-info")
+  })
+
+  it("lets a later type token replace an earlier size", () => {
+    expect(cn("text-sm", "text-body-md")).toBe("text-body-md")
+    expect(cn("text-header-lg", "text-header-sm")).toBe("text-header-sm")
+  })
 })
