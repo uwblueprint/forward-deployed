@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { loadDraft } from "@/components/common/forms"
+import { loadDraft, saveDraft } from "@/components/common/forms"
 import type { CustomField } from "@/lib/customFieldAnswers"
 
 import {
@@ -10,14 +10,18 @@ import {
   saveDraftAction,
   submitVolunteerApplicationAction,
   submitVolunteerOnboardingAction,
+  updateMyOnboardingDetailsAction,
 } from "../api/actions"
 import { VolunteerOnboardingWizard } from "./VolunteerOnboardingWizard"
 
-const FORM_ID = "volunteer-onboarding"
+const FORM_ID = "volunteer-onboarding:signed-out"
+const UPLOAD_ID = "11111111-1111-4111-8111-111111111111"
+const RESUME_PATH = `volunteer-1/${UPLOAD_ID}.pdf`
 
-const { mockRefresh, mockUpload, mockStorageFrom } = vi.hoisted(() => ({
+const { mockRefresh, mockUpload, mockRemove, mockStorageFrom } = vi.hoisted(() => ({
   mockRefresh: vi.fn(),
   mockUpload: vi.fn(),
+  mockRemove: vi.fn(),
   mockStorageFrom: vi.fn(),
 }))
 
@@ -30,6 +34,7 @@ vi.mock("../api/actions", () => ({
   submitVolunteerApplicationAction: vi.fn(),
   saveDraftAction: vi.fn(),
   deleteDraftAction: vi.fn(),
+  updateMyOnboardingDetailsAction: vi.fn(),
 }))
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh }) }))
@@ -42,6 +47,7 @@ const mockOnboardingAction = vi.mocked(submitVolunteerOnboardingAction)
 const mockApplicationAction = vi.mocked(submitVolunteerApplicationAction)
 const mockSaveDraftAction = vi.mocked(saveDraftAction)
 const mockDeleteDraftAction = vi.mocked(deleteDraftAction)
+const mockUpdateDetailsAction = vi.mocked(updateMyOnboardingDetailsAction)
 
 const QUESTIONS: CustomField[] = [
   {
@@ -103,8 +109,13 @@ beforeEach(() => {
   mockUpload.mockReset()
   mockStorageFrom.mockReset()
   mockOnboardingAction.mockResolvedValue({ ok: true, data: { id: "volunteer-1" } })
-  mockUpload.mockResolvedValue({ data: { path: "volunteer-1/resume.pdf" }, error: null })
-  mockStorageFrom.mockReturnValue({ upload: mockUpload })
+  mockUpdateDetailsAction.mockReset()
+  mockRemove.mockReset()
+  mockUpdateDetailsAction.mockResolvedValue({ ok: true, data: { id: "volunteer-1" } })
+  mockUpload.mockResolvedValue({ data: { path: RESUME_PATH }, error: null })
+  mockRemove.mockResolvedValue({ data: [], error: null })
+  mockStorageFrom.mockReturnValue({ upload: mockUpload, remove: mockRemove })
+  vi.spyOn(crypto, "randomUUID").mockReturnValue(UPLOAD_ID)
 })
 
 describe("VolunteerOnboardingWizard", () => {
@@ -208,7 +219,7 @@ describe("VolunteerOnboardingWizard", () => {
 
     await screen.findByText("myresume.pdf")
     expect(mockStorageFrom).toHaveBeenCalledWith("resumes")
-    expect(mockUpload).toHaveBeenCalledWith("volunteer-1/resume.pdf", expect.any(File), { upsert: true })
+    expect(mockUpload).toHaveBeenCalledWith(RESUME_PATH, expect.any(File))
   })
 
   it("saves a server-side draft of the answers and resume path on advancing past Questions", async () => {
@@ -219,7 +230,7 @@ describe("VolunteerOnboardingWizard", () => {
 
     expect(mockSaveDraftAction).toHaveBeenCalledWith({
       q1: "Camp counsellor for 3 years",
-      __resumePath: "volunteer-1/resume.pdf",
+      __resumePath: RESUME_PATH,
     })
   })
 
@@ -246,7 +257,7 @@ describe("VolunteerOnboardingWizard", () => {
     await vi.waitFor(() => expect(mockRefresh).toHaveBeenCalled())
     expect(mockApplicationAction).toHaveBeenCalledWith(
       { q1: "Camp counsellor for 3 years" },
-      "volunteer-1/resume.pdf"
+      RESUME_PATH
     )
     expect(mockDeleteDraftAction).toHaveBeenCalled()
     expect(loadDraft(FORM_ID)).toBeUndefined()
@@ -292,5 +303,72 @@ describe("VolunteerOnboardingWizard", () => {
 
     expect(screen.getByText("Basic Info", { selector: "h2" })).toBeInTheDocument()
     expect(screen.getByLabelText(/^Phone number/)).toHaveValue("555-123-4567")
+  })
+
+  it("refuses a resume over 5 MB without uploading it", async () => {
+    const user = userEvent.setup()
+    render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
+
+    await advanceToQuestions(user)
+    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "big.pdf", { type: "application/pdf" })
+    await user.upload(document.querySelector("input[type='file']")!, big)
+
+    expect(await screen.findByText("Attach a PDF of 5 MB or less")).toBeInTheDocument()
+    expect(mockUpload).not.toHaveBeenCalled()
+  })
+
+  it("deletes an uploaded resume that is removed before submitting", async () => {
+    const user = userEvent.setup()
+    render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
+
+    await advanceToQuestions(user)
+    await user.upload(document.querySelector("input[type='file']")!, pdfFile())
+    await screen.findByText("myresume.pdf")
+    await user.click(screen.getByRole("button", { name: "Remove resume" }))
+
+    expect(mockRemove).toHaveBeenCalledWith([RESUME_PATH])
+  })
+
+  it("prefills an existing profile and saves changes to it instead of creating another", async () => {
+    const user = userEvent.setup()
+    render(
+      <VolunteerOnboardingWizard
+        initialVolunteerId="volunteer-1"
+        initialProfile={{
+          phone: "555-123-4567",
+          location: "London, UK",
+          availability: [{ weekday: "monday", shift: "morning" }],
+        }}
+        questions={QUESTIONS}
+      />
+    )
+
+    await user.click(screen.getByRole("button", { name: "Back" }))
+    await user.click(screen.getByRole("checkbox", { name: "Tuesday evening" }))
+    await user.click(screen.getByRole("button", { name: "Continue" }))
+
+    await screen.findByText("Questions", { selector: "h2" })
+    expect(mockUpdateDetailsAction).toHaveBeenCalledWith({
+      phone: "555-123-4567",
+      location: "London, UK",
+      availability: [
+        { weekday: "monday", shift: "morning" },
+        { weekday: "tuesday", shift: "evening" },
+      ],
+    })
+    expect(mockOnboardingAction).not.toHaveBeenCalled()
+  })
+
+  it("keeps the browser draft under the signed-in account and drops the old shared one", async () => {
+    saveDraft("volunteer-onboarding", [{ phone: "someone else's" }])
+    const user = userEvent.setup()
+    render(<VolunteerOnboardingWizard userId="user-1" />)
+
+    await user.type(screen.getByLabelText(/^Phone number/), "555-123-4567")
+
+    expect(screen.getByLabelText(/^Phone number/)).toHaveValue("555-123-4567")
+    expect(loadDraft("volunteer-onboarding:user-1")).not.toBeUndefined()
+    expect(loadDraft("volunteer-onboarding")).toBeUndefined()
+    expect(loadDraft("volunteer-onboarding:user-2")).toBeUndefined()
   })
 })

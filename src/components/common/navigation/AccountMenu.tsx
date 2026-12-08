@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { clearAllDrafts } from "@/components/common/forms"
 import { cn } from "@/lib/utils"
 
 type AccountMenuProps = {
@@ -36,6 +37,7 @@ export function AccountMenu({ name, email, onSignOut }: AccountMenuProps) {
       console.error("Sign out failed", result)
       return
     }
+    clearAllDrafts()
     router.replace("/login")
     router.refresh()
   }

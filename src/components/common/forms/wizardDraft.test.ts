@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { clearDraft, loadDraft, saveDraft } from "./wizardDraft"
+import { clearAllDrafts, clearDraft, loadDraft, saveDraft } from "./wizardDraft"
 
 describe("wizardDraft", () => {
   beforeEach(() => {
@@ -100,5 +100,17 @@ describe("wizardDraft", () => {
       // this test can't leave window deleted for every later test in this file.
       globalThis.window = originalWindow
     }
+  })
+
+  it("clears every draft at once, and nothing else in storage", () => {
+    saveDraft("form-a", { a: 1 })
+    saveDraft("form-b:user-1", { b: 2 })
+    localStorage.setItem("unrelated", "kept")
+
+    clearAllDrafts()
+
+    expect(loadDraft("form-a")).toBeUndefined()
+    expect(loadDraft("form-b:user-1")).toBeUndefined()
+    expect(localStorage.getItem("unrelated")).toBe("kept")
   })
 })

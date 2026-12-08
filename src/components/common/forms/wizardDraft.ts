@@ -88,3 +88,20 @@ export function clearDraft(formId: string): void {
     // Best-effort; nothing to recover from here.
   }
 }
+
+/**
+ * Removes every saved draft in this browser. Called on sign-out, so the next
+ * person on a shared computer never finds someone else's half-filled form.
+ */
+export function clearAllDrafts(): void {
+  if (typeof window === "undefined") return
+
+  try {
+    const keys = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i))
+    for (const key of keys) {
+      if (key?.startsWith(STORAGE_PREFIX)) window.localStorage.removeItem(key)
+    }
+  } catch {
+    // Best-effort; nothing to recover from here.
+  }
+}

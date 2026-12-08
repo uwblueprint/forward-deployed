@@ -59,6 +59,8 @@ export interface ApplicationReview {
   /** The volunteer's latest application, when this one isn't it. */
   latestApplicationId: string | null
   answers: ApplicationAnswer[]
+  /** A resume was submitted with this application. Open it at the application's /resume address. */
+  hasResume: boolean
   /** The caller can read and write internal notes (admins only, never on their own application). */
   canManageNote: boolean
   /** Always null for managers. */
@@ -72,7 +74,7 @@ const STAFF_ROLES = ["admin", "manager"]
 const PAGE_SIZE = 1000
 
 const REVIEW_COLUMNS =
-  "id, status, submitted_at, reviewed_at, applicant_message, questions, responses, volunteer_id, reviewer:users!applications_reviewed_by_fkey(first_name, last_name), volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))"
+  "id, status, submitted_at, reviewed_at, applicant_message, questions, responses, resume_path, volunteer_id, reviewer:users!applications_reviewed_by_fkey(first_name, last_name), volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))"
 
 // Same order as private.sync_volunteer_status: latest by submitted_at, then id.
 function newestFirst<T extends { submitted_at: string; id: string }>(a: T, b: T) {
@@ -250,6 +252,7 @@ export async function getApplicationReview(
         fieldType: q.field_type,
         answer: responses[q.id] ?? null,
       })),
+      hasResume: Boolean(application.resume_path),
       canManageNote,
       note: note.data?.internal_note ?? null,
       volunteer: application.volunteer,
@@ -263,4 +266,37 @@ export async function getApplicationReview(
         })),
     },
   }
+}
+
+/** Long enough to follow the redirect, short enough that a copied link is soon useless. */
+const RESUME_LINK_SECONDS = 60
+
+/**
+ * A short-lived link to the resume submitted with an application, for staff
+ * of the applicant's organization. RLS decides both reads: an application or
+ * a file outside the caller's organization is simply not found. Also not
+ * found: an application with no resume, or one whose file is missing.
+ */
+export async function getApplicationResumeUrl(applicationId: string): Promise<ApplicationReviewResult<string>> {
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
+
+  if (!z.guid().safeParse(applicationId).success) return { ok: false, error: { type: "not-found" } }
+
+  const { data: application, error } = await supabase
+    .from("applications")
+    .select("resume_path")
+    .eq("id", applicationId)
+    .maybeSingle()
+
+  if (error) return { ok: false, error: backendError("crm/applicationReview", error) }
+  if (!application?.resume_path) return { ok: false, error: { type: "not-found" } }
+
+  const { data: link } = await supabase.storage
+    .from("resumes")
+    .createSignedUrl(application.resume_path, RESUME_LINK_SECONDS)
+  if (!link?.signedUrl) return { ok: false, error: { type: "not-found" } }
+
+  return { ok: true, data: link.signedUrl }
 }
