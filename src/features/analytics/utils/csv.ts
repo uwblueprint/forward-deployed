@@ -39,5 +39,6 @@ export function completedEventsCsv(events: CompletedEventRow[]): string {
       formatHours(eventHours(event) * event.attended),
     ]),
   ]
-  return rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n"
+  // The leading mark tells Excel the file is UTF-8; without it accented names come out garbled.
+  return "\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n"
 }

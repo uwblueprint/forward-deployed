@@ -21,8 +21,9 @@ export function AnalyticsReportView({ report }: { report: AnalyticsReport }) {
         title="Reporting & Analytics"
         actions={
           completedEvents.length > 0 && (
-            // A plain link, not next/link: the response is a file download.
-            <a href="/admin/analytics/export" download className={buttonVariants({ variant: "secondary" })}>
+            // A plain link, not next/link: the response is a file download. No "download"
+            // attribute, or a failed request would be saved as the report.
+            <a href="/admin/analytics/export" className={buttonVariants({ variant: "secondary" })}>
               <DownloadIcon aria-hidden /> Export report
             </a>
           )

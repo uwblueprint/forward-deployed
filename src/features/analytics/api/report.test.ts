@@ -46,12 +46,8 @@ describe("getAnalyticsReport", () => {
     db.respond("events.select", { data: [event("a"), event("b", { capacity: null, registration_count: null })], error: null })
     db.respond("volunteers.select", { data: null, count: 7, error: null })
     db.respond("registrations.select", {
-      data: [
-        { event_id: "a", events: { starts_at: "2026-10-01T14:00:00Z", ends_at: "2026-10-01T16:30:00Z" } },
-        { event_id: "a", events: { starts_at: "2026-10-01T14:00:00Z", ends_at: "2026-10-01T16:30:00Z" } },
-        // Attended an event that has ended but isn't marked completed: hours still count.
-        { event_id: "z", events: { starts_at: "2026-11-01T14:00:00Z", ends_at: "2026-11-01T15:00:00Z" } },
-      ],
+      // "z" was attended but isn't a completed event, so it is outside this report.
+      data: [{ event_id: "a" }, { event_id: "a" }, { event_id: "z" }],
       error: null,
     })
 
@@ -60,12 +56,27 @@ describe("getAnalyticsReport", () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.data.registeredVolunteers).toBe(7)
-    expect(result.data.volunteerHours).toBe(6)
+    expect(result.data.volunteerHours).toBe(5)
     expect(result.data.completedEvents.map(({ id, registered, attended }) => ({ id, registered, attended }))).toEqual([
       { id: "a", registered: 12, attended: 2 },
       { id: "b", registered: 0, attended: 0 },
     ])
     expect(argsOf(db.find("events.select")[0], "eq")).toEqual(["status", "completed"])
+  })
+
+  it("keeps reading past the API's 1000-row page", async () => {
+    db.respond("events.select", { data: [event("a")], error: null })
+    db.respond("volunteers.select", { data: null, count: 0, error: null })
+    db.respond("registrations.select", { data: Array.from({ length: 1000 }, () => ({ event_id: "a" })), error: null })
+    db.respond("registrations.select", { data: [{ event_id: "a" }], error: null })
+
+    const result = await getAnalyticsReport()
+
+    expect(result.ok && result.data.completedEvents[0].attended).toBe(1001)
+    expect(db.find("registrations.select").map((query) => argsOf(query, "range"))).toEqual([
+      [0, 999],
+      [1000, 1999],
+    ])
   })
 
   it("hides the database's own message when a read fails", async () => {
@@ -88,7 +99,7 @@ describe("completedEventsCsv", () => {
     ])
 
     expect(csv.split("\r\n")).toEqual([
-      "Event,Date,Location,Status,Registered,Capacity,Attended,Volunteer hours",
+      "\uFEFFEvent,Date,Location,Status,Registered,Capacity,Attended,Volunteer hours",
       `"'=HYPERLINK(""http://x"",""hi"")",2026-10-01,"12 King St, Waterloo",Completed,12,15,2,5`,
       "Park cleanup,2026-10-01,,Completed,3,,0,0",
       "",
