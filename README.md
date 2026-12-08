@@ -95,7 +95,10 @@ src/
       states/           Shared LoadingState / EmptyState / ErrorState
   lib/
     adapters/           Repositories: contracts, Supabase and mock versions, and the switch
-    supabase/           Generated database types
+    supabase/           Clients, generated database types, and `getSession` (client + signed-in user)
+    result.ts           The `Result<T, E>` every server-side function returns
+    roles.ts            Staff roles and `isStaffRole`
+    pg-errors.ts        Postgres error codes the server-side functions translate
     utils.ts            Defines `cn` with the project's type sizes; import it from here, not from `cn`
 components.json         shadcn/ui CLI configuration
 ```
@@ -328,13 +331,10 @@ Not configured for local Supabase; test against a hosted project.
 
 ## Installed UI primitives
 
-`accordion`, `alert`, `aspect-ratio`, `badge`, `button`, `card`, `checkbox`,
-`collapsible`, `command`, `dialog`, `dropdown-menu`, `hover-card`, `input`,
-`input-group`, `label`, `navigation-menu`, `popover`, `scroll-area`, `select`,
-`skeleton`, `table`, `tabs`, `textarea`, `tooltip`. All are exported from
-`src/components/ui/index.ts`.
-
-`tooltip` needs a `TooltipProvider` ancestor before use.
+`alert`, `badge`, `button`, `card`, `checkbox`, `dialog`, `dropdown-menu`,
+`input`, `input-group`, `label`, `popover`, `select`, `skeleton`, `table`,
+`tabs`, `textarea`. All are exported from `src/components/ui/index.ts`. Add
+others with the shadcn CLI when a screen needs them.
 
 Not installed on purpose: `sidebar`. The admin and volunteer shells are
 hand-rolled on one `AppShell` in `src/components/common/navigation/` and already

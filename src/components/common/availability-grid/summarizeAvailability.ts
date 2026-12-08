@@ -1,15 +1,11 @@
-import type { Shift, VolunteerAvailabilitySlot, Weekday } from "@/lib/adapters"
+import type { Shift, VolunteerAvailabilitySlot } from "@/lib/adapters"
+import { capitalize } from "@/lib/format"
+import { SHIFTS, WEEKDAYS } from "./slots"
 
-const WEEKDAY_ORDER: Weekday[] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-const SHIFT_ORDER: Shift[] = ["morning", "afternoon", "evening"]
 const SHIFT_ABBREVIATION: Record<Shift, string> = { morning: "AM", afternoon: "PM", evening: "Eve" }
 
-function capitalize(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1)
-}
-
 function order(slot: VolunteerAvailabilitySlot): number {
-  return WEEKDAY_ORDER.indexOf(slot.weekday) * SHIFT_ORDER.length + SHIFT_ORDER.indexOf(slot.shift)
+  return WEEKDAYS.indexOf(slot.weekday) * SHIFTS.length + SHIFTS.indexOf(slot.shift)
 }
 
 /** A compact "Mon AM, Wed AM, Fri PM" summary, in weekday then shift order - for table cells and other tight spaces. */

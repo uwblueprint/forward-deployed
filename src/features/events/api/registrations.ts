@@ -1,6 +1,8 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { CHECK_VIOLATION, RLS_VIOLATION, UNIQUE_VIOLATION } from "@/lib/pg-errors"
 
 export type EventRegistrationError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -20,13 +22,9 @@ export type EventCancellationError =
   | { type: "attendance-recorded" }
   | { type: "backend"; message: string }
 
-export type EventRegistrationResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: EventRegistrationError }
+export type EventRegistrationResult<T> = Result<T, EventRegistrationError>
 
-export type EventCancellationResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: EventCancellationError }
+export type EventCancellationResult<T> = Result<T, EventCancellationError>
 
 // Postgres SQLSTATEs the registrations RLS/triggers can raise here (see
 // supabase/migrations/20261027220355_create_tables.sql,
@@ -46,9 +44,7 @@ export type EventCancellationResult<T> =
 //   (.../20261111034139_org_config.sql) refused an answer. It applies the
 //   same rules as validateCustomFieldAnswers, so this only happens if the
 //   event's questions changed in between.
-const UNIQUE_VIOLATION = "23505"
-const CAPACITY_VIOLATION = "23514"
-const RLS_VIOLATION = "42501"
+const CAPACITY_VIOLATION = CHECK_VIOLATION
 const INVALID_ANSWERS = "22023"
 const PREREQUISITE_STATE = "55000"
 
@@ -86,10 +82,7 @@ export async function registerForEvent(
   eventId: string,
   responses: unknown = {}
 ): Promise<EventRegistrationResult<Row>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
@@ -183,10 +176,7 @@ export async function registerForEvent(
 }
 
 export async function cancelRegistration(registrationId: string): Promise<EventCancellationResult<Row>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }

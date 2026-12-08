@@ -1,15 +1,15 @@
 import { getUserRole } from "@/features/auth"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { isStaffRole } from "@/lib/roles"
 
 export type DashboardCountsError =
   | { type: "unauthenticated" }
   | { type: "forbidden" }
   | { type: "backend"; message: string }
 
-export type DashboardCountsResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: DashboardCountsError }
+export type DashboardCountsResult<T> = Result<T, DashboardCountsError>
 
 export interface DashboardCounts {
   totalVolunteers: number
@@ -31,14 +31,11 @@ const NEAR_FULL_THRESHOLD = 2
  * comment. No page reads this yet (FOR-108 is backend-only).
  */
 export async function getDashboardCounts(): Promise<DashboardCountsResult<DashboardCounts>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const role = await getUserRole(user)
-  if (role !== "admin" && role !== "manager") return { ok: false, error: { type: "forbidden" } }
+  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
 
   const nowIso = new Date().toISOString()
 

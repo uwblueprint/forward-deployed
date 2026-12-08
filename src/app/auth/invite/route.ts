@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 import { resolveRoleRedirect } from "@/features/auth";
 import { redeemInvite, type RedeemInviteReason } from "@/features/team";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getSession } from "@/lib/supabase/session";
 import { getSafeRedirectPath } from "@/lib/safe-redirect";
 
 const ERROR_REASONS: Record<RedeemInviteReason | "unauthenticated", string> = {
@@ -28,10 +28,7 @@ export async function GET(request: NextRequest) {
     redirect("/auth/error?reason=invalid");
   }
 
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getSession();
 
   if (!user) {
     // Encode the token before it goes into the invite path (it may contain
