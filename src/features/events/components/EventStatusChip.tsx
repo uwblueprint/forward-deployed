@@ -1,5 +1,5 @@
 import { BanIcon, CheckIcon, ClockIcon, UsersIcon, XIcon } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 import { Badge } from "@/components/ui/badge"
 import type { Event } from "@/lib/adapters/types"

@@ -96,7 +96,7 @@ src/
   lib/
     adapters/           Repositories: contracts, Supabase and mock versions, and the switch
     supabase/           Generated database types
-    utils.ts            Re-exports the `cn` class-name helper
+    utils.ts            Defines `cn` with the project's type sizes; import it from here, not from `cn`
 components.json         shadcn/ui CLI configuration
 ```
 
@@ -250,9 +250,10 @@ or JWT claims.
 Server code reads and writes volunteers and events through `volunteerRepo` and
 `eventRepo` from `@/lib/adapters`. With `NEXT_PUBLIC_DATA_SOURCE=mock` they
 serve in-memory demo data (two organizations, 12 volunteers, 6 events) after a
-simulated 200 ms delay, so screens work without a database. Otherwise they go
-through Supabase with the signed-in user's permissions. Changing the variable
-switches every caller; no component code changes.
+simulated 200 ms delay. Otherwise they go through Supabase with the signed-in
+user's permissions. The mock data is for tests and isolated component work
+only: signing in and most screens query Supabase directly, so the app does
+not run without a database.
 
 `@/lib/adapters` is server-only, since the Supabase repositories use the
 request's cookies. Client components call a Server Action or route handler
@@ -344,9 +345,6 @@ Loading, empty, and error UI comes from `@/components/common/states`
 (`LoadingState`, `EmptyState`, `ErrorState`). Route groups use them in
 `loading.tsx`, `error.tsx`, and `not-found.tsx`; error boundaries log the thrown
 error and never render its message.
-
-The original ten are rendered together at `/showcase`
-(`src/app/showcase/page.tsx`) when running the dev server.
 
 Add more with:
 

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FileIcon, Pencil } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 import { AvailabilityGrid } from "@/components/common/availability-grid"
 import { CustomFieldQuestions, toCustomFieldAnswers } from "@/components/common/custom-fields"
