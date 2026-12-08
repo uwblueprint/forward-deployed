@@ -96,7 +96,7 @@ src/
   lib/
     adapters/           Repositories: contracts, Supabase and mock versions, and the switch
     supabase/           Generated database types
-    utils.ts            Re-exports the `cn` class-name helper
+    utils.ts            Defines `cn` with the project's type sizes; import it from here, not from `cn`
 components.json         shadcn/ui CLI configuration
 ```
 
