@@ -9,6 +9,7 @@ import {
   splitOnboardingDraft,
   VolunteerOnboardingWizard,
 } from "@/features/volunteers"
+import type { VolunteerAvailabilitySlot } from "@/lib/adapters"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
 /**
@@ -21,31 +22,53 @@ import { createServerSupabaseClient } from "@/lib/supabase/server"
  * "session has expired" message, same as the rest of this page's not-yet
  * auth-gated behavior.
  */
-async function OnboardingContent() {
+/** Where "Contact Us" writes to. Unset, the button isn't shown: there is nobody to write to. */
+function contactEmail(): string | null {
+  const value = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim()
+  return value && value.includes("@") ? value : null
+}
+
+async function OnboardingContent({ reapply }: { reapply: boolean }) {
   const supabase = await createServerSupabaseClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
   const status = await getApplicationStatusAction()
-  if (status.ok && status.data) {
+  // A rejected volunteer who asked to apply again gets the wizard back. Anyone
+  // else with an application sees where it stands; the database refuses a
+  // second open application and one from an approved volunteer either way.
+  const applyingAgain = reapply && status.ok && status.data?.status === "rejected"
+  if (status.ok && status.data && !applyingAgain) {
     // Its own full-page layout (not OnboardingLayout's wizard sidebar), per Figma.
-    return <ApplicationStatusScreen status={status.data} />
+    return <ApplicationStatusScreen status={status.data} contactEmail={contactEmail()} />
   }
 
   let firstName = ""
   let lastName = ""
   let email = ""
   let volunteerId: string | null = null
+  let existingProfile: { phone: string; location: string; availability: VolunteerAvailabilitySlot[] } | null = null
   if (user) {
     const [{ data: profile }, { data: volunteer }] = await Promise.all([
       supabase.from("users").select("first_name, last_name, email").eq("id", user.id).maybeSingle(),
-      supabase.from("volunteers").select("id").eq("user_id", user.id).maybeSingle(),
+      supabase
+        .from("volunteers")
+        .select("id, phone, location, availability:volunteer_availability(weekday, shift)")
+        .eq("user_id", user.id)
+        .maybeSingle(),
     ])
     firstName = profile?.first_name ?? ""
     lastName = profile?.last_name ?? ""
     email = profile?.email ?? ""
     volunteerId = volunteer?.id ?? null
+    if (volunteer) {
+      existingProfile = {
+        phone: volunteer.phone ?? "",
+        location: volunteer.location ?? "",
+        availability: volunteer.availability,
+      }
+    }
   }
 
   const [questionsResult, draftResult] = await Promise.all([getApplicationQuestionsAction(), loadDraftAction()])
@@ -58,7 +81,9 @@ async function OnboardingContent() {
         displayFirstName={firstName}
         displayLastName={lastName}
         displayEmail={email}
+        userId={user?.id ?? null}
         initialVolunteerId={volunteerId}
+        initialProfile={existingProfile}
         questions={questions}
         initialDraft={draft}
       />
@@ -66,10 +91,12 @@ async function OnboardingContent() {
   )
 }
 
-export default function VolunteerOnboardingPage() {
+export default function VolunteerOnboardingPage({ searchParams }: PageProps<"/volunteers/onboarding">) {
   return (
     <Suspense>
-      <OnboardingContent />
+      {searchParams.then((query) => (
+        <OnboardingContent reapply={query.reapply === "1"} />
+      ))}
     </Suspense>
   )
 }

@@ -12,7 +12,12 @@ import type { ApplicationStatus } from "../api/applicationStatus"
 
 export interface ApplicationStatusScreenProps {
   status: ApplicationStatus
+  /** Where "Contact Us" writes to. The button is left out when there's no address. */
+  contactEmail?: string | null
 }
+
+/** Opens the wizard again for a rejected volunteer - see the onboarding page. */
+const REAPPLY_HREF = "/volunteers/onboarding?reapply=1"
 
 const TIME_ZONE = "America/Toronto"
 const dateFormat = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: TIME_ZONE })
@@ -41,12 +46,13 @@ function useCelebrationConfetti(enabled: boolean) {
  * frozen onboarding design's three outcomes (FOR-105). This screen has its
  * own full-page layout (a centered canvas with the team photo), not
  * OnboardingLayout's wizard sidebar - see Figma frames "Desktop - 13"
- * (pending), "Desktop - 15" (approved). There's no editing from here: the
- * wizard only ever runs once per application, and a rejection's
+ * (pending), "Desktop - 15" (approved). There's no editing from here: an
+ * application is never changed once submitted, and a rejection's
  * `applicantMessage` is already fully resolved by the database (see
- * getApplicationStatus's doc comment) - this just displays it.
+ * getApplicationStatus's doc comment) - this just displays it. A rejected
+ * volunteer can apply again, which is a new application (docs/role-model.md).
  */
-export function ApplicationStatusScreen({ status }: ApplicationStatusScreenProps) {
+export function ApplicationStatusScreen({ status, contactEmail = null }: ApplicationStatusScreenProps) {
   useCelebrationConfetti(status.status === "pending" || status.status === "approved")
 
   return (
@@ -78,10 +84,12 @@ export function ApplicationStatusScreen({ status }: ApplicationStatusScreenProps
                     <span className="text-header-md">{formatDate(status.submittedAt)}</span>
                   </div>
                 </div>
-                <a href="mailto:" className={BUTTON_CLASS}>
-                  <MailIcon className="size-4" />
-                  Contact Us
-                </a>
+                {contactEmail && (
+                  <a href={`mailto:${contactEmail}`} className={BUTTON_CLASS}>
+                    <MailIcon className="size-4" />
+                    Contact Us
+                  </a>
+                )}
               </>
             )}
 
@@ -99,12 +107,18 @@ export function ApplicationStatusScreen({ status }: ApplicationStatusScreenProps
             )}
 
             {status.status === "rejected" && (
-              <div className="flex flex-col gap-2">
-                <h1 className="text-header-lg">Your Application Wasn&apos;t Successful</h1>
-                {status.applicantMessage && (
-                  <p className="text-body-md text-muted-foreground">{status.applicantMessage}</p>
-                )}
-              </div>
+              <>
+                <div className="flex flex-col gap-2">
+                  <h1 className="text-header-lg">Your Application Wasn&apos;t Successful</h1>
+                  {status.applicantMessage && (
+                    <p className="text-body-md text-muted-foreground">{status.applicantMessage}</p>
+                  )}
+                </div>
+                <Link href={REAPPLY_HREF} className={BUTTON_CLASS}>
+                  Apply Again
+                  <ArrowUpRightIcon className="size-4" />
+                </Link>
+              </>
             )}
           </div>
         </div>

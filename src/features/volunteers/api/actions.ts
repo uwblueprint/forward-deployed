@@ -17,7 +17,7 @@ import { getVolunteerDetails } from "./volunteerDetails"
 import type { VolunteerDetails, VolunteerDetailsResult } from "./volunteerDetails"
 import { submitVolunteerOnboarding } from "./volunteers"
 import type { VolunteerOnboardingResult } from "./volunteers"
-import { updateMyVolunteerProfile, updateVolunteerProfile } from "./volunteerProfile"
+import { updateMyOnboardingDetails, updateMyVolunteerProfile, updateVolunteerProfile } from "./volunteerProfile"
 import type { VolunteerProfileResult } from "./volunteerProfile"
 import type { UserName } from "../schemas/volunteerSchema"
 
@@ -28,11 +28,7 @@ export async function submitVolunteerOnboardingAction(
   return submitVolunteerOnboarding(input)
 }
 
-/**
- * Server Action wrapper so a Client Component can call this directly. Not
- * wired into the onboarding wizard yet - see submitVolunteerApplication's
- * doc comment.
- */
+/** Server Action wrapper so the onboarding wizard can call this directly. */
 export async function submitVolunteerApplicationAction(
   responses: unknown = {},
   resumePath?: unknown
@@ -81,6 +77,11 @@ export async function updateMyVolunteerProfileAction(
   input: unknown
 ): Promise<VolunteerProfileResult<{ id: string }>> {
   return updateMyVolunteerProfile(input)
+}
+
+/** The onboarding wizard's Basic Info and Availability steps, for someone who already has a profile. */
+export async function updateMyOnboardingDetailsAction(input: unknown): Promise<VolunteerProfileResult<{ id: string }>> {
+  return updateMyOnboardingDetails(input)
 }
 
 /**

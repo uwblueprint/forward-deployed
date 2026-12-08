@@ -45,6 +45,7 @@ const details: VolunteerDetails = {
     applicantMessage: "Not this season",
     submittedAt: "2026-10-02T12:00:00Z",
     reviewedAt: "2026-10-03T12:00:00Z",
+  hasResume: true,
   },
   events: [
     {

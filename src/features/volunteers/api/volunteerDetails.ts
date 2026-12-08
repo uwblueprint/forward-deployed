@@ -22,6 +22,7 @@ export interface VolunteerLatestApplication {
   applicantMessage: string | null
   submittedAt: string
   reviewedAt: string | null
+  hasResume: boolean
 }
 
 export interface VolunteerEventHistoryItem {
@@ -100,7 +101,7 @@ export async function getVolunteerDetails(
   const [applicationResult, registrationsResult, organizationResult] = await Promise.all([
     supabase
       .from("applications")
-      .select("id, status, applicant_message, submitted_at, reviewed_at")
+      .select("id, status, applicant_message, submitted_at, reviewed_at, resume_path")
       .eq("volunteer_id", volunteerId)
       .order("submitted_at", { ascending: false })
       .order("id", { ascending: false })
@@ -155,6 +156,7 @@ export async function getVolunteerDetails(
             applicantMessage: application.applicant_message,
             submittedAt: application.submitted_at,
             reviewedAt: application.reviewed_at,
+            hasResume: Boolean(application.resume_path),
           }
         : null,
       events,

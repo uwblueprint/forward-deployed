@@ -2,7 +2,12 @@ import { z } from "zod"
 
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 
-import { volunteerProfileUpdateSchema, type VolunteerProfileUpdate } from "../schemas/volunteerSchema"
+import {
+  availabilitySchema,
+  personalDetailsSchema,
+  volunteerProfileUpdateSchema,
+  type VolunteerProfileUpdate,
+} from "../schemas/volunteerSchema"
 import { backendError } from "@/lib/server-errors"
 
 export type { VolunteerProfileUpdate }
@@ -140,4 +145,58 @@ export async function updateMyVolunteerProfile(
   }
 
   return updateVolunteerProfile(volunteer.id, input)
+}
+
+const onboardingDetailsSchema = personalDetailsSchema.extend(availabilitySchema.shape)
+
+/**
+ * The onboarding wizard's first two steps for someone who already has a
+ * profile: a returning visitor, or a volunteer applying again. Only phone,
+ * location and availability - the wizard never asks for skills or an
+ * emergency contact, so those are left as they are (updateVolunteerProfile
+ * would require them).
+ */
+export async function updateMyOnboardingDetails(input: unknown): Promise<VolunteerProfileResult<{ id: string }>> {
+  const parsed = onboardingDetailsSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
+  }
+
+  const supabase = await createServerSupabaseClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    return { ok: false, error: { type: "unauthenticated" } }
+  }
+
+  const { data, error } = await supabase
+    .from("volunteers")
+    .update({ phone: parsed.data.phone, location: parsed.data.location })
+    .eq("user_id", user.id)
+    .select("id")
+    .maybeSingle()
+
+  if (error) {
+    return { ok: false, error: backendError("volunteers/volunteerProfile", error) }
+  }
+  if (!data) {
+    return { ok: false, error: { type: "no-profile" } }
+  }
+
+  // Replaced wholesale, same as updateVolunteerProfile.
+  const { error: deleteError } = await supabase.from("volunteer_availability").delete().eq("volunteer_id", data.id)
+  if (deleteError) {
+    return { ok: false, error: backendError("volunteers/volunteerProfile", deleteError) }
+  }
+
+  const { error: insertError } = await supabase
+    .from("volunteer_availability")
+    .insert(parsed.data.availability.map((slot) => ({ volunteer_id: data.id, weekday: slot.weekday, shift: slot.shift })))
+  if (insertError) {
+    return { ok: false, error: backendError("volunteers/volunteerProfile", insertError) }
+  }
+
+  return { ok: true, data }
 }

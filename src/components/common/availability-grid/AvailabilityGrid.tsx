@@ -1,3 +1,5 @@
+"use client"
+
 import type { Shift, VolunteerAvailabilitySlot, Weekday } from "@/lib/adapters"
 import { cn } from "@/lib/utils"
 

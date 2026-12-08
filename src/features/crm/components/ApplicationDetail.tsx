@@ -130,6 +130,21 @@ export function ApplicationDetail({ application, nextApplicationId = null }: App
             <AvailabilityGrid value={volunteer.availability} />
           </DetailSection>
 
+          <DetailSection title="Resume">
+            {application.hasResume ? (
+              <a
+                href={`/admin/applications/${application.id}/resume`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-body-sm underline underline-offset-4"
+              >
+                View resume (PDF)
+              </a>
+            ) : (
+              <p className="text-body-sm text-muted-foreground">No resume was submitted.</p>
+            )}
+          </DetailSection>
+
           <DetailSection title="Application answers" description="The organization's questions as they were asked.">
             {application.answers.length === 0 ? (
               <p className="text-body-sm text-muted-foreground">This application had no questions.</p>
