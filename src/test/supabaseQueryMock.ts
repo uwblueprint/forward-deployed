@@ -11,7 +11,7 @@
  * vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ from: db.from, auth }) }))
  * ```
  */
-export type QueryResult = { data: unknown; error: { code: string; message: string } | null }
+export type QueryResult = { data: unknown; error: { code: string; message: string } | null; count?: number | null }
 
 export type RecordedQuery = { table: string; operation: string; chain: Array<[method: string, args: unknown[]]> }
 
