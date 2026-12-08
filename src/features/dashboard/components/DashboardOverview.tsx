@@ -42,7 +42,7 @@ export async function DashboardOverview({ searchParams }: { searchParams: Promis
     return (
       <EmptyState
         title="Set up your dashboard"
-        description="Your organization has no events or volunteers yet. Create an event to start tracking registrations."
+        description="Your organization has no events or volunteers yet. This page fills in once they exist."
       />
     )
   }
