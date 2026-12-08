@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { CalendarDaysIcon, MapPinIcon } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 import type { Event } from "@/lib/adapters/types"
 

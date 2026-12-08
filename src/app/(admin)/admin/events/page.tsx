@@ -17,10 +17,10 @@ export default function AdminEventsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>No events yet</CardTitle>
+          <CardTitle>Event management is coming soon</CardTitle>
           <CardDescription>
-            Placeholder page. Scheduled events will render here once the events
-            feature is wired up to Supabase.
+            Creating and managing events from here is coming soon. Volunteers
+            can already browse and sign up for published events.
           </CardDescription>
         </CardHeader>
       </Card>
