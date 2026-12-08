@@ -26,6 +26,8 @@ import type { EventCancellationResult, EventRegistrationResult } from "./registr
  * volunteer event screens (src/app/(volunteer)/events) use the opportunity,
  * event-details, volunteer-status, register, and cancel actions.
  */
+import { getVolunteerHome, type VolunteerHome, type VolunteerHomeResult } from "./volunteerHome"
+
 export async function registerForEventAction(
   eventId: string,
   responses: unknown = {}
@@ -88,4 +90,8 @@ export async function setAttendanceAction(
   attendance: AttendanceStatus
 ): Promise<EventRegistrationsResult<EventRegistration>> {
   return setAttendance(registrationId, attendance)
+}
+
+export async function getVolunteerHomeAction(): Promise<VolunteerHomeResult<VolunteerHome>> {
+  return getVolunteerHome()
 }
