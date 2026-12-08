@@ -20,12 +20,14 @@ import { createEvent, updateEvent } from "./manageEvents"
 import type { EventMutationResult } from "./manageEvents"
 import { cancelRegistration, registerForEvent } from "./registrations"
 import type { EventCancellationResult, EventRegistrationResult } from "./registrations"
+import { getVolunteerHome, type VolunteerHome, type VolunteerHomeResult } from "./volunteerHome"
 
 /**
  * Server Action wrappers so a Client Component can call these directly. The
  * volunteer event screens (src/app/(volunteer)/events) use the opportunity,
  * event-details, volunteer-status, register, and cancel actions.
  */
+
 export async function registerForEventAction(
   eventId: string,
   responses: unknown = {}
@@ -88,4 +90,8 @@ export async function setAttendanceAction(
   attendance: AttendanceStatus
 ): Promise<EventRegistrationsResult<EventRegistration>> {
   return setAttendance(registrationId, attendance)
+}
+
+export async function getVolunteerHomeAction(): Promise<VolunteerHomeResult<VolunteerHome>> {
+  return getVolunteerHome()
 }

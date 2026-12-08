@@ -8,6 +8,7 @@ export {
   getMyEventsAction,
   getMyVolunteerStatusAction,
   getOpportunitiesAction,
+  getVolunteerHomeAction,
   registerForEventAction,
   setAttendanceAction,
   updateEventAction,
@@ -39,3 +40,4 @@ export type {
 } from "./events"
 export type { EventMutationError, EventMutationResult } from "./manageEvents"
 export type { EventCancellationError, EventCancellationResult, EventRegistrationError, EventRegistrationResult } from "./registrations"
+export type { VolunteerHome, VolunteerHomeError, VolunteerHomeResult } from "./volunteerHome"
