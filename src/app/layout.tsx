@@ -14,8 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Forward Deployed",
-  description:
-    "Next.js, Tailwind CSS, and shadcn/ui base primitives for the Forward Deployed project.",
+  description: "Volunteer management: applications, events and sign-ups in one place.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
