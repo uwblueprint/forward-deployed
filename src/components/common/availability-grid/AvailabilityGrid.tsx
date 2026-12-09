@@ -2,13 +2,8 @@
 
 import type { Shift, VolunteerAvailabilitySlot, Weekday } from "@/lib/adapters"
 import { cn } from "@/lib/utils"
-
-const WEEKDAYS: Weekday[] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-const SHIFTS: Shift[] = ["morning", "afternoon", "evening"]
-
-function capitalize(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1)
-}
+import { capitalize } from "@/lib/format"
+import { SHIFTS, WEEKDAYS } from "@/lib/availability-slots"
 
 function isSelected(value: VolunteerAvailabilitySlot[], weekday: Weekday, shift: Shift) {
   return value.some((slot) => slot.weekday === weekday && slot.shift === shift)

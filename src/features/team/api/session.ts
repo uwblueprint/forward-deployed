@@ -1,19 +1,17 @@
 import { getUserRole } from "@/features/auth"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
+import type { Result } from "@/lib/result"
 
 export type TeamError =
   | { type: "unauthenticated" }
   | { type: "forbidden" }
   | { type: "backend"; message: string }
 
-export type TeamResult<T> = { ok: true; data: T } | { ok: false; error: TeamError }
+export type TeamResult<T> = Result<T, TeamError>
 
 /** Every Team query is admin-only, even though RLS also lets managers read these tables. */
 export async function adminSession() {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
 
   const role = await getUserRole(user)

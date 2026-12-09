@@ -4,8 +4,9 @@ import { z } from "zod"
 import type { Event } from "@/lib/adapters/types"
 import type { CustomField } from "@/lib/customFieldAnswers"
 import type { Database, Enums } from "@/lib/supabase/database.types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
 
 export type VolunteerStatusError =
   | { type: "unauthenticated" }
@@ -16,13 +17,9 @@ export type EventDetailsError =
   | { type: "not-found" }
   | { type: "backend"; message: string }
 
-export type VolunteerStatusResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: VolunteerStatusError }
+export type VolunteerStatusResult<T> = Result<T, VolunteerStatusError>
 
-export type EventDetailsResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: EventDetailsError }
+export type EventDetailsResult<T> = Result<T, EventDetailsError>
 
 /** The caller's own registration for one event, if they ever registered. */
 export interface MyRegistration {
@@ -61,10 +58,7 @@ async function myVolunteer(supabase: SupabaseClient<Database>, userId: string) {
 export async function getMyVolunteerStatus(): Promise<
   VolunteerStatusResult<Enums<"volunteer_status"> | null>
 > {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const { data, error } = await myVolunteer(supabase, user.id)
@@ -84,10 +78,7 @@ export async function getEventDetails(eventId: string): Promise<EventDetailsResu
     return { ok: false, error: { type: "not-found" } }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const { data: event, error: eventError } = await supabase

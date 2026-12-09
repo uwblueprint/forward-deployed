@@ -1,6 +1,7 @@
 import type { Session, User } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import type { Result } from "@/lib/result";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -26,9 +27,7 @@ export type AuthError =
       status?: number;
     };
 
-export type AuthResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: AuthError };
+export type AuthResult<T> = Result<T, AuthError>;
 
 export type AuthSessionData = {
   user: User | null;

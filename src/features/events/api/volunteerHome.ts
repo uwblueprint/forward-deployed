@@ -1,13 +1,14 @@
 import type { Event } from "@/lib/adapters/types"
 import type { Enums } from "@/lib/supabase/database.types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
 
 import { deriveEventState } from "../utils/eventState"
 
 export type VolunteerHomeError = { type: "unauthenticated" } | { type: "backend"; message: string }
 
-export type VolunteerHomeResult<T> = { ok: true; data: T } | { ok: false; error: VolunteerHomeError }
+export type VolunteerHomeResult<T> = Result<T, VolunteerHomeError>
 
 export interface VolunteerHome {
   /** Null before onboarding: someone with no profile can still browse. */
@@ -36,10 +37,7 @@ const DISCOVER_FETCH = 24
  * for, and only their own signups.
  */
 export async function getVolunteerHome(now?: number): Promise<VolunteerHomeResult<VolunteerHome>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
