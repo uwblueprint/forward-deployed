@@ -15,6 +15,8 @@ export interface DashboardCounts {
   totalVolunteers: number
   pendingApplications: number
   upcomingEvents: number
+  /** Every event in any state, so "no events yet" doesn't fire for an organization with only past or draft ones. */
+  totalEvents: number
   nearFullEvents: number
 }
 
@@ -28,7 +30,7 @@ const NEAR_FULL_THRESHOLD = 2
  *
  * Staff-only (admin and manager). RLS scopes every table to the caller's
  * organization, same as the rest of the query layer - see events.ts's doc
- * comment. No page reads this yet (FOR-108 is backend-only).
+ * comment.
  */
 export async function getDashboardCounts(): Promise<DashboardCountsResult<DashboardCounts>> {
   const { supabase, user } = await getSession()
@@ -39,7 +41,7 @@ export async function getDashboardCounts(): Promise<DashboardCountsResult<Dashbo
 
   const nowIso = new Date().toISOString()
 
-  const [volunteers, applications, events] = await Promise.all([
+  const [volunteers, applications, events, allEvents] = await Promise.all([
     supabase.from("volunteers").select("id", { count: "exact", head: true }).eq("status", "approved"),
     supabase.from("applications").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase
@@ -47,9 +49,10 @@ export async function getDashboardCounts(): Promise<DashboardCountsResult<Dashbo
       .select("capacity, registration_count")
       .eq("status", "published")
       .gt("starts_at", nowIso),
+    supabase.from("events").select("id", { count: "exact", head: true }),
   ])
 
-  const failed = volunteers.error ?? applications.error ?? events.error
+  const failed = volunteers.error ?? applications.error ?? events.error ?? allEvents.error
   if (failed) return { ok: false, error: backendError("dashboard/dashboardCounts", failed) }
 
   const upcomingEvents = events.data ?? []
@@ -63,6 +66,7 @@ export async function getDashboardCounts(): Promise<DashboardCountsResult<Dashbo
       totalVolunteers: volunteers.count ?? 0,
       pendingApplications: applications.count ?? 0,
       upcomingEvents: upcomingEvents.length,
+      totalEvents: allEvents.count ?? 0,
       nearFullEvents,
     },
   }

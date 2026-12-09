@@ -17,6 +17,9 @@ import {
 
 const initialState: SignInActionState = { status: "idle" };
 
+// Loose on purpose: something@something.tld. The server decides what is a real account.
+const LOOKS_LIKE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /**
  * Figma "final design": step 1 is Google + email (585:2955), step 2 is
  * email + password (585:3012). Only step 2 submits to the server.
@@ -29,6 +32,8 @@ export function SignInForm({ next }: { next?: string }) {
   // The address the last attempt used: the resend link is only for that one.
   const [submittedEmail, setSubmittedEmail] = useState("");
   const [step, setStep] = useState<"email" | "password">("email");
+  // Step 1 never reaches the server, so the address is checked here before moving on.
+  const [emailStepError, setEmailStepError] = useState<string>();
   const [state, formAction, pending] = useActionState(
     signInAction,
     initialState,
@@ -63,9 +68,14 @@ export function SignInForm({ next }: { next?: string }) {
           <GoogleAuthButton next={next} />
           <AuthDivider />
           <form
+            noValidate
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
+              if (!LOOKS_LIKE_EMAIL.test(email.trim())) {
+                setEmailStepError("Enter a valid email address.");
+                return;
+              }
               setStep("password");
             }}
           >
@@ -77,7 +87,11 @@ export function SignInForm({ next }: { next?: string }) {
               placeholder="Enter email address"
               hideLabel
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setEmailStepError(undefined);
+              }}
+              error={emailStepError}
             />
             <div className="flex flex-col gap-2">
               <Button type="submit" className="h-10 w-full gap-2 px-4">

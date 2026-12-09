@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { mockGetUser, mockGetUserRole, mockVolunteers, mockApplications, mockEvents, eventCalls } = vi.hoisted(() => ({
+const { mockGetUser, mockGetUserRole, mockVolunteers, mockApplications, mockEvents, mockAllEvents, eventCalls } = vi.hoisted(() => ({
+  mockAllEvents: vi.fn(),
   mockGetUser: vi.fn(),
   mockGetUserRole: vi.fn(),
   mockVolunteers: vi.fn(),
@@ -17,7 +18,9 @@ vi.mock("@/lib/supabase/server", () => ({
       if (table === "applications") return { select: () => ({ eq: mockApplications }) }
       if (table !== "events") throw new Error(`unexpected table: ${table}`)
       return {
-        select: () => ({
+        // The head-only count of every event is awaited straight off select().
+        select: (_columns: string, options?: { head?: boolean }) => ({
+          then: (resolve: (value: unknown) => void) => resolve(options?.head ? mockAllEvents() : undefined),
           eq: (...eqArgs: unknown[]) => {
             eventCalls.push(["eq", eqArgs])
             return {
@@ -49,6 +52,7 @@ beforeEach(() => {
   mockVolunteers.mockResolvedValue({ count: 0, error: null })
   mockApplications.mockResolvedValue({ count: 0, error: null })
   mockEvents.mockResolvedValue({ data: [], error: null })
+  mockAllEvents.mockReturnValue({ count: 0, error: null })
 })
 
 describe("getDashboardCounts", () => {
@@ -78,8 +82,20 @@ describe("getDashboardCounts", () => {
   it("returns zeros when there is no data", async () => {
     await expect(getDashboardCounts()).resolves.toEqual({
       ok: true,
-      data: { totalVolunteers: 0, pendingApplications: 0, upcomingEvents: 0, nearFullEvents: 0 },
+      data: { totalVolunteers: 0, pendingApplications: 0, upcomingEvents: 0, totalEvents: 0, nearFullEvents: 0 },
     })
+  })
+
+  it("counts every event, whatever its state, separately from upcoming ones", async () => {
+    mockAllEvents.mockReturnValue({ count: 9, error: null })
+    const result = await getDashboardCounts()
+    expect(result).toMatchObject({ ok: true, data: { totalEvents: 9, upcomingEvents: 0 } })
+  })
+
+  it("surfaces a failure counting all events", async () => {
+    mockAllEvents.mockReturnValue({ count: null, error: { message: "count down" } })
+    const result = await getDashboardCounts()
+    expect(result).toMatchObject({ ok: false, error: { type: "backend" } })
   })
 
   it("counts only approved volunteers", async () => {

@@ -25,11 +25,9 @@ beforeEach(() => {
 
 async function goToPasswordStep(
   user: ReturnType<typeof userEvent.setup>,
-  email = "",
+  email = "person@example.com",
 ) {
-  if (email) {
-    await user.type(screen.getByLabelText("Email"), email);
-  }
+  await user.type(screen.getByLabelText("Email"), email);
   await user.click(screen.getByRole("button", { name: "Continue" }));
   await screen.findByLabelText("Password");
 }
@@ -48,6 +46,21 @@ describe("SignInForm", () => {
     expect(
       screen.getByRole("button", { name: "Sign in with Google" }),
     ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+  });
+
+  it("stays on the email step until the address looks like an email", async () => {
+    const user = userEvent.setup();
+    render(<SignInForm />);
+
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Email"), "not-an-email");
+    expect(screen.queryByText("Enter a valid email address.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 

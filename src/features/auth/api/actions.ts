@@ -188,7 +188,8 @@ export async function updatePasswordAction(
     return toErrorState(result.error, "resetUpdate");
   }
 
-  redirect("/dashboard");
+  // Staff and volunteers land on different pages; don't send an admin to the volunteer one.
+  redirect(await resolveRoleRedirect(user));
 }
 
 export async function signInAction(

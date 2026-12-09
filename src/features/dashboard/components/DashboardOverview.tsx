@@ -1,5 +1,9 @@
+import Link from "next/link"
+import { redirect } from "next/navigation"
+
 import { MetricCard, type MetricCardProps } from "@/components/common/metrics"
 import { EmptyState } from "@/components/common/states"
+import { buttonVariants } from "@/components/ui/button"
 import { requireRole } from "@/features/auth"
 
 import { DashboardErrorRetry } from "./DashboardErrorRetry"
@@ -41,13 +45,23 @@ export async function DashboardOverview({ searchParams }: { searchParams: Promis
     )
   }
 
-  const { totalVolunteers, pendingApplications, upcomingEvents } = counts.data
+  // A page past the last one (an old link, or events that have since passed) goes to the last page.
+  const lastPage = Math.max(1, Math.ceil(upcoming.data.totalCount / upcoming.data.pageSize))
+  if (page > lastPage) redirect(lastPage === 1 ? "/admin/dashboard" : `/admin/dashboard?page=${lastPage}`)
 
-  if (totalVolunteers === 0 && upcomingEvents === 0 && pendingApplications === 0) {
+  const { totalVolunteers, pendingApplications, upcomingEvents, totalEvents } = counts.data
+
+  // Figma "Admin Dashboard / First use".
+  if (totalVolunteers === 0 && totalEvents === 0 && pendingApplications === 0) {
     return (
       <EmptyState
         title="Set up your dashboard"
-        description="Your organization has no events or volunteers yet. This page fills in once they exist."
+        description="Your organization has no events or volunteers yet. Create an event to start tracking registrations."
+        action={
+          <Link href="/admin/events/new" className={buttonVariants()}>
+            Create Event
+          </Link>
+        }
       />
     )
   }

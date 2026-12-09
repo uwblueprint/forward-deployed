@@ -11,7 +11,12 @@ const { mockRequireRole, mockGetDashboardCounts, mockGetDashboardUpcomingEvents,
 vi.mock("@/features/auth", () => ({ requireRole: mockRequireRole }))
 vi.mock("../api/dashboardCounts", () => ({ getDashboardCounts: mockGetDashboardCounts }))
 vi.mock("../api/upcomingEvents", () => ({ getDashboardUpcomingEvents: mockGetDashboardUpcomingEvents }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh }) }))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: mockRefresh }),
+  redirect: (path: string) => {
+    throw new Error(`REDIRECT ${path}`)
+  },
+}))
 
 import { DashboardOverview } from "./DashboardOverview"
 
@@ -21,10 +26,10 @@ function params(page?: string) {
   return Promise.resolve(page === undefined ? {} : { page })
 }
 
-function counts(overrides: Partial<{ totalVolunteers: number; pendingApplications: number; upcomingEvents: number; nearFullEvents: number }> = {}) {
+function counts(overrides: Partial<{ totalVolunteers: number; pendingApplications: number; upcomingEvents: number; totalEvents: number; nearFullEvents: number }> = {}) {
   return {
     ok: true as const,
-    data: { totalVolunteers: 12, pendingApplications: 0, upcomingEvents: 3, nearFullEvents: 0, ...overrides },
+    data: { totalVolunteers: 12, pendingApplications: 0, upcomingEvents: 3, totalEvents: 5, nearFullEvents: 0, ...overrides },
   }
 }
 
@@ -102,13 +107,22 @@ describe("DashboardOverview", () => {
   })
 
   describe("first-use empty state", () => {
-    it("renders when volunteers, upcoming events, and pending applications are all zero", async () => {
+    it("renders with a Create Event button when there are no volunteers, events or pending applications", async () => {
       mockGetDashboardCounts.mockResolvedValue(
-        counts({ totalVolunteers: 0, upcomingEvents: 0, pendingApplications: 0 })
+        counts({ totalVolunteers: 0, upcomingEvents: 0, totalEvents: 0, pendingApplications: 0 })
       )
       render(await DashboardOverview({ searchParams: params() }))
       expect(screen.getByText("Set up your dashboard")).toBeInTheDocument()
+      expect(screen.getByRole("link", { name: "Create Event" })).toHaveAttribute("href", "/admin/events/new")
       expect(screen.queryByRole("heading", { name: "Upcoming Events" })).toBeNull()
+    })
+
+    it("does not render for an organization whose events are all past or drafts", async () => {
+      mockGetDashboardCounts.mockResolvedValue(
+        counts({ totalVolunteers: 0, upcomingEvents: 0, totalEvents: 4, pendingApplications: 0 })
+      )
+      render(await DashboardOverview({ searchParams: params() }))
+      expect(screen.queryByText("Set up your dashboard")).toBeNull()
     })
 
     it("does not render when there are pending applications, even with zero volunteers and events", async () => {
@@ -142,10 +156,27 @@ describe("DashboardOverview", () => {
     })
   })
 
+  describe("a page past the last one", () => {
+    it("goes to the last page that has events", async () => {
+      mockGetDashboardUpcomingEvents.mockResolvedValue(upcoming({ page: 9, totalCount: 12 }))
+      await expect(DashboardOverview({ searchParams: params("9") })).rejects.toThrow("REDIRECT /admin/dashboard?page=3")
+    })
+
+    it("goes to the plain dashboard when there is only one page", async () => {
+      mockGetDashboardUpcomingEvents.mockResolvedValue(upcoming({ page: 2, totalCount: 3 }))
+      await expect(DashboardOverview({ searchParams: params("2") })).rejects.toThrow("REDIRECT /admin/dashboard")
+    })
+
+    it("keeps a page that exists", async () => {
+      mockGetDashboardUpcomingEvents.mockResolvedValue(upcoming({ page: 2, totalCount: 12 }))
+      await DashboardOverview({ searchParams: params("2") })
+      expect(mockGetDashboardUpcomingEvents).toHaveBeenCalledWith({ page: 2 })
+    })
+  })
+
   describe("page search param", () => {
     it.each([
       ["1", undefined, 1],
-      ["2", "2", 2],
       ["non-integer falls back to 1", "abc", 1],
       ["zero falls back to 1", "0", 1],
       ["negative falls back to 1", "-3", 1],
