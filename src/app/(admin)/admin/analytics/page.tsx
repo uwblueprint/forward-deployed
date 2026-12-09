@@ -1,28 +1,25 @@
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Suspense } from "react"
+
+import { ErrorState, LoadingState } from "@/components/common/states"
+import { AnalyticsReportView, getAnalyticsReport } from "@/features/analytics"
+import { requireRole } from "@/features/auth"
+
+async function Analytics() {
+  // Pages render alongside the layout, so the layout's check doesn't gate this fetch.
+  await requireRole(["admin", "manager"])
+  const result = await getAnalyticsReport()
+
+  if (!result.ok) {
+    return <ErrorState title="Couldn't load the report" description="Something went wrong. Refresh the page to try again." />
+  }
+
+  return <AnalyticsReportView report={result.data} />
+}
 
 export default function AdminAnalyticsPage() {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
-        <p className="text-sm text-muted-foreground">
-          Reporting on events and volunteer activity.
-        </p>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>No reports yet</CardTitle>
-          <CardDescription>
-            Placeholder page. Event and volunteer analytics will render here once reporting is built.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    </div>
+    <Suspense fallback={<LoadingState rows={3} />}>
+      <Analytics />
+    </Suspense>
   )
 }
