@@ -6,6 +6,7 @@ import {
   FileTextIcon,
   LayoutDashboardIcon,
   PartyPopperIcon,
+  PlusIcon,
   SettingsIcon,
   UsersIcon,
 } from "lucide-react"
@@ -19,11 +20,11 @@ export type AdminNavItem = NavItem & {
 
 // Mirrors the Figma "AppSidebar / Inset" component (Design System [ShadCN], Sidebar page).
 export const DEFAULT_ADMIN_NAV_ITEMS: AdminNavItem[] = [
-  { label: "Overview", href: "/admin/dashboard", icon: LayoutDashboardIcon },
+  { label: "Homepage", href: "/admin/dashboard", icon: LayoutDashboardIcon },
   { label: "Volunteers", href: "/admin/volunteers", icon: UsersIcon },
   { label: "Applications", href: "/admin/applications", icon: FileTextIcon },
   { label: "Events", href: "/admin/events", icon: PartyPopperIcon },
-  { label: "Analytics", href: "/admin/analytics", icon: ChartColumnIcon },
+  { label: "Reporting & Analytics", href: "/admin/analytics", icon: ChartColumnIcon },
 ]
 
 // Pinned above the account menu at the bottom of the sidebar.
@@ -55,6 +56,7 @@ export function AdminShell({
       navLabel="Admin"
       navItems={navItems.filter(visible)}
       utilityNavItems={utilityNavItems.filter(visible)}
+      primaryAction={{ label: "Create Event", href: "/admin/events/new", icon: PlusIcon }}
       collapsible="icon"
       {...props}
     />

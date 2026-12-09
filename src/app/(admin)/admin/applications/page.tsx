@@ -29,8 +29,7 @@ export default function AdminApplicationsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         breadcrumbs={[{ label: "Volunteers", href: "/admin/volunteers" }, { label: "Applications" }]}
-        title="Applications"
-        description="Each volunteer's latest application, pending first."
+        title="Volunteer Applications"
       />
 
       <Suspense fallback={<LoadingState label="Loading applications" />}>

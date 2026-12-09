@@ -30,7 +30,6 @@ export default function AdminVolunteersPage() {
       <PageHeader
         breadcrumbs={[{ label: "Volunteers" }, { label: "Directory" }]}
         title="Volunteer Directory"
-        description="Everyone who has signed up, with their application status."
       />
 
       <Suspense fallback={<LoadingState label="Loading volunteers" />}>

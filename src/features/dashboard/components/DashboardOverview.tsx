@@ -1,4 +1,3 @@
-import { accountIdentity } from "@/components/common/navigation"
 import { MetricCard, type MetricCardProps } from "@/components/common/metrics"
 import { EmptyState } from "@/components/common/states"
 import { requireRole } from "@/features/auth"
@@ -9,11 +8,17 @@ import { getDashboardCounts } from "../api/dashboardCounts"
 import { getDashboardUpcomingEvents } from "../api/upcomingEvents"
 import { getGreeting } from "../utils/greeting"
 
-// Anything that isn't a positive integer (missing, non-numeric, zero,
-// negative, or a decimal) falls back to page 1.
+// Anything that isn't a plain positive whole number falls back to page 1.
+// Digits only and short, so "1e30" can't turn into an offset the database rejects.
 function parsePage(value: string | undefined): number {
-  const parsed = Number(value)
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : 1
+  if (!value || !/^\d{1,6}$/.test(value)) return 1
+  return Math.max(1, Number(value))
+}
+
+// The person's own first name. No fallback to the email: "Good Morning, jsmith42" reads wrong.
+function firstNameOf(metadata: Record<string, unknown> | undefined): string | null {
+  const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+  return text(metadata?.first_name) || text(metadata?.full_name).split(" ")[0] || null
 }
 
 export async function DashboardOverview({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
@@ -47,7 +52,7 @@ export async function DashboardOverview({ searchParams }: { searchParams: Promis
     )
   }
 
-  const firstName = accountIdentity(user).name.split(" ")[0]
+  const firstName = firstNameOf(user.user_metadata)
 
   const metrics: MetricCardProps[] = [
     { label: "Upcoming Events", value: upcomingEvents, href: "/admin/events" },
@@ -63,14 +68,14 @@ export async function DashboardOverview({ searchParams }: { searchParams: Promis
   ]
 
   return (
-    <div className="flex flex-col gap-8 p-8">
-      <div className="flex flex-col gap-4">
-        <p className="text-body-sm text-muted-foreground">{getGreeting(firstName)}</p>
-        <div className="flex flex-wrap gap-2">
-          {metrics.map((metric) => (
-            <MetricCard key={metric.label} {...metric} />
-          ))}
-        </div>
+    // Figma "Admin Dashboard": the greeting is a quiet line above the cards, not a page title.
+    // No padding of its own; the shell's <main> already pads every staff page.
+    <div className="flex flex-col gap-6">
+      <h1 className="text-body-md text-muted-foreground">{getGreeting(firstName)}</h1>
+      <div className="flex flex-wrap gap-4">
+        {metrics.map((metric) => (
+          <MetricCard key={metric.label} {...metric} />
+        ))}
       </div>
       <UpcomingEventsSection
         events={upcoming.data.events}

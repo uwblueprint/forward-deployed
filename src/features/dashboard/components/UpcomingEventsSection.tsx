@@ -33,23 +33,29 @@ export function UpcomingEventsSection({ events, page, pageSize, totalCount }: Up
   const hasNext = page < totalPages
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-header-md text-foreground">Upcoming Events</h2>
+    <section aria-labelledby="upcoming-events" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="upcoming-events" className="text-header-md">
+          Upcoming Events
+        </h2>
         <Link href="/admin/events" className={buttonVariants({ variant: "outline", size: "sm" })}>
-          <PartyPopperIcon />
+          <PartyPopperIcon aria-hidden />
           All Events
         </Link>
       </div>
 
       {events.length === 0 ? (
-        <p className="text-body-sm text-muted-foreground">No upcoming events.</p>
+        <p className="text-body-sm text-muted-foreground">
+          {/* A page past the last one is empty even though there are events. */}
+          {totalCount > 0 ? "No events on this page." : "No upcoming events."}
+        </p>
       ) : (
         <div className="flex flex-col gap-6">
           {groupByDay(events).map((group) => (
             <div key={group.day} className="flex flex-col gap-2">
               <span className="text-caption-md text-muted-foreground">{group.day}</span>
-              <div className="flex flex-col gap-3">
+              {/* Figma: one card per day, its events separated by rules. */}
+              <div className="flex flex-col divide-y overflow-hidden rounded-lg border bg-card">
                 {group.events.map((event) => (
                   <UpcomingEventRow key={event.id} event={event} />
                 ))}
@@ -96,6 +102,6 @@ export function UpcomingEventsSection({ events, page, pageSize, totalCount }: Up
           </div>
         </nav>
       )}
-    </div>
+    </section>
   )
 }

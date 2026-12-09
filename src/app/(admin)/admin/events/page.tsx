@@ -12,7 +12,7 @@ function NewEventLink() {
   return (
     <Link href="/admin/events/new" className={buttonVariants()}>
       <PlusIcon aria-hidden data-icon="inline-start" />
-      New event
+      Create Event
     </Link>
   )
 }
@@ -47,7 +47,6 @@ export default function AdminEventsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Events"
-        description="Every event in your organization, drafts included."
         actions={<NewEventLink />}
       />
 

@@ -58,14 +58,14 @@ async function StaffEvent({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        breadcrumbs={[{ label: "Events", href: "/admin/events" }, { label: event.title }]}
+        breadcrumbs={[{ label: "Events", href: "/admin/events" }, { label: "Manage Event" }]}
         title={event.title}
         badge={<StaffEventStatusChip event={event} now={now} />}
         actions={
           <>
             {event.status !== "cancelled" && (
               <Link href={`/admin/events/${event.id}/edit`} className={buttonVariants({ variant: "outline" })}>
-                Edit
+                Edit Event
               </Link>
             )}
             <EventStatusActions event={event} now={now} />
@@ -83,7 +83,7 @@ async function StaffEvent({ id }: { id: string }) {
       )}
 
       <DetailSections>
-        <DetailSection title="Details">
+        <DetailSection title="Event overview">
           <DetailList>
             <DetailRow label="When">{when(event)}</DetailRow>
             <DetailRow label="Location">{event.location}</DetailRow>
