@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { SHIFTS, WEEKDAYS } from "@/lib/availability-slots"
 
 /**
  * Independently composable Zod schemas for the volunteer onboarding wizard
@@ -10,17 +11,7 @@ import { z } from "zod"
  * never forces a form-engine rewrite.
  */
 
-export const WEEKDAYS = [
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-  "sunday",
-] as const
-
-export const SHIFTS = ["morning", "afternoon", "evening"] as const
+export { SHIFTS, WEEKDAYS }
 
 const weekdayEnum = z.enum(WEEKDAYS, "Pick a valid weekday")
 const shiftEnum = z.enum(SHIFTS, "Pick a shift preference")

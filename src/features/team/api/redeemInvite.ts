@@ -1,4 +1,4 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 
 export type RedeemInviteReason =
   | "not-found"
@@ -22,10 +22,7 @@ export type RedeemInviteResult =
  * route on without parsing Postgres errors itself.
  */
 export async function redeemInvite(token: string): Promise<RedeemInviteResult> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, reason: "unauthenticated" }
 
   const { data, error } = await supabase.rpc("redeem_invitation", { invitation_token: token })

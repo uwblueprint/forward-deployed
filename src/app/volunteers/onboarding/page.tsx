@@ -10,7 +10,7 @@ import {
   VolunteerOnboardingWizard,
 } from "@/features/volunteers"
 import type { VolunteerAvailabilitySlot } from "@/lib/adapters"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 
 /**
  * Reads cookies() (via the Supabase client) and can't be statically
@@ -29,10 +29,7 @@ function contactEmail(): string | null {
 }
 
 async function OnboardingContent({ reapply }: { reapply: boolean }) {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   const status = await getApplicationStatusAction()
   // A rejected volunteer who asked to apply again gets the wizard back. Anyone

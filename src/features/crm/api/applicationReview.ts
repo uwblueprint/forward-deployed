@@ -3,8 +3,10 @@ import { z } from "zod"
 import { getUserRole } from "@/features/auth"
 import type { VolunteerWithUser } from "@/lib/adapters"
 import type { Enums, Json, Tables } from "@/lib/supabase/database.types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { isStaffRole } from "@/lib/roles"
 
 type ApplicationStatus = Enums<"volunteer_status">
 type Person = Pick<Tables<"users">, "first_name" | "last_name" | "email">
@@ -15,9 +17,7 @@ export type ApplicationReviewError =
   | { type: "not-found" }
   | { type: "backend"; message: string }
 
-export type ApplicationReviewResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: ApplicationReviewError }
+export type ApplicationReviewResult<T> = Result<T, ApplicationReviewError>
 
 /** One row of the review queue: a volunteer's latest application. */
 export interface ApplicationSummary {
@@ -70,7 +70,6 @@ export interface ApplicationReview {
   otherApplications: PastApplication[]
 }
 
-const STAFF_ROLES = ["admin", "manager"]
 const PAGE_SIZE = 1000
 
 const REVIEW_COLUMNS =
@@ -86,14 +85,11 @@ function newestFirst<T extends { submitted_at: string; id: string }>(a: T, b: T)
 const STATUS_ORDER: Record<ApplicationStatus, number> = { pending: 0, rejected: 1, approved: 1 }
 
 async function staffSession() {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
 
   const role = await getUserRole(user)
-  if (!role || !STAFF_ROLES.includes(role)) return { ok: false as const, error: { type: "forbidden" as const } }
+  if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
 
   return { ok: true as const, supabase, role, userId: user.id }
 }

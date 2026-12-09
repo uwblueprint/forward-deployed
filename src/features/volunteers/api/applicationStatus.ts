@@ -1,8 +1,9 @@
 import type { Json } from "@/lib/supabase/database.types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import type { CustomField } from "@/lib/customFieldAnswers"
 import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
 
 export type ApplicationQuestionsError =
   | { type: "unauthenticated" }
@@ -18,17 +19,11 @@ export type ApplicationStatusError =
   | { type: "no-profile" }
   | { type: "backend"; message: string }
 
-export type ApplicationQuestionsResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: ApplicationQuestionsError }
+export type ApplicationQuestionsResult<T> = Result<T, ApplicationQuestionsError>
 
-export type ApplicationAnswersResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: ApplicationAnswersError }
+export type ApplicationAnswersResult<T> = Result<T, ApplicationAnswersError>
 
-export type ApplicationStatusResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: ApplicationStatusError }
+export type ApplicationStatusResult<T> = Result<T, ApplicationStatusError>
 
 export interface ApplicationStatus {
   id: string
@@ -50,10 +45,7 @@ export interface ApplicationStatus {
  * later tickets.
  */
 export async function getApplicationQuestions(): Promise<ApplicationQuestionsResult<CustomField[]>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
@@ -131,10 +123,7 @@ export async function validateApplicationAnswers(
  * edits the old one.
  */
 export async function getApplicationStatus(): Promise<ApplicationStatusResult<ApplicationStatus | null>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }

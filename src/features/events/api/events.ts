@@ -4,10 +4,12 @@ import { z } from "zod"
 import { getUserRole } from "@/features/auth"
 import type { Event } from "@/lib/adapters/types"
 import type { Database, Enums } from "@/lib/supabase/database.types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 
 import { deriveEventState } from "../utils/eventState"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { isStaffRole } from "@/lib/roles"
 
 export type EventQueryError =
   | { type: "unauthenticated" }
@@ -20,13 +22,9 @@ export type MyEventsError =
   | { type: "no-profile" }
   | { type: "backend"; message: string }
 
-export type EventQueryResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: EventQueryError }
+export type EventQueryResult<T> = Result<T, EventQueryError>
 
-export type MyEventsResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: MyEventsError }
+export type MyEventsResult<T> = Result<T, MyEventsError>
 
 /** Filters shared by the volunteer and staff event queries. */
 interface EventFilters {
@@ -108,10 +106,7 @@ function filteredEvents(supabase: SupabaseClient<Database>, filters: EventFilter
 export async function getOpportunities(
   filters: OpportunityFilters = {}
 ): Promise<EventQueryResult<Event[]>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
@@ -159,14 +154,11 @@ export async function getEvents(filters: StaffEventFilters = {}): Promise<EventQ
   }
   const { status, range } = parsed.data
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const role = await getUserRole(user)
-  if (role !== "admin" && role !== "manager") return { ok: false, error: { type: "forbidden" } }
+  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
 
   let query = filteredEvents(supabase, filters)
   // An empty list means no status filter, same as omitting it.
@@ -191,10 +183,7 @@ export async function getEvents(filters: StaffEventFilters = {}): Promise<EventQ
  * Everything else still published is "upcoming."
  */
 export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
