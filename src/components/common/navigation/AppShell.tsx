@@ -1,9 +1,10 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react"
-import { CommandIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, XIcon } from "lucide-react"
+import { MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, XIcon } from "lucide-react"
 
 import { Drawer } from "@base-ui/react/drawer"
 import { useRender } from "@base-ui/react/use-render"
@@ -129,7 +130,7 @@ export function AppShell({
                 >
                   <div className="flex h-14 items-center justify-between px-3">
                     <Drawer.Title className="flex min-w-0 items-center gap-2 font-medium">
-                      <CommandIcon className="size-5 shrink-0" />
+                      <BrandMark />
                       <span className="truncate">{title}</span>
                     </Drawer.Title>
                     <Drawer.Close
@@ -183,10 +184,15 @@ function findActiveItem(pathname: string, items: NavItem[]) {
     .reduce<NavItem | undefined>((best, item) => (!best || item.href.length > best.href.length ? item : best), undefined)
 }
 
+// The UW Blueprint mark, shown as a circle. Decorative: the title beside it names the app.
+function BrandMark() {
+  return <Image src="/brand/uwblueprint.png" alt="" width={28} height={28} className="size-7 shrink-0 rounded-full" />
+}
+
 function SidebarHeader({ title, collapsed }: { title: string; collapsed: boolean }) {
   return (
     <div className={cn("flex h-14 items-center gap-2 px-4", collapsed && "justify-center px-0")}>
-      <CommandIcon className="size-5 shrink-0" aria-hidden />
+      <BrandMark />
       <span className={cn("truncate font-medium", collapsed && "sr-only")}>{title}</span>
     </div>
   )
