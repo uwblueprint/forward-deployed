@@ -2,4 +2,11 @@ export { deriveEventState, EVENT_TRANSITIONS, transitionBlocker } from "./eventS
 export type { DerivedEventState, EventStatus } from "./eventState"
 export { EMPTY_EVENT_FILTERS, eventFiltersHref, hasEventFilters, parseEventFilters, toOpportunityFilters } from "./eventFilters"
 export type { EventFilterValues } from "./eventFilters"
-export { EVENT_TIME_ZONE, formatEventDay, formatEventTimeRange, spotsLeft } from "./formatEvent"
+export {
+  EVENT_TIME_ZONE,
+  formatEventDay,
+  formatEventTimeRange,
+  fromZonedInput,
+  spotsLeft,
+  toZonedInput,
+} from "./formatEvent"
