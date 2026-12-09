@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useEffect, useId, useState, type ComponentType, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react"
 import { CommandIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, XIcon } from "lucide-react"
 
 import { Drawer } from "@base-ui/react/drawer"
@@ -56,6 +56,12 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const navId = useId()
+  // <main> is the scroll container and outlives navigation, so a new page
+  // would otherwise open at the last page's scroll position.
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0
+  }, [pathname])
   const widths = SIDEBAR_VARIANTS[collapsible]
   // Only the icon variant renders a compact rail; offcanvas is simply hidden.
   const rail = collapsible === "icon" && collapsed
@@ -70,13 +76,15 @@ export function AppShell({
   }, [])
 
   return (
-    <div className="flex min-h-svh bg-background text-foreground">
+    // The shell is exactly one screen tall and only <main> scrolls, so the
+    // sidebar and header stay put and the scrollbar sits beside the content.
+    <div className="flex h-svh overflow-hidden bg-background text-foreground">
       {/* Desktop sidebar. `hidden` (display: none) on mobile keeps its links out of the tab order. */}
       <aside
         id={navId}
         data-collapsed={rail}
         className={cn(
-          "group/sidebar sticky top-0 hidden h-svh shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex",
+          "group/sidebar hidden h-full shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex",
           collapsed ? widths.collapsed : widths.expanded
         )}
       >
@@ -92,7 +100,7 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background px-4">
+        <header className="z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
           {/* Mobile drawer. Base UI unmounts it while closed, traps focus while open,
               closes on Escape / outside click, and returns focus to the trigger. */}
           <Drawer.Root open={mobileOpen} onOpenChange={setMobileOpen} swipeDirection="left">
@@ -159,7 +167,9 @@ export function AppShell({
           <span className="truncate font-medium">{pageTitle}</span>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
+        <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
+          {children}
+        </main>
       </div>
     </div>
   )
