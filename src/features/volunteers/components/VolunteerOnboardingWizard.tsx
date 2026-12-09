@@ -516,7 +516,16 @@ export function VolunteerOnboardingWizard({
                     values={questionValues}
                     errors={questionErrors}
                     disabled={submitting}
-                    onChange={(id, value) => setQuestionValues((current) => ({ ...current, [id]: value }))}
+                    onChange={(id, value) => {
+                      setQuestionValues((current) => ({ ...current, [id]: value }))
+                      // The message was about the old answer.
+                      setQuestionErrors((current) => {
+                        if (!current[id]) return current
+                        const rest = { ...current }
+                        delete rest[id]
+                        return rest
+                      })
+                    }}
                   />
 
                   <ResumeUpload

@@ -75,7 +75,8 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
     if (inputRef.current) inputRef.current.value = ""
   }
 
-  const message = error ?? uploadError ?? undefined
+  // What just went wrong with this file says more than the form's "attach a resume".
+  const message = uploadError ?? error ?? undefined
   const errorId = message ? "resume-error" : undefined
 
   return (

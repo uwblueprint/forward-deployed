@@ -210,6 +210,25 @@ describe("VolunteerOnboardingWizard", () => {
     expect(screen.getByText("Attach your resume as a PDF")).toBeInTheDocument()
   })
 
+  it("clears a question's error once it is answered, and shows what was wrong with a rejected file", async () => {
+    const user = userEvent.setup()
+    render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
+
+    await advanceToQuestions(user)
+    await user.click(screen.getByRole("button", { name: "Continue" }))
+    const required = `${QUESTIONS[0].field_name} is required`
+    expect(await screen.findByText(required)).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(new RegExp(QUESTIONS[0].field_name.slice(0, 20))), "Two years of tutoring")
+    expect(screen.queryByText(required)).not.toBeInTheDocument()
+
+    // The form still says a resume is missing; a file that is too big gets its own reason.
+    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "big.pdf", { type: "application/pdf" })
+    await user.upload(document.querySelector("input[type='file']")!, big)
+    expect(await screen.findByText("Attach a PDF of 5 MB or less")).toBeInTheDocument()
+    expect(screen.queryByText("Attach your resume as a PDF")).not.toBeInTheDocument()
+  })
+
   it("uploads the resume to the volunteer's own storage folder and shows it attached", async () => {
     const user = userEvent.setup()
     render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
