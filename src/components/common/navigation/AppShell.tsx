@@ -55,7 +55,7 @@ export function AppShell({
   const pathname = usePathname()
   const activeItem = findActiveItem(pathname, [...navItems, ...utilityNavItems])
   const pageTitle = activeItem?.label ?? title
-  // Desktop: full sidebar vs collapsed (rail or hidden). Mobile: closed vs overlay drawer.
+  // Desktop: full sidebar vs collapsed (rail or hidden). Mobile: closed vs a menu that drops down from the top bar.
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const navId = useId()
@@ -107,7 +107,7 @@ export function AppShell({
         <header className="z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
           {/* Mobile drawer. Base UI unmounts it while closed, traps focus while open,
               closes on Escape / outside click, and returns focus to the trigger. */}
-          <Drawer.Root open={mobileOpen} onOpenChange={setMobileOpen} swipeDirection="left">
+          <Drawer.Root open={mobileOpen} onOpenChange={setMobileOpen} swipeDirection="up">
             <Drawer.Trigger
               render={
                 <Button
@@ -125,10 +125,10 @@ export function AppShell({
               <Drawer.Viewport className="fixed inset-0 z-40 pointer-events-none">
                 <Drawer.Popup
                   className={cn(
-                    "pointer-events-auto fixed inset-y-0 left-0 flex max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground outline-none",
-                    widths.expanded,
-                    "translate-x-(--drawer-swipe-movement-x) transition-transform duration-200",
-                    "data-ending-style:-translate-x-full data-starting-style:-translate-x-full"
+                    // Drops down from the top bar, full width, and scrolls inside if the links don't fit.
+                    "pointer-events-auto fixed inset-x-0 top-0 flex max-h-[85svh] flex-col rounded-b-xl border-b border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg outline-none",
+                    "translate-y-(--drawer-swipe-movement-y) transition-transform duration-200",
+                    "data-ending-style:-translate-y-full data-starting-style:-translate-y-full"
                   )}
                 >
                   <div className="flex h-14 items-center justify-between px-3">
