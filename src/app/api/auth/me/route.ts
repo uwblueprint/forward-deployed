@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getSession } from "@/lib/supabase/session";
 
 // The protected route handler FOR-27 required as proof that route handlers
 // enforce sessions server-side, and available for client components that
 // need the current user.
 export async function GET() {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getSession();
 
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

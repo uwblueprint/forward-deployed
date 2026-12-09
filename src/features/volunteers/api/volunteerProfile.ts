@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 
 import {
   availabilitySchema,
@@ -9,6 +9,7 @@ import {
   type VolunteerProfileUpdate,
 } from "../schemas/volunteerSchema"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
 
 export type { VolunteerProfileUpdate }
 
@@ -19,9 +20,7 @@ export type VolunteerProfileError =
   | { type: "not-found" }
   | { type: "backend"; message: string }
 
-export type VolunteerProfileResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: VolunteerProfileError }
+export type VolunteerProfileResult<T> = Result<T, VolunteerProfileError>
 
 function toProfileColumns(payload: VolunteerProfileUpdate) {
   return {
@@ -75,10 +74,7 @@ export async function updateVolunteerProfile(
   // complaint about it never travels back to the browser.
   if (!z.guid().safeParse(volunteerId).success) return { ok: false, error: { type: "not-found" } }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
@@ -122,10 +118,7 @@ export async function updateVolunteerProfile(
 export async function updateMyVolunteerProfile(
   input: unknown
 ): Promise<VolunteerProfileResult<{ id: string }>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
@@ -162,10 +155,7 @@ export async function updateMyOnboardingDetails(input: unknown): Promise<Volunte
     return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }

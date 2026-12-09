@@ -1,7 +1,8 @@
 import { z } from "zod"
 
 import { backendError } from "@/lib/server-errors"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
+import type { Result } from "@/lib/result"
 
 import { availabilitySchema, personalDetailsSchema } from "../schemas/volunteerSchema"
 
@@ -12,9 +13,7 @@ export type VolunteerOnboardingError =
   | { type: "unauthenticated" }
   | { type: "backend"; message: string }
 
-export type VolunteerOnboardingResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: VolunteerOnboardingError }
+export type VolunteerOnboardingResult<T> = Result<T, VolunteerOnboardingError>
 
 function validationError(fieldErrors: Record<string, string[]>): VolunteerOnboardingError {
   return { type: "validation", fieldErrors }
@@ -69,10 +68,7 @@ export async function submitVolunteerOnboarding(
     return { ok: false, error: validationError(z.flattenError(parsed.error).fieldErrors) }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }

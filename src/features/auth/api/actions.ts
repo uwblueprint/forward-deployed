@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAllowedOrigin } from "@/lib/allowed-origin";
 import { getSafeRedirectPath } from "@/lib/safe-redirect";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getSession } from "@/lib/supabase/session";
 import {
   requestPasswordReset,
   resendVerificationEmail,
@@ -170,10 +170,7 @@ export async function updatePasswordAction(
   _prevState: ResetFlowActionState,
   formData: FormData,
 ): Promise<ResetFlowActionState> {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user } = await getSession();
 
   if (!user) {
     return {

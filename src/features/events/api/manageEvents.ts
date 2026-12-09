@@ -1,10 +1,13 @@
 import { z } from "zod"
 
 import { eventRepo, type Event } from "@/lib/adapters"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 
 import { eventDateErrors, eventSchema, eventUpdateSchema } from "../schemas/eventSchema"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { RLS_VIOLATION } from "@/lib/pg-errors"
+import { isStaffRole } from "@/lib/roles"
 
 export type EventMutationError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -13,18 +16,12 @@ export type EventMutationError =
   | { type: "not-found" }
   | { type: "backend"; message: string }
 
-export type EventMutationResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: EventMutationError }
+export type EventMutationResult<T> = Result<T, EventMutationError>
 
 // 42501 insufficient_privilege: the events RLS rejected the write (not staff,
 // or not the caller's organization). The date and capacity checks are
 // validated first, so a 23514 check_violation here means a concurrent edit
 // moved the stored dates; it falls through as a backend error.
-const RLS_VIOLATION = "42501"
-
-const STAFF_ROLES = ["admin", "manager"]
-
 function mapWriteError(error: unknown): EventMutationError {
   const { code } = (error ?? {}) as { code?: string }
   if (code === RLS_VIOLATION) return { type: "forbidden" }
@@ -39,10 +36,7 @@ function mapWriteError(error: unknown): EventMutationError {
 async function requireStaffOrganization(): Promise<
   { ok: true; organizationId: string } | { ok: false; error: EventMutationError }
 > {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const { data: membership, error } = await supabase
@@ -51,7 +45,7 @@ async function requireStaffOrganization(): Promise<
     .eq("user_id", user.id)
     .maybeSingle()
   if (error) return { ok: false, error: backendError("events/manageEvents", error) }
-  if (!membership || !STAFF_ROLES.includes(membership.role)) {
+  if (!isStaffRole(membership?.role)) {
     return { ok: false, error: { type: "forbidden" } }
   }
   return { ok: true, organizationId: membership.organization_id }

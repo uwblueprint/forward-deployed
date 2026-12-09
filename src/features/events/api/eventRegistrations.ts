@@ -3,8 +3,11 @@ import { z } from "zod"
 import { getUserRole } from "@/features/auth"
 import type { VolunteerWithUser } from "@/lib/adapters"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { RLS_VIOLATION } from "@/lib/pg-errors"
+import { isStaffRole } from "@/lib/roles"
 
 export type EventRegistration = Pick<
   Tables<"registrations">,
@@ -23,9 +26,7 @@ export type EventRegistrationsError =
   | { type: "attendance-not-allowed"; reason: "event-not-started" | "registration-cancelled" }
   | { type: "backend"; message: string }
 
-export type EventRegistrationsResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: EventRegistrationsError }
+export type EventRegistrationsResult<T> = Result<T, EventRegistrationsError>
 
 export type EventRegistrationsFilter = {
   status?: Enums<"registration_status">
@@ -38,8 +39,6 @@ const filterSchema = z.object({
 
 const REGISTRATION_COLUMNS =
   "id, event_id, status, attendance_status, custom_responses, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))"
-
-const STAFF_ROLES = ["admin", "manager"]
 
 /**
  * Plain server-side function - not a Server Action. Call it from inside a
@@ -65,14 +64,11 @@ export async function getEventRegistrations(
   }
   const { status } = parsedFilter.data
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const role = await getUserRole(user)
-  if (!role || !STAFF_ROLES.includes(role)) return { ok: false, error: { type: "forbidden" } }
+  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
 
   // A malformed id can't match any event; don't send it to Postgres as a uuid.
   // guid, not uuid: Postgres accepts ids that aren't RFC 4122 variants.
@@ -103,7 +99,6 @@ const attendanceSchema = z.object({
   attendance: z.enum(["attended", "no_show"] satisfies AttendanceStatus[]),
 })
 
-const RLS_VIOLATION = "42501"
 // guard_registrations_update; the status filter rules out the cancelled case, so the start moved later.
 const ATTENDANCE_RULE = "55000"
 
@@ -122,14 +117,11 @@ export async function setAttendance(
     return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const role = await getUserRole(user)
-  if (!role || !STAFF_ROLES.includes(role)) return { ok: false, error: { type: "forbidden" } }
+  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
 
   const { data: current, error: readError } = await supabase
     .from("registrations")

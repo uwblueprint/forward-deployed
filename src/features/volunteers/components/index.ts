@@ -1,5 +1,6 @@
 export { ApplicationStatusScreen } from "./ApplicationStatusScreen"
 export type { ApplicationStatusScreenProps } from "./ApplicationStatusScreen"
+export { MyProfileForm } from "./MyProfileForm"
 export { OnboardingLayout } from "./OnboardingLayout"
 export { VolunteerList } from "./VolunteerList"
 export type { VolunteerListProps } from "./VolunteerList"
