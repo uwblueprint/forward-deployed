@@ -7,5 +7,5 @@ export { DiscoverEventCard, ImpactCard, RegisteredEventList } from "./VolunteerH
 export { EventForm } from "./EventForm"
 export { EventSignups } from "./EventSignups"
 export { EventStatusActions } from "./EventStatusActions"
-export { StaffEventList } from "./StaffEventList"
+export { StaffEventBrowser } from "./StaffEventBrowser"
 export { StaffEventStatusChip } from "./StaffEventStatusChip"

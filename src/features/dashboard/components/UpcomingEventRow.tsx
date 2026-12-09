@@ -1,14 +1,10 @@
-import { ArrowUpRightIcon, MapPinIcon } from "lucide-react"
 import Link from "next/link"
 
+import { LocationPill } from "@/components/common/data-display"
 import { buttonVariants } from "@/components/ui/button"
 import { formatEventTimeRange } from "@/features/events"
 
 import type { UpcomingEvent } from "../api/upcomingEvents"
-
-function mapsHref(location: string) {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
-}
 
 function volunteersLabel(event: Pick<UpcomingEvent, "capacity" | "registration_count">) {
   const registered = event.registration_count ?? 0
@@ -23,21 +19,7 @@ export function UpcomingEventRow({ event }: { event: UpcomingEvent }) {
         <span className="text-caption-md text-muted-foreground">{formatEventTimeRange(event)}</span>
         <span className="text-body-md font-medium text-foreground">{event.title}</span>
       </div>
-      {event.location && (
-        <div className="flex h-10 items-center gap-2 rounded-md bg-muted p-2">
-          <MapPinIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="flex-1 truncate text-caption-md text-foreground">{event.location}</span>
-          <Link
-            href={mapsHref(event.location)}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open ${event.location} in Google Maps (opens in a new tab)`}
-            className={buttonVariants({ variant: "outline", size: "icon-sm" })}
-          >
-            <ArrowUpRightIcon />
-          </Link>
-        </div>
-      )}
+      {event.location && <LocationPill location={event.location} />}
       <div className="flex items-center justify-between">
         <span className="rounded-full bg-info-muted px-3 py-1 text-caption-md font-medium text-info">
           {volunteersLabel(event)}

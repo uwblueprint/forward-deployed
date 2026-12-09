@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/common/data-display"
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/states"
 import { buttonVariants } from "@/components/ui/button"
 import { requireRole } from "@/features/auth"
-import { getEventsAction, StaffEventList } from "@/features/events"
+import { getEventsAction, StaffEventBrowser } from "@/features/events"
 
 function NewEventLink() {
   return (
@@ -17,6 +17,16 @@ function NewEventLink() {
   )
 }
 
+/** The page title over a loading, empty or error state; the loaded page draws its own header. */
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Events" />
+      {children}
+    </div>
+  )
+}
+
 async function Events() {
   // Pages render alongside the layout, so the layout's check doesn't gate this fetch.
   await requireRole(["admin", "manager"])
@@ -24,35 +34,40 @@ async function Events() {
   const result = await getEventsAction()
   if (!result.ok) {
     console.error("Failed to load events", result.error)
-    return <ErrorState title="Couldn't load events" description="Refresh the page to try again." />
+    return (
+      <Shell>
+        <ErrorState title="Couldn't load events" description="Refresh the page to try again." />
+      </Shell>
+    )
   }
   if (result.data.length === 0) {
     return (
-      <EmptyState
-        title="No events yet"
-        description="Create one as a draft, then publish it when volunteers should see it."
-        action={<NewEventLink />}
-      />
+      <Shell>
+        <EmptyState
+          title="No events yet"
+          description="Create one as a draft, then publish it when volunteers should see it."
+          action={<NewEventLink />}
+        />
+      </Shell>
     )
   }
 
   // Server Component: renders once per request, after the request-bound query above.
   // eslint-disable-next-line react-hooks/purity -- see above
   const now = Date.now()
-  return <StaffEventList events={result.data} now={now} />
+  return <StaffEventBrowser events={result.data} now={now} />
 }
 
 export default function AdminEventsPage() {
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Events"
-        actions={<NewEventLink />}
-      />
-
-      <Suspense fallback={<LoadingState label="Loading events" />}>
-        <Events />
-      </Suspense>
-    </div>
+    <Suspense
+      fallback={
+        <Shell>
+          <LoadingState label="Loading events" />
+        </Shell>
+      }
+    >
+      <Events />
+    </Suspense>
   )
 }

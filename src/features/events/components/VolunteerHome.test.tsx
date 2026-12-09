@@ -19,12 +19,12 @@ describe("RegisteredEventList", () => {
     const rows = within(screen.getByRole("list", { name: "Your upcoming events" })).getAllByRole("listitem")
     expect(rows).toHaveLength(2)
     expect(within(rows[0]).getByRole("link", { name: "Food drive" })).toHaveAttribute("href", "/events/e1")
-    expect(within(rows[0]).getByRole("link", { name: "Open 12 King St, Waterloo in maps" })).toHaveAttribute(
+    expect(within(rows[0]).getByRole("link", { name: "Open 12 King St, Waterloo in Google Maps (opens in a new tab)" })).toHaveAttribute(
       "href",
       "https://www.google.com/maps/search/?api=1&query=12%20King%20St%2C%20Waterloo"
     )
     expect(within(rows[1]).getByText("Location to be announced")).toBeInTheDocument()
-    expect(within(rows[1]).queryByRole("link", { name: /in maps/ })).not.toBeInTheDocument()
+    expect(within(rows[1]).queryByRole("link", { name: /in Google Maps/ })).not.toBeInTheDocument()
   })
 })
 
