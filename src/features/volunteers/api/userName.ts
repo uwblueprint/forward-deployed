@@ -1,10 +1,11 @@
 import { z } from "zod"
 
 import { getUserRole } from "@/features/auth"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 
 import { userNameSchema, type UserName } from "../schemas/volunteerSchema"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
 
 export type UserNameError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -13,7 +14,7 @@ export type UserNameError =
   | { type: "not-found" }
   | { type: "backend"; message: string }
 
-export type UserNameResult<T> = { ok: true; data: T } | { ok: false; error: UserNameError }
+export type UserNameResult<T> = Result<T, UserNameError>
 
 /**
  * Plain server-side function - not a Server Action. Call it from inside a
@@ -32,10 +33,7 @@ export async function updateUserName(userId: string, input: unknown): Promise<Us
     return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   if (userId !== user.id && (await getUserRole(user)) !== "admin") {

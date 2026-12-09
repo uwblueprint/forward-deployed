@@ -37,7 +37,11 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && isProtectedPath(request.nextUrl.pathname)) {
+  // The root page also sends a signed-out visitor to /login, but it streams, so its
+  // redirect arrives inside a 200 page. Doing it here gives a real HTTP redirect.
+  const { pathname } = request.nextUrl;
+
+  if (!user && (pathname === "/" || isProtectedPath(pathname))) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 

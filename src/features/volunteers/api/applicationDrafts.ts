@@ -1,7 +1,8 @@
 import type { Json } from "@/lib/supabase/database.types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { isPlainObject } from "@/lib/isPlainObject"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
 
 export type ApplicationDraftError =
   | { type: "validation"; message: string }
@@ -9,9 +10,7 @@ export type ApplicationDraftError =
   | { type: "no-profile" }
   | { type: "backend"; message: string }
 
-export type ApplicationDraftResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: ApplicationDraftError }
+export type ApplicationDraftResult<T> = Result<T, ApplicationDraftError>
 
 export interface ApplicationDraft {
   responses: Record<string, Json>
@@ -55,10 +54,7 @@ export async function saveDraft(
     return { ok: false, error: { type: "validation", message: "Draft responses must be a JSON object" } }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
@@ -99,10 +95,7 @@ export async function saveDraft(
 
 /** The caller's own draft, or `null` if they haven't saved one. */
 export async function loadDraft(): Promise<ApplicationDraftResult<ApplicationDraft | null>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
@@ -129,10 +122,7 @@ export async function loadDraft(): Promise<ApplicationDraftResult<ApplicationDra
  * unconditionally.
  */
 export async function deleteDraft(): Promise<ApplicationDraftResult<null>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }

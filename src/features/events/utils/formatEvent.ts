@@ -100,3 +100,26 @@ export function dayRangeToBounds(from?: string, to?: string): { startsAfter?: st
   }
   return bounds
 }
+
+const ZONED_INPUT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+
+/** An instant as the "YYYY-MM-DDTHH:mm" a datetime-local input takes, on EVENT_TIME_ZONE's clock. */
+export function toZonedInput(iso: string): string {
+  const instant = Date.parse(iso)
+  if (Number.isNaN(instant)) return ""
+  return new Date(instant + zoneOffsetMs(instant)).toISOString().slice(0, 16)
+}
+
+/**
+ * The reverse: a datetime-local value read on EVENT_TIME_ZONE's clock, as an
+ * ISO instant. Null for anything that isn't a real date and time.
+ */
+export function fromZonedInput(value: string): string | null {
+  if (!ZONED_INPUT.test(value)) return null
+  const wallClock = Date.parse(`${value}:00Z`)
+  if (Number.isNaN(wallClock)) return null
+  // The offset depends on the instant, which isn't known yet: guess with the
+  // wall clock, then correct once, so times near a clock change land right.
+  const guess = wallClock - zoneOffsetMs(wallClock)
+  return new Date(wallClock - zoneOffsetMs(guess)).toISOString()
+}

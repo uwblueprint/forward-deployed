@@ -8,6 +8,7 @@ export {
   getMyEventsAction,
   getMyVolunteerStatusAction,
   getOpportunitiesAction,
+  getVolunteerHomeAction,
   registerForEventAction,
   setAttendanceAction,
   updateEventAction,
@@ -38,4 +39,7 @@ export type {
   StaffEventFilters,
 } from "./events"
 export type { EventMutationError, EventMutationResult } from "./manageEvents"
+export { getEventCategories, getStaffEvent } from "./staffEvent"
+export type { StaffEventError, StaffEventResult } from "./staffEvent"
 export type { EventCancellationError, EventCancellationResult, EventRegistrationError, EventRegistrationResult } from "./registrations"
+export type { VolunteerHome, VolunteerHomeError, VolunteerHomeResult } from "./volunteerHome"

@@ -2,10 +2,13 @@ import { z } from "zod"
 
 import { getUserRole } from "@/features/auth"
 import type { Event } from "@/lib/adapters/types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 
 import { EVENT_TRANSITIONS, transitionBlocker, type EventStatus } from "../utils/eventState"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { RLS_VIOLATION } from "@/lib/pg-errors"
+import { isStaffRole } from "@/lib/roles"
 
 export type EventTransitionError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -17,9 +20,7 @@ export type EventTransitionError =
   | { type: "conflict" }
   | { type: "backend"; message: string }
 
-export type EventTransitionResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: EventTransitionError }
+export type EventTransitionResult<T> = Result<T, EventTransitionError>
 
 const inputSchema = z.object({
   eventId: z.guid(),
@@ -27,7 +28,6 @@ const inputSchema = z.object({
 })
 
 const EVENT_COLUMNS = "*, registration_count"
-const RLS_VIOLATION = "42501"
 const INVALID_STATE = "55000"
 
 /**
@@ -49,14 +49,11 @@ export async function changeEventStatus(
     return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const role = await getUserRole(user)
-  if (role !== "admin" && role !== "manager") return { ok: false, error: { type: "forbidden" } }
+  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
 
   const { data: event, error: readError } = await supabase
     .from("events")

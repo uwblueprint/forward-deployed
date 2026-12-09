@@ -1,8 +1,9 @@
 import { z } from "zod"
 
 import { getUserRole } from "@/features/auth"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
+import { RLS_VIOLATION, UNIQUE_VIOLATION } from "@/lib/pg-errors"
 
 export type ApplicationNoteError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -19,9 +20,6 @@ const noteSchema = z.object({
   note: z.string().max(5000),
 })
 
-const UNIQUE_VIOLATION = "23505"
-const RLS_VIOLATION = "42501"
-
 /**
  * Plain server-side function - not a Server Action. Call it from inside a
  * Server Action or Route Handler; do not add "use server" to this file.
@@ -37,10 +35,7 @@ export async function saveApplicationNote(applicationId: string, note: string): 
     return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
   // RLS hides notes from everyone else, which would read as "nothing to
   // change" below; say so instead of reporting success.
