@@ -33,4 +33,10 @@ describe("MetricCard", () => {
     expect(badgeLink).toHaveAttribute("href", "/admin/applications")
     expect(cardLink).not.toContainElement(badgeLink)
   })
+
+  it("is a plain tile without href", () => {
+    render(<MetricCard label="Volunteers registered" value="3/6" />)
+    expect(screen.getByText("3/6")).toBeInTheDocument()
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+  })
 })
