@@ -80,7 +80,7 @@ function columnsFor(now: number): DataTableColumnDef<Event>[] {
   ]
 }
 
-/** Every event in the organization, drafts included, newest first. */
+/** The staff Events page in list view. The page's own search box filters `events`. */
 export function StaffEventList({ events, now }: StaffEventListProps) {
   const columns = useMemo(() => columnsFor(now), [now])
 
@@ -89,7 +89,7 @@ export function StaffEventList({ events, now }: StaffEventListProps) {
       data={events}
       columns={columns}
       initialSorting={[{ id: "date", desc: true }]}
-      searchPlaceholder="Search events"
+      searchable={false}
       itemNoun="events"
     />
   )

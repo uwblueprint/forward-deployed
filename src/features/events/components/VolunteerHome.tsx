@@ -1,24 +1,12 @@
 import Link from "next/link"
-import { ArrowUpRightIcon, CalendarDaysIcon, FlowerIcon, MapPinIcon, SettingsIcon, TimerIcon, UsersIcon } from "lucide-react"
+import { FlowerIcon, SettingsIcon, TimerIcon, UsersIcon } from "lucide-react"
 
-import { InitialsAvatar } from "@/components/common/data-display/InitialsAvatar"
+import { InitialsAvatar, LocationPill } from "@/components/common/data-display"
 import { buttonVariants } from "@/components/ui/button"
 import type { Event } from "@/lib/adapters/types"
 
 import { formatEventDay, formatEventTimeRange, spotsLeft } from "../utils/formatEvent"
-
-// Events have no image yet; a neutral tile holds the Figma image slot.
-function ImageTile({ className }: { className: string }) {
-  return (
-    <div aria-hidden className={`flex shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground ${className}`}>
-      <CalendarDaysIcon className="size-8" />
-    </div>
-  )
-}
-
-function mapsUrl(location: string) {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
-}
+import { EventThumbnail } from "./EventThumbnail"
 
 /** Figma "Your Events": the volunteer's own signups, one row each. The title links to the event. */
 export function RegisteredEventList({ events, label }: { events: Event[]; label: string }) {
@@ -31,7 +19,7 @@ export function RegisteredEventList({ events, label }: { events: Event[]; label:
             <p className="text-body-sm text-muted-foreground">{formatEventTimeRange(event)}</p>
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-4">
-            <ImageTile className="hidden size-24 sm:flex" />
+            <EventThumbnail className="hidden sm:flex" />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <h3 className="truncate text-header-sm">
                 <Link
@@ -42,21 +30,7 @@ export function RegisteredEventList({ events, label }: { events: Event[]; label:
                 </Link>
               </h3>
               {event.category && <p className="truncate text-body-sm text-muted-foreground">{event.category}</p>}
-              <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted py-1 pr-1 pl-2 text-caption-md text-muted-foreground">
-                <MapPinIcon aria-hidden className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1 truncate">{event.location ?? "Location to be announced"}</span>
-                {event.location && (
-                  <a
-                    href={mapsUrl(event.location)}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`Open ${event.location} in maps`}
-                    className={buttonVariants({ variant: "outline", size: "icon-xs", className: "relative z-10" })}
-                  >
-                    <ArrowUpRightIcon aria-hidden />
-                  </a>
-                )}
-              </div>
+              <LocationPill location={event.location} />
             </div>
           </div>
         </li>
@@ -125,7 +99,7 @@ export function DiscoverEventCard({ event }: { event: Event }) {
       className="flex w-44 shrink-0 flex-col gap-2 rounded-xl p-2 transition-colors outline-none hover:bg-primary/5 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <div className="relative">
-        <ImageTile className="size-40" />
+        <EventThumbnail className="size-40" />
         {spots != null && (
           <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-selected px-1.5 py-0.5 text-caption-sm text-brand">
             <UsersIcon aria-hidden className="size-3" />

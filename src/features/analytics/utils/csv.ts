@@ -1,17 +1,7 @@
 import { EVENT_TIME_ZONE } from "@/features/events/utils/formatEvent"
+import { toCsv, type CsvValue } from "@/lib/csv"
 
 import type { CompletedEventRow } from "../api/report"
-
-// A spreadsheet runs a cell that starts with one of these as a formula. Event
-// titles and locations are typed by people, so such a cell is made plain text.
-const FORMULA_START = /^[=+\-@\t\r]/
-
-function cell(value: string | number | null): string {
-  if (value == null) return ""
-  let text = String(value)
-  if (typeof value === "string" && FORMULA_START.test(text)) text = `'${text}`
-  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
-}
 
 const dateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: EVENT_TIME_ZONE })
 
@@ -26,7 +16,7 @@ export function eventHours(event: Pick<CompletedEventRow, "starts_at" | "ends_at
 
 /** The completed-events table as a CSV file, one row per event. */
 export function completedEventsCsv(events: CompletedEventRow[]): string {
-  const rows: (string | number | null)[][] = [
+  return toCsv([
     ["Event", "Date", "Location", "Status", "Registered", "Capacity", "Attended", "Volunteer hours"],
     ...events.map((event) => [
       event.title,
@@ -38,7 +28,5 @@ export function completedEventsCsv(events: CompletedEventRow[]): string {
       event.attended,
       formatHours(eventHours(event) * event.attended),
     ]),
-  ]
-  // The leading mark tells Excel the file is UTF-8; without it accented names come out garbled.
-  return "\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n"
+  ] satisfies CsvValue[][])
 }

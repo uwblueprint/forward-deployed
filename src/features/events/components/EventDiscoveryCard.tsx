@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { CalendarDaysIcon, MapPinIcon } from "lucide-react"
+import { MapPinIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import type { Event } from "@/lib/adapters/types"
@@ -7,6 +7,7 @@ import type { Event } from "@/lib/adapters/types"
 import { deriveEventState } from "../utils/eventState"
 import { formatEventDay, formatEventTimeRange } from "../utils/formatEvent"
 import { EventStatusChip, eventChip } from "./EventStatusChip"
+import { EventThumbnail } from "./EventThumbnail"
 
 interface EventDiscoveryCardProps {
   event: Event
@@ -29,13 +30,7 @@ export function EventDiscoveryCard({ event, eligible, now }: EventDiscoveryCardP
         dimmed && "bg-muted/40"
       )}
     >
-      {/* Events have no image yet; a neutral tile holds the Figma image slot. */}
-      <div
-        aria-hidden
-        className="hidden size-24 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:flex"
-      >
-        <CalendarDaysIcon className="size-8" />
-      </div>
+      <EventThumbnail className="hidden sm:flex" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-caption-md text-muted-foreground">
           <span className="text-foreground">{formatEventDay(event)}</span> {formatEventTimeRange(event)}

@@ -1,39 +1,27 @@
-import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 
-import { DetailList, DetailRow, DetailSection, DetailSections, PageHeader } from "@/components/common/data-display"
+import { Breadcrumbs, DetailList, DetailRow } from "@/components/common/data-display"
 import { ErrorState, LoadingState } from "@/components/common/states"
-import { buttonVariants } from "@/components/ui/button"
 import { requireRole } from "@/features/auth"
 import {
-  EventSignups,
+  EventOverviewCard,
   EventStatusActions,
+  EventThumbnail,
   formatEventTimeRange,
   getEventRegistrationsAction,
   getStaffEvent,
   StaffEventStatusChip,
   transitionBlocker,
-  type EventRegistration,
 } from "@/features/events"
 import type { Event } from "@/lib/adapters/types"
 import { formatDate } from "@/lib/format"
 
-function when(event: Event): string {
+/** "Nov 21, 2026", or both days for an event that runs past midnight or longer. */
+function days(event: Event): string {
   const start = formatDate(event.starts_at)
   const end = formatDate(event.ends_at)
-  // A multi-day event names both days; the time range alone would read as one evening.
-  return start === end ? `${start}, ${formatEventTimeRange(event)}` : `${start} to ${end}, ${formatEventTimeRange(event)}`
-}
-
-function signupSummary(registrations: EventRegistration[], capacity: number | null): string {
-  const registered = registrations.filter((r) => r.status === "registered")
-  const cancelled = registrations.length - registered.length
-  const attended = registered.filter((r) => r.attendance_status === "attended").length
-  const parts = [capacity == null ? `${registered.length} registered` : `${registered.length} of ${capacity} spots taken`]
-  if (cancelled > 0) parts.push(`${cancelled} cancelled`)
-  if (attended > 0) parts.push(`${attended} attended`)
-  return parts.join(" · ")
+  return start === end ? start : `${start} to ${end}`
 }
 
 async function StaffEvent({ id }: { id: string }) {
@@ -55,37 +43,39 @@ async function StaffEvent({ id }: { id: string }) {
   // The one blocked change worth explaining: a draft with no way forward looks broken otherwise.
   const publishBlocker = event.status === "draft" ? transitionBlocker(event, "published", now) : null
 
+  const registrations = registrationsResult.ok ? registrationsResult.data : null
+  if (!registrationsResult.ok) console.error("Failed to load sign-ups", registrationsResult.error)
+
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        breadcrumbs={[{ label: "Events", href: "/admin/events" }, { label: "Manage Event" }]}
-        title={event.title}
-        badge={<StaffEventStatusChip event={event} now={now} />}
-        actions={
-          <>
-            {event.status !== "cancelled" && (
-              <Link href={`/admin/events/${event.id}/edit`} className={buttonVariants({ variant: "outline" })}>
-                Edit Event
-              </Link>
-            )}
+      <Breadcrumbs items={[{ label: "Events", href: "/admin/events" }, { label: "Manage Event" }]} />
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <EventThumbnail />
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-header-md wrap-anywhere">{event.title}</h1>
+              <StaffEventStatusChip event={event} now={now} />
+            </div>
+            <p className="text-body-sm text-muted-foreground">{days(event)}</p>
+            <p className="text-body-sm text-muted-foreground">{formatEventTimeRange(event)}</p>
+          </div>
+
+          {publishBlocker && (
+            <p className="text-body-sm text-muted-foreground">{publishBlocker}. Edit the start time to publish it.</p>
+          )}
+          {event.status === "published" && new Date(event.ends_at).getTime() <= now && (
+            <p className="text-body-sm text-muted-foreground">
+              This event has ended. Record attendance, then mark it completed.
+            </p>
+          )}
+
+          <div className="flex flex-col gap-2 *:w-full">
             <EventStatusActions event={event} now={now} />
-          </>
-        }
-      />
+          </div>
 
-      {publishBlocker && (
-        <p className="text-body-sm text-muted-foreground">{publishBlocker}. Edit the start time to publish it.</p>
-      )}
-      {event.status === "published" && new Date(event.ends_at).getTime() <= now && (
-        <p className="text-body-sm text-muted-foreground">
-          This event has ended. Record attendance below, then mark it completed.
-        </p>
-      )}
-
-      <DetailSections>
-        <DetailSection title="Event overview">
           <DetailList>
-            <DetailRow label="When">{when(event)}</DetailRow>
             <DetailRow label="Location">{event.location}</DetailRow>
             <DetailRow label="Category">{event.category}</DetailRow>
             <DetailRow label="Capacity">{event.capacity == null ? "No limit" : String(event.capacity)}</DetailRow>
@@ -95,29 +85,10 @@ async function StaffEvent({ id }: { id: string }) {
             <DetailRow label="Description">{event.description}</DetailRow>
             <DetailRow label="Requirements">{event.requirements}</DetailRow>
           </DetailList>
-        </DetailSection>
+        </div>
 
-        {registrationsResult.ok ? (
-          <DetailSection
-            title="Sign-ups"
-            description={
-              registrationsResult.data.length === 0
-                ? event.status === "draft"
-                  ? "Volunteers can sign up once the event is published."
-                  : "No one has signed up yet."
-                : `${signupSummary(registrationsResult.data, event.capacity)}${started ? "" : ". Attendance can be recorded once the event starts."}`
-            }
-          >
-            {registrationsResult.data.length > 0 && (
-              <EventSignups registrations={registrationsResult.data} started={started} />
-            )}
-          </DetailSection>
-        ) : (
-          <DetailSection title="Sign-ups">
-            <ErrorState title="Couldn't load sign-ups" description="Refresh the page to try again." />
-          </DetailSection>
-        )}
-      </DetailSections>
+        <EventOverviewCard event={event} registrations={registrations} started={started} />
+      </div>
     </div>
   )
 }
