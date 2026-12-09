@@ -6,7 +6,7 @@ import { accountIdentity } from "@/components/common/navigation"
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/states"
 import { buttonVariants } from "@/components/ui/button"
 import { requireRole } from "@/features/auth"
-import { DiscoverEventCard, ImpactCard, RegisteredEventList, getVolunteerHomeAction } from "@/features/events"
+import { ApplicationNotice, DiscoverEventCard, ImpactCard, RegisteredEventList, getVolunteerHomeAction } from "@/features/events"
 
 // How many of each the home page previews; the full lists live on their own pages.
 const UPCOMING_SHOWN = 3
@@ -31,11 +31,14 @@ async function VolunteerDashboard() {
     )
   }
 
-  const { upcoming, discover, hours, eventsAttended } = result.data
+  const { volunteerStatus, upcoming, discover, hours, eventsAttended } = result.data
+  const canSignUp = volunteerStatus === "approved"
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-6 sm:px-6">
       <h1 className="text-header-lg">{firstName ? `Welcome, ${firstName}` : "Welcome"}</h1>
+
+      <ApplicationNotice status={volunteerStatus} />
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="your-events" className="flex min-w-0 flex-col gap-4">
@@ -71,7 +74,9 @@ async function VolunteerDashboard() {
             <h2 id="discover-events" className="text-header-md">
               Discover Events
             </h2>
-            <p className="text-body-md text-muted-foreground">Open events you can sign up for.</p>
+            <p className="text-body-md text-muted-foreground">
+              {canSignUp ? "Open events you can sign up for." : "Events that are open for sign-up."}
+            </p>
           </div>
           <Link href="/events" className={buttonVariants()}>
             View all events <ArrowUpRightIcon aria-hidden />

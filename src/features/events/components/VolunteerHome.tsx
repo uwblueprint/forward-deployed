@@ -3,7 +3,7 @@ import { ArrowUpRightIcon, CalendarDaysIcon, FlowerIcon, MapPinIcon, SettingsIco
 
 import { InitialsAvatar } from "@/components/common/data-display/InitialsAvatar"
 import { buttonVariants } from "@/components/ui/button"
-import type { Event } from "@/lib/adapters/types"
+import type { Event, VolunteerStatus } from "@/lib/adapters/types"
 
 import { formatEventDay, formatEventTimeRange, spotsLeft } from "../utils/formatEvent"
 
@@ -138,5 +138,49 @@ export function DiscoverEventCard({ event }: { event: Event }) {
         <p className="truncate text-body-sm text-muted-foreground">{formatEventDay(event)}</p>
       </div>
     </Link>
+  )
+}
+
+const APPLICATION_NOTICE = {
+  none: {
+    title: "Finish your application",
+    description: "You can browse events now. Signing up opens once your application is approved.",
+    action: "Start application",
+  },
+  pending: {
+    title: "Your application is in review",
+    description: "You can browse events now. Signing up opens once you're approved.",
+    action: "View application",
+  },
+  rejected: {
+    title: "Your application wasn't successful",
+    description: "You can't sign up for events right now, but you can apply again.",
+    action: "See details",
+  },
+} as const
+
+/**
+ * Tells a volunteer who can't register yet why, and where to go. Without it
+ * the home page looks the same for everyone and the first hint is a refused
+ * sign-up. Renders nothing for an approved volunteer. `status` is null when
+ * the person has no volunteer profile yet.
+ */
+export function ApplicationNotice({ status }: { status: VolunteerStatus | null }) {
+  if (status === "approved") return null
+  const copy = APPLICATION_NOTICE[status ?? "none"]
+
+  return (
+    <section
+      aria-label="Application status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4"
+    >
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h2 className="text-header-sm">{copy.title}</h2>
+        <p className="text-body-sm text-muted-foreground">{copy.description}</p>
+      </div>
+      <Link href="/volunteers/onboarding" className={buttonVariants({ variant: "outline" })}>
+        {copy.action}
+      </Link>
+    </section>
   )
 }

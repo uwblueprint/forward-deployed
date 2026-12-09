@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { testEvent } from "./testEvent"
-import { DiscoverEventCard, ImpactCard, RegisteredEventList } from "./VolunteerHome"
+import { ApplicationNotice, DiscoverEventCard, ImpactCard, RegisteredEventList } from "./VolunteerHome"
 
 describe("RegisteredEventList", () => {
   it("links each title to its event and the location to a map", () => {
@@ -46,5 +46,23 @@ describe("DiscoverEventCard", () => {
 
     rerender(<DiscoverEventCard event={testEvent({ id: "e1", capacity: null })} />)
     expect(screen.queryByText(/Spot/)).not.toBeInTheDocument()
+  })
+})
+
+describe("ApplicationNotice", () => {
+  it("renders nothing for an approved volunteer", () => {
+    const { container } = render(<ApplicationNotice status="approved" />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it.each([
+    [null, "Finish your application", "Start application"],
+    ["pending", "Your application is in review", "View application"],
+    ["rejected", "Your application wasn't successful", "See details"],
+  ] as const)("for status %s says why and links to the application", (status, title, action) => {
+    render(<ApplicationNotice status={status} />)
+    const notice = screen.getByRole("region", { name: "Application status" })
+    expect(within(notice).getByRole("heading", { name: title })).toBeInTheDocument()
+    expect(within(notice).getByRole("link", { name: action })).toHaveAttribute("href", "/volunteers/onboarding")
   })
 })
