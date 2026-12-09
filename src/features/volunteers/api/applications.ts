@@ -1,7 +1,9 @@
 import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
 import type { CustomField } from "@/lib/customFieldAnswers"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { RLS_VIOLATION, UNIQUE_VIOLATION } from "@/lib/pg-errors"
 
 import { resumeSchema } from "../schemas/volunteerSchema"
 
@@ -13,9 +15,7 @@ export type VolunteerApplicationError =
   | { type: "not-eligible" }
   | { type: "backend"; message: string }
 
-export type VolunteerApplicationResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: VolunteerApplicationError }
+export type VolunteerApplicationResult<T> = Result<T, VolunteerApplicationError>
 
 // Postgres SQLSTATEs the applications RLS/unique-index layer can raise here
 // (see supabase/migrations/20261027220355_create_tables.sql,
@@ -29,8 +29,6 @@ export type VolunteerApplicationResult<T> =
 // - 22023 invalid_parameter_value: the database's answer check refused an
 //   answer. It applies the same rules as the check below, so this only
 //   happens if the organization's questions changed in between.
-const UNIQUE_VIOLATION = "23505"
-const RLS_VIOLATION = "42501"
 const INVALID_ANSWERS = "22023"
 
 /**
@@ -59,9 +57,6 @@ const INVALID_ANSWERS = "22023"
  * `resumePath` is the storage path of a resume already uploaded to the
  * `resumes` bucket - upload first, then submit the resulting path. Required,
  * per the frozen onboarding design (FOR-105).
- *
- * Deliberately backend-only: no wizard integration here. The returned `id`
- * is for a later ticket to use for frontend draft cleanup.
  */
 export async function submitVolunteerApplication(
   responses: unknown = {},
@@ -72,10 +67,7 @@ export async function submitVolunteerApplication(
     return { ok: false, error: { type: "validation", fieldErrors: { resumePath: ["Attach your resume as a PDF"] } } }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }

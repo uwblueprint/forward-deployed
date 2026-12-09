@@ -1,8 +1,9 @@
 import { z } from "zod"
 
 import type { Enums } from "@/lib/supabase/database.types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
+import { RLS_VIOLATION } from "@/lib/pg-errors"
 
 export type ApplicationDecision = "approved" | "rejected"
 
@@ -37,7 +38,7 @@ const decisionSchema = z.object({
 // SQLSTATEs public.decide_application raises (see
 // supabase/migrations/20261118014015_decide_application.sql).
 const ERROR_TYPES: Partial<Record<string, "not-allowed" | "not-found" | "not-latest" | "already-decided">> = {
-  "42501": "not-allowed", // not staff in that organization, their own application, or a manager writing a note
+  [RLS_VIOLATION]: "not-allowed", // not staff in that organization, their own application, or a manager writing a note
   P0002: "not-found", // no such application in the caller's organization
   "55000": "not-latest", // the volunteer has applied again since
   "22023": "already-decided", // repeated, or someone changed it since the reviewer looked
@@ -77,10 +78,7 @@ export async function approveOrRejectApplication(
     return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
@@ -121,7 +119,7 @@ const messageSchema = z.object({
 
 // SQLSTATEs public.edit_applicant_message raises (same migration).
 const MESSAGE_ERROR_TYPES: Partial<Record<string, "not-allowed" | "not-found" | "not-rejected">> = {
-  "42501": "not-allowed",
+  [RLS_VIOLATION]: "not-allowed",
   P0002: "not-found",
   "22023": "not-rejected",
 }
@@ -140,10 +138,7 @@ export async function editApplicantMessage(
     return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
   }
 
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }

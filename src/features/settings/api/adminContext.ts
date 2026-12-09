@@ -1,10 +1,12 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js"
 
 import type { Database, Json, Tables } from "@/lib/supabase/database.types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 
 import { CUSTOM_FIELD_TYPES, type CustomFieldType } from "../schemas/settingsSchema"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
 
 export type SettingsError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -13,7 +15,7 @@ export type SettingsError =
   | { type: "not-found" }
   | { type: "backend"; message: string }
 
-export type SettingsResult<T> = { ok: true; data: T } | { ok: false; error: SettingsError }
+export type SettingsResult<T> = Result<T, SettingsError>
 
 /** A question as the settings screens show it. */
 export interface CustomQuestion {
@@ -33,10 +35,7 @@ type AdminContext = { supabase: SupabaseClient<Database>; organizationId: string
  * turns a refusal into a clear not-allowed instead of zero rows changed.
  */
 export async function getAdminContext(): Promise<{ ok: true; data: AdminContext } | { ok: false; error: SettingsError }> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
 
   if (!user) {
     return { ok: false, error: { type: "unauthenticated" } }
@@ -66,12 +65,12 @@ const CHECK_CONSTRAINT_FIELDS: Array<[constraint: string, field: string, message
   ["organizations_settings_lists", "form", "Categories and skills must be lists of text"],
 ]
 
-/** 42501 is a permission refusal and 23514 a failed check; anything else is unexpected. */
+/** A permission refusal or a failed check is expected; anything else is not. */
 export function fromDatabaseError(error: PostgrestError): SettingsError {
-  if (error.code === "42501") {
+  if (error.code === RLS_VIOLATION) {
     return { type: "not-allowed" }
   }
-  if (error.code === "23514") {
+  if (error.code === CHECK_VIOLATION) {
     const match = CHECK_CONSTRAINT_FIELDS.find(([constraint]) => error.message.includes(constraint))
     if (match) return { type: "validation", fieldErrors: { [match[1]]: [match[2]] } }
     // A check this list doesn't know. Its text names database rules, so log it and say something plain.

@@ -3,8 +3,10 @@ import { z } from "zod"
 import { getUserRole } from "@/features/auth"
 import type { VolunteerAvailabilitySlot } from "@/lib/adapters"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { isStaffRole } from "@/lib/roles"
 
 export type VolunteerDetailsError =
   | { type: "unauthenticated" }
@@ -12,9 +14,7 @@ export type VolunteerDetailsError =
   | { type: "not-found" }
   | { type: "backend"; message: string }
 
-export type VolunteerDetailsResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: VolunteerDetailsError }
+export type VolunteerDetailsResult<T> = Result<T, VolunteerDetailsError>
 
 export interface VolunteerLatestApplication {
   id: string
@@ -46,7 +46,6 @@ export interface VolunteerDetails {
   skillOptions: string[]
 }
 
-const STAFF_ROLES = ["admin", "manager"]
 const HOUR_MS = 60 * 60 * 1000
 
 function textList(value: unknown): string[] {
@@ -76,14 +75,11 @@ function attendance(value: string | null): VolunteerEventHistoryItem["attendance
 export async function getVolunteerDetails(
   volunteerId: string
 ): Promise<VolunteerDetailsResult<VolunteerDetails>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const role = await getUserRole(user)
-  if (!role || !STAFF_ROLES.includes(role)) return { ok: false, error: { type: "forbidden" } }
+  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
 
   // guid, not uuid: Postgres accepts ids that aren't RFC 4122 variants.
   if (!z.guid().safeParse(volunteerId).success) return { ok: false, error: { type: "not-found" } }
