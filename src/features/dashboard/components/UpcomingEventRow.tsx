@@ -18,7 +18,7 @@ function volunteersLabel(event: Pick<UpcomingEvent, "capacity" | "registration_c
 
 export function UpcomingEventRow({ event }: { event: UpcomingEvent }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
+    <div className="flex flex-col gap-2 p-4">
       <div className="flex flex-col">
         <span className="text-caption-md text-muted-foreground">{formatEventTimeRange(event)}</span>
         <span className="text-body-md font-medium text-foreground">{event.title}</span>

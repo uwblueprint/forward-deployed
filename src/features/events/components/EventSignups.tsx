@@ -146,7 +146,7 @@ export function EventSignups({ registrations, started }: EventSignupsProps) {
         data={registrations}
         columns={columns}
         initialSorting={[{ id: "signedUp", desc: false }]}
-        searchPlaceholder="Search sign-ups"
+        searchPlaceholder="Search volunteers..."
         itemNoun="sign-ups"
       />
     </div>

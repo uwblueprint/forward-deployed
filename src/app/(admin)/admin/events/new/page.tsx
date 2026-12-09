@@ -18,8 +18,8 @@ export default function NewEventPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        breadcrumbs={[{ label: "Events", href: "/admin/events" }, { label: "New event" }]}
-        title="New event"
+        breadcrumbs={[{ label: "Events", href: "/admin/events" }, { label: "Create Event" }]}
+        title="Create Event"
         description="It's saved as a draft. Volunteers see it once you publish it."
       />
 

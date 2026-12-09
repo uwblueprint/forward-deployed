@@ -1,4 +1,3 @@
-import { PageHeader } from "@/components/common/data-display"
 import { MetricCard, type MetricCardProps } from "@/components/common/metrics"
 import { EmptyState } from "@/components/common/states"
 import { requireRole } from "@/features/auth"
@@ -69,9 +68,10 @@ export async function DashboardOverview({ searchParams }: { searchParams: Promis
   ]
 
   return (
-    // Same frame as the other staff pages: a page header, then sections a step apart.
+    // Figma "Admin Dashboard": the greeting is a quiet line above the cards, not a page title.
+    // No padding of its own; the shell's <main> already pads every staff page.
     <div className="flex flex-col gap-6">
-      <PageHeader title={getGreeting(firstName)} description="Here's what's coming up at your organization." />
+      <h1 className="text-body-md text-muted-foreground">{getGreeting(firstName)}</h1>
       <div className="flex flex-wrap gap-4">
         {metrics.map((metric) => (
           <MetricCard key={metric.label} {...metric} />

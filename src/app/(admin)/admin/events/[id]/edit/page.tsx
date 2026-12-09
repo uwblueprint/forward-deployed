@@ -24,10 +24,10 @@ async function EditEvent({ id }: { id: string }) {
       <PageHeader
         breadcrumbs={[
           { label: "Events", href: "/admin/events" },
-          { label: event.title, href: `/admin/events/${event.id}` },
-          { label: "Edit" },
+          { label: "Manage Event", href: `/admin/events/${event.id}` },
+          { label: "Edit Event" },
         ]}
-        title="Edit event"
+        title="Edit Event"
         description={
           event.status === "published"
             ? "This event is published, so volunteers see changes right away."

@@ -8,7 +8,7 @@ import { CommandIcon, MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, XIcon } f
 import { Drawer } from "@base-ui/react/drawer"
 import { useRender } from "@base-ui/react/use-render"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 export type NavItem = {
@@ -33,6 +33,8 @@ export type AppShellProps = {
   navLabel: string
   // Rendered in the sidebar footer, e.g. <AccountMenu />. Server-rendered by the layout.
   account?: ReactNode
+  // The one thing people come here to do, as a button above the links (Figma: "Create Event").
+  primaryAction?: NavItem
   title?: string
   collapsible?: keyof typeof SIDEBAR_VARIANTS
   // Which end of the header holds the mobile menu button.
@@ -45,6 +47,7 @@ export function AppShell({
   utilityNavItems = [],
   navLabel,
   account,
+  primaryAction,
   title = "UW Blueprint",
   collapsible = "icon",
   mobileMenuSide = "start",
@@ -89,6 +92,7 @@ export function AppShell({
         )}
       >
         <SidebarHeader title={title} collapsed={rail} />
+        {primaryAction && <PrimaryAction item={primaryAction} collapsed={rail} />}
         <ShellNav
           label={navLabel}
           navItems={navItems}
@@ -140,6 +144,7 @@ export function AppShell({
                       <XIcon />
                     </Drawer.Close>
                   </div>
+                  {primaryAction && <PrimaryAction item={primaryAction} onNavigate={() => setMobileOpen(false)} />}
                   <ShellNav
                     label={navLabel}
                     navItems={navItems}
@@ -188,6 +193,30 @@ function SidebarHeader({ title, collapsed }: { title: string; collapsed: boolean
     <div className={cn("flex h-14 items-center gap-2 px-4", collapsed && "justify-center px-0")}>
       <CommandIcon className="size-5 shrink-0" aria-hidden />
       <span className={cn("truncate font-medium", collapsed && "sr-only")}>{title}</span>
+    </div>
+  )
+}
+
+function PrimaryAction({
+  item: { label, href, icon: Icon },
+  collapsed = false,
+  onNavigate,
+}: {
+  item: NavItem
+  collapsed?: boolean
+  onNavigate?: () => void
+}) {
+  return (
+    <div className="px-2 pb-1">
+      <Link
+        href={href}
+        onClick={onNavigate}
+        title={collapsed ? label : undefined}
+        className={cn(buttonVariants(), "w-full", collapsed && "px-0")}
+      >
+        {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
+        <span className={cn("truncate", collapsed && "sr-only")}>{label}</span>
+      </Link>
     </div>
   )
 }

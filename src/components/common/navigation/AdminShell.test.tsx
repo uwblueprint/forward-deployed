@@ -38,21 +38,26 @@ describe("AdminShell", () => {
     expect(screen.getByRole("link", { name: "Applications" })).toBeInTheDocument()
   })
 
+  it("offers Create Event above the links", () => {
+    render(<AdminShell>content</AdminShell>)
+    expect(screen.getByRole("link", { name: "Create Event" })).toHaveAttribute("href", "/admin/events/new")
+  })
+
   it("matches the Figma admin nav order", () => {
     expect(DEFAULT_ADMIN_NAV_ITEMS.map((item) => item.label)).toEqual([
-      "Overview",
+      "Homepage",
       "Volunteers",
       "Applications",
       "Events",
-      "Analytics",
+      "Reporting & Analytics",
     ])
     expect(DEFAULT_ADMIN_UTILITY_NAV_ITEMS.map((item) => item.label)).toEqual(["Settings"])
   })
 
   it("marks the current route link and titles the header with it", () => {
     render(<AdminShell>x</AdminShell>)
-    expect(screen.getByRole("banner")).toHaveTextContent("Overview")
-    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute(
+    expect(screen.getByRole("banner")).toHaveTextContent("Homepage")
+    expect(screen.getByRole("link", { name: "Homepage" })).toHaveAttribute(
       "aria-current",
       "page"
     )
@@ -68,7 +73,7 @@ describe("AdminShell", () => {
       </AdminShell>
     )
     expect(screen.getByRole("link", { name: "Reports" })).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: "Overview" })).toBeNull()
+    expect(screen.queryByRole("link", { name: "Homepage" })).toBeNull()
   })
 
   it("renders the account slot in the sidebar footer", () => {

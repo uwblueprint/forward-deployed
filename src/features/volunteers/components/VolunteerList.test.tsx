@@ -52,7 +52,7 @@ describe("VolunteerList", () => {
       "Email",
       "Status",
       "Location",
-      "Signed up",
+      "Date",
       "Open",
     ])
   })
@@ -81,11 +81,11 @@ describe("VolunteerList", () => {
     const user = userEvent.setup()
     render(<VolunteerList volunteers={volunteers} />)
 
-    await user.type(screen.getByRole("searchbox", { name: "Search volunteers" }), "first aid")
+    await user.type(screen.getByRole("searchbox", { name: "Search volunteers..." }), "first aid")
     expect(bodyRows().map(nameOf)).toEqual(["Zara Ali"])
 
-    await user.clear(screen.getByRole("searchbox", { name: "Search volunteers" }))
-    await user.type(screen.getByRole("searchbox", { name: "Search volunteers" }), "wed")
+    await user.clear(screen.getByRole("searchbox", { name: "Search volunteers..." }))
+    await user.type(screen.getByRole("searchbox", { name: "Search volunteers..." }), "wed")
     expect(bodyRows().map(nameOf)).toEqual(["Zara Ali"])
   })
 

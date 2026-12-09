@@ -170,7 +170,7 @@ export function ApplicationQueue({ applications, now }: ApplicationQueueProps) {
         </TabsList>
       </Tabs>
 
-      <DataTable data={visible} columns={columns} searchPlaceholder="Search applicants" itemNoun="applications" />
+      <DataTable data={visible} columns={columns} searchPlaceholder="Search volunteers..." itemNoun="applications" />
     </div>
   )
 }
