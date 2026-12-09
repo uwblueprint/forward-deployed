@@ -64,8 +64,8 @@ describe("UpcomingEventRow", () => {
     expect(screen.getByText("0 Volunteers")).toBeInTheDocument()
   })
 
-  it("links Manage Event to /admin/events", () => {
+  it("links Manage Event to the event's own staff page", () => {
     render(<UpcomingEventRow event={event()} />)
-    expect(screen.getByRole("link", { name: "Manage Event" })).toHaveAttribute("href", "/admin/events")
+    expect(screen.getByRole("link", { name: "Manage Event" })).toHaveAttribute("href", "/admin/events/e1")
   })
 })

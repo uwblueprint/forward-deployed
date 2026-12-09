@@ -75,7 +75,7 @@ export function AnalyticsReportView({ report }: { report: AnalyticsReport }) {
                       {event.capacity == null ? event.registered : `${event.registered} / ${event.capacity}`}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Link href="/admin/events" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                      <Link href={`/admin/events/${event.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                         Manage Event
                       </Link>
                     </TableCell>

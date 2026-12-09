@@ -15,7 +15,10 @@ function timeOfDay(now: Date): "Morning" | "Afternoon" | "Evening" {
   return "Evening"
 }
 
-/** "Good Afternoon, Alex" - greeting whose time-of-day is always EVENT_TIME_ZONE's, not the server's. */
-export function getGreeting(name: string, now: Date = new Date()): string {
-  return `Good ${timeOfDay(now)}, ${name}`
+/**
+ * "Good Afternoon, Alex" - greeting whose time-of-day is always EVENT_TIME_ZONE's, not the server's.
+ * Without a name it is just "Good Afternoon".
+ */
+export function getGreeting(name: string | null, now: Date = new Date()): string {
+  return name ? `Good ${timeOfDay(now)}, ${name}` : `Good ${timeOfDay(now)}`
 }

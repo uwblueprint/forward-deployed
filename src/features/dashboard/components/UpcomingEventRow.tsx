@@ -42,8 +42,7 @@ export function UpcomingEventRow({ event }: { event: UpcomingEvent }) {
         <span className="rounded-full bg-info-muted px-3 py-1 text-caption-md font-medium text-info">
           {volunteersLabel(event)}
         </span>
-        {/* TODO(FOR-108): link to this event's own admin detail page once one exists. */}
-        <Link href="/admin/events" className={buttonVariants({ variant: "outline", size: "sm" })}>
+        <Link href={`/admin/events/${event.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
           Manage Event
         </Link>
       </div>

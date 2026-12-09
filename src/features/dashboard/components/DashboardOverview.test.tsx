@@ -66,6 +66,17 @@ describe("DashboardOverview", () => {
     expect(screen.getByText("Good Morning, Famay")).toBeInTheDocument()
   })
 
+  it("greets without a name instead of falling back to the email", async () => {
+    mockRequireRole.mockResolvedValue({ email: "jsmith42@example.org", user_metadata: {} })
+    render(await DashboardOverview({ searchParams: params() }))
+    expect(screen.getByRole("heading", { level: 1, name: "Good Morning" })).toBeInTheDocument()
+  })
+
+  it.each(["1e30", "2.5", "-3", "abc", "0"])("treats ?page=%s as page 1", async (page) => {
+    render(await DashboardOverview({ searchParams: params(page) }))
+    expect(mockGetDashboardUpcomingEvents).toHaveBeenCalledWith({ page: 1 })
+  })
+
   it("renders the KPI cards from the counts, linking to their pages", async () => {
     render(await DashboardOverview({ searchParams: params() }))
     expect(screen.getByRole("link", { name: /Upcoming Events/ })).toHaveAttribute("href", "/admin/events")
