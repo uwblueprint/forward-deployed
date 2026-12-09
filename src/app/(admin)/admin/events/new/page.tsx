@@ -20,7 +20,6 @@ export default function NewEventPage() {
       <PageHeader
         breadcrumbs={[{ label: "Events", href: "/admin/events" }, { label: "Create Event" }]}
         title="Create Event"
-        description="It's saved as a draft. Volunteers see it once you publish it."
       />
 
       <Suspense fallback={<LoadingState label="Loading" />}>

@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { SaveIcon } from "lucide-react"
 import { useState, useTransition, type FormEvent } from "react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -10,8 +11,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { Event } from "@/lib/adapters/types"
+import { cn } from "@/lib/utils"
 
-import { createEventAction, updateEventAction } from "../api/actions"
+import { changeEventStatusAction, createEventAction, updateEventAction } from "../api/actions"
 import { fromZonedInput, toZonedInput } from "../utils/formatEvent"
 import { eventSaveErrorMessage } from "./eventErrorMessages"
 
@@ -84,8 +86,11 @@ function toInput(values: Values): { input: Record<string, unknown> } | { errors:
 
 const TEXTAREA_CLASS = "max-h-80 wrap-anywhere"
 
+type Intent = "save" | "publish"
+
 /**
- * Creates an event (as a draft) or edits one. Times are entered on the
+ * Creates an event or edits one (Figma "Event Management" Create Event). A new
+ * event is saved as a draft, or saved and then published in one go. Times are entered on the
  * organization's clock (EVENT_TIME_ZONE), whatever zone the browser is in.
  * The server checks everything again; its field errors show under the fields.
  */
@@ -107,9 +112,19 @@ export function EventForm({ event, categories }: EventFormProps) {
     submitEvent.preventDefault()
     setFormError(null)
 
+    // The button that was pressed: "Publish Event" carries value="publish".
+    const submitter = (submitEvent.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
+    const intent: Intent = submitter?.value === "publish" ? "publish" : "save"
+
     const prepared = toInput(values)
     if ("errors" in prepared) {
       setFieldErrors(prepared.errors)
+      setFormError("Check the highlighted fields.")
+      return
+    }
+    // Checked before saving, so a refused publish doesn't leave a surprise draft behind.
+    if (intent === "publish" && new Date(prepared.input.starts_at as string).getTime() <= Date.now()) {
+      setFieldErrors({ starts_at: "Choose a start in the future to publish, or save it as a draft" })
       setFormError("Check the highlighted fields.")
       return
     }
@@ -127,6 +142,8 @@ export function EventForm({ event, categories }: EventFormProps) {
         setFormError(eventSaveErrorMessage(result.error))
         return
       }
+      // If publishing fails the draft is already saved; its page shows the status and the way forward.
+      if (intent === "publish") await changeEventStatusAction(result.data.id, "published")
       router.push(`/admin/events/${result.data.id}`)
       router.refresh()
     })
@@ -170,110 +187,143 @@ export function EventForm({ event, categories }: EventFormProps) {
     )
   }
 
-  return (
-    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-6" noValidate>
-      {field(
-        "title",
-        "Title",
-        <Input {...fieldProps("title")} maxLength={200} aria-required onChange={(e) => set("title", e.target.value)} />,
-        true
-      )}
-
-      {field(
-        "description",
-        "Description",
-        <Textarea
-          {...fieldProps("description")}
-          rows={5}
-          maxLength={5000}
-          className={TEXTAREA_CLASS}
-          onChange={(e) => set("description", e.target.value)}
-        />
-      )}
-
-      <div className="grid gap-6 sm:grid-cols-2">
-        {field(
-          "starts_at",
-          "Starts",
-          <Input
-            {...fieldProps("starts_at")}
-            type="datetime-local"
-            aria-required
-            onChange={(e) => set("starts_at", e.target.value)}
-          />,
-          true
-        )}
-        {field(
-          "ends_at",
-          "Ends",
-          <Input
-            {...fieldProps("ends_at")}
-            type="datetime-local"
-            aria-required
-            onChange={(e) => set("ends_at", e.target.value)}
-          />,
-          true
-        )}
-      </div>
-
-      {field(
-        "location",
-        "Location",
-        <Input {...fieldProps("location")} maxLength={500} onChange={(e) => set("location", e.target.value)} />
-      )}
-
-      <div className="grid gap-6 sm:grid-cols-2">
-        {field(
-          "category",
-          "Category",
-          <>
-            <Input
-              {...fieldProps("category")}
-              maxLength={100}
-              list="event-category-options"
-              autoComplete="off"
-              onChange={(e) => set("category", e.target.value)}
-            />
-            <datalist id="event-category-options">
-              {categories.map((category) => (
-                <option key={category} value={category} />
-              ))}
-            </datalist>
-          </>
-        )}
-        {field(
-          "capacity",
-          "Capacity",
-          <Input
-            {...fieldProps("capacity")}
-            inputMode="numeric"
-            onChange={(e) => set("capacity", e.target.value)}
-          />
-        )}
-      </div>
-
-      {field(
-        "registration_deadline",
-        "Sign-up deadline",
+  /** A date box and a time box that together hold one "YYYY-MM-DDTHH:mm" value. */
+  function dateTime(name: "starts_at" | "ends_at", label: string) {
+    const [date = "", time = ""] = values[name].split("T")
+    const error = fieldErrors[name]
+    const describedBy = [error && `event-${name}-error`, HINTS[name] && `event-${name}-hint`].filter(Boolean).join(" ")
+    const part = (kind: "date" | "time", value: string, onChange: (next: string) => void, className: string) => (
+      <div className={cn("flex flex-col gap-2", className)}>
+        <Label htmlFor={`event-${name}-${kind}`}>
+          {label} {kind}
+          <span aria-hidden className="text-destructive">
+            *
+          </span>
+        </Label>
         <Input
-          {...fieldProps("registration_deadline")}
-          type="datetime-local"
-          className="sm:max-w-xs"
-          onChange={(e) => set("registration_deadline", e.target.value)}
+          id={`event-${name}-${kind}`}
+          type={kind}
+          value={value}
+          disabled={pending}
+          aria-required
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+          onChange={(e) => onChange(e.target.value)}
         />
-      )}
+      </div>
+    )
+    return (
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-2">
+          {part("date", date, (next) => set(name, `${next}T${time}`), "w-44")}
+          {part("time", time, (next) => set(name, `${date}T${next}`), "w-32")}
+        </div>
+        {HINTS[name] && (
+          <p id={`event-${name}-hint`} className="text-caption-md text-muted-foreground">
+            {HINTS[name]}
+          </p>
+        )}
+        {error && (
+          <p id={`event-${name}-error`} className="text-body-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+    )
+  }
 
-      {field(
-        "requirements",
-        "Requirements",
-        <Textarea
-          {...fieldProps("requirements")}
-          rows={3}
-          maxLength={2000}
-          className={TEXTAREA_CLASS}
-          onChange={(e) => set("requirements", e.target.value)}
-        />
-      )}
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-6" noValidate>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="flex flex-col gap-5 rounded-xl border bg-card p-4">
+          {field(
+            "capacity",
+            "Event Capacity",
+            <Input {...fieldProps("capacity")} inputMode="numeric" onChange={(e) => set("capacity", e.target.value)} />
+          )}
+          {field(
+            "registration_deadline",
+            "Registration End",
+            <Input
+              {...fieldProps("registration_deadline")}
+              type="datetime-local"
+              onChange={(e) => set("registration_deadline", e.target.value)}
+            />
+          )}
+          {field(
+            "category",
+            "Category",
+            <>
+              <Input
+                {...fieldProps("category")}
+                maxLength={100}
+                list="event-category-options"
+                autoComplete="off"
+                onChange={(e) => set("category", e.target.value)}
+              />
+              <datalist id="event-category-options">
+                {categories.map((category) => (
+                  <option key={category} value={category} />
+                ))}
+              </datalist>
+            </>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-5 rounded-xl border bg-card p-4 md:p-5">
+          <div className="flex flex-col gap-2">
+            <Input
+              {...fieldProps("title")}
+              aria-label="Event Name"
+              aria-required
+              placeholder="Event Name"
+              maxLength={200}
+              className="h-auto border-0 bg-transparent px-0 text-header-md shadow-none focus-visible:ring-0 md:text-header-md"
+              onChange={(e) => set("title", e.target.value)}
+            />
+            {fieldErrors.title && (
+              <p id="event-title-error" className="text-body-sm text-destructive">
+                {fieldErrors.title}
+              </p>
+            )}
+          </div>
+
+          {dateTime("starts_at", "Start")}
+          {dateTime("ends_at", "End")}
+
+          {field(
+            "location",
+            "Location",
+            <Input {...fieldProps("location")} maxLength={500} onChange={(e) => set("location", e.target.value)} />
+          )}
+
+          {field(
+            "description",
+            "Event Description",
+            <Textarea
+              {...fieldProps("description")}
+              rows={4}
+              maxLength={5000}
+              placeholder="Event description here..."
+              className={TEXTAREA_CLASS}
+              onChange={(e) => set("description", e.target.value)}
+            />
+          )}
+
+          {field(
+            "requirements",
+            "Requirements",
+            <Textarea
+              {...fieldProps("requirements")}
+              rows={3}
+              maxLength={2000}
+              placeholder="Have requirements to attend this event?"
+              className={TEXTAREA_CLASS}
+              onChange={(e) => set("requirements", e.target.value)}
+            />
+          )}
+        </div>
+      </div>
 
       {formError && (
         <Alert variant="destructive">
@@ -281,13 +331,25 @@ export function EventForm({ event, categories }: EventFormProps) {
         </Alert>
       )}
 
-      <div className="flex items-center gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : event ? "Save changes" : "Create draft"}
-        </Button>
-        <Link href={cancelHref} className={buttonVariants({ variant: "outline" })}>
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+        <Link href={cancelHref} className={buttonVariants({ variant: "ghost" })}>
           Cancel
         </Link>
+        {event ? (
+          <Button type="submit" disabled={pending}>
+            {pending ? "Saving…" : "Save changes"}
+          </Button>
+        ) : (
+          <>
+            <Button type="submit" variant="outline" disabled={pending}>
+              <SaveIcon aria-hidden data-icon="inline-start" />
+              Save as Draft
+            </Button>
+            <Button type="submit" value="publish" disabled={pending}>
+              Publish Event
+            </Button>
+          </>
+        )}
       </div>
     </form>
   )
@@ -296,6 +358,5 @@ export function EventForm({ event, categories }: EventFormProps) {
 const HINTS: Partial<Record<keyof Values, string>> = {
   starts_at: "All times are Eastern Time.",
   capacity: "Leave blank for no limit.",
-  registration_deadline: "Optional. Sign-ups close at the start if this is blank.",
-  requirements: "Optional. What volunteers need to bring or know.",
+  registration_deadline: "Optional. Registration closes at the start if this is blank.",
 }
