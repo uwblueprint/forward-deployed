@@ -81,18 +81,19 @@ insert into public.custom_fields (id, organization_id, entity_type, field_name, 
 select is((select count(*) from pg_tables where schemaname = 'public' and not rowsecurity), 0::bigint,
   'RLS is enabled on every public table');
 select is((select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'),
-  'create_invitation,decide_application,edit_applicant_message,pending_count,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,set_user_role', 'the API schema exposes only the intended functions');
+  'create_invitation,decide_application,delete_my_account,edit_applicant_message,event_impact,pending_count,record_blast_delivery,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,role_registration_count,set_user_role,volunteer_last_active', 'the API schema exposes only the intended functions');
 select is((select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
-  'create_invitation,decide_application,edit_applicant_message,pending_count,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,set_user_role', 'signed-in users can call only those functions');
+  'create_invitation,decide_application,delete_my_account,edit_applicant_message,event_impact,pending_count,record_blast_delivery,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,role_registration_count,set_user_role,volunteer_last_active', 'signed-in users can call only those functions');
 select is((select (select count(*) from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public')
   + (select count(*) from information_schema.column_privileges where grantee = 'anon' and table_schema = 'public')
   + (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute'))),
   0::bigint, 'anon has no grants on tables, columns, or functions');
 select is((select string_agg(format('%s %s', table_name, privilege_type), ', ' order by table_name::text collate "C", privilege_type::text collate "C")
   from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public'),
-  'application_drafts DELETE, application_drafts SELECT, application_notes DELETE, application_notes SELECT, applications SELECT, audit_log SELECT, custom_fields DELETE, custom_fields SELECT, events DELETE, events SELECT, '
-  'invitations SELECT, memberships SELECT, organizations SELECT, registrations DELETE, registrations SELECT, users SELECT, volunteer_availability DELETE, volunteer_availability INSERT, volunteer_availability SELECT, volunteers SELECT',
+  'application_drafts DELETE, application_drafts SELECT, application_note_entries DELETE, application_note_entries SELECT, application_notes DELETE, application_notes SELECT, applications SELECT, audit_log SELECT, '
+  'custom_fields DELETE, custom_fields SELECT, event_blasts SELECT, event_documents DELETE, event_documents SELECT, event_roles DELETE, event_roles SELECT, event_series DELETE, event_series SELECT, events DELETE, events SELECT, '
+  'invitations SELECT, memberships SELECT, organizations SELECT, registrations DELETE, registrations SELECT, signed_waivers SELECT, users SELECT, volunteer_availability DELETE, volunteer_availability INSERT, volunteer_availability SELECT, volunteers SELECT',
   'signed-in users have only these table-wide grants');
 -- Changing a grant means updating this list on purpose.
 select is((select string_agg(line, E'\n' order by line collate "C") from (
@@ -103,20 +104,29 @@ select is((select string_agg(line, E'\n' order by line collate "C") from (
   ) t),
   $grants$application_drafts INSERT: responses, volunteer_id
 application_drafts UPDATE: responses, volunteer_id
+application_note_entries INSERT: application_id, body
 application_notes INSERT: application_id, internal_note
 application_notes UPDATE: internal_note
 applications INSERT: responses, resume_file_name, resume_file_size, resume_path, volunteer_id
-custom_fields INSERT: description, entity_type, field_name, field_type, options, organization_id, position, required
+custom_fields INSERT: description, entity_type, event_id, field_name, field_type, options, organization_id, position, required
 custom_fields UPDATE: description, entity_type, field_name, field_type, options, position, required
-events INSERT: additional_directions, capacity, category, cover_image_path, description, ends_at, host_name, location, organization_id, registration_deadline, requirements, requires_approval, starts_at, status, title, waitlist_enabled
-events UPDATE: additional_directions, capacity, category, cover_image_path, description, ends_at, host_name, location, registration_deadline, requirements, requires_approval, starts_at, status, title, waitlist_enabled
-organizations UPDATE: default_rejection_message, logo_url, name, primary_color, secondary_color, settings
-registrations INSERT: custom_responses, event_id, status, volunteer_id
-registrations UPDATE: attendance_status, custom_responses, hours, status
+event_blasts INSERT: audience, body, event_id, subject
+event_documents INSERT: event_id, file_size, organization_id, storage_path, title
+event_documents UPDATE: title
+event_roles INSERT: event_id, name, position, spots
+event_roles UPDATE: name, position, spots
+event_series INSERT: frequency, occurrence_count, organization_id, until_date
+event_series UPDATE: frequency, occurrence_count, until_date
+events INSERT: additional_directions, capacity, category, cover_image_path, description, ends_at, host_name, location, organization_id, registration_deadline, requirements, requires_approval, series_id, starts_at, status, title, waitlist_enabled, waiver_path
+events UPDATE: additional_directions, capacity, category, cover_image_path, description, ends_at, host_name, location, registration_deadline, requirements, requires_approval, series_id, starts_at, status, title, waitlist_enabled, waiver_path
+organizations UPDATE: auto_accept_applications, contact_email, default_rejection_message, estimated_review_time, logo_url, name, onboarding_image_path, onboarding_tagline, primary_color, secondary_color, settings, waiver_path
+registrations INSERT: custom_responses, event_id, role_id, status, volunteer_id
+registrations UPDATE: attendance_status, custom_responses, hours, role_id, status
+signed_waivers INSERT: event_id, file_name, file_size, storage_path, volunteer_id
 users UPDATE: first_name, last_name
 volunteer_availability INSERT: shift, volunteer_id, weekday
-volunteers INSERT: consent_accepted_at, date_of_birth, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, phone, skills, user_id
-volunteers UPDATE: consent_accepted_at, date_of_birth, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, phone, skills$grants$, 'signed-in users can write only these columns');
+volunteers INSERT: avatar_path, bio, consent_accepted_at, date_of_birth, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, notification_preferences, phone, skills, user_id
+volunteers UPDATE: avatar_path, bio, consent_accepted_at, date_of_birth, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, notification_preferences, phone, skills$grants$, 'signed-in users can write only these columns');
 select throws_ok($$ insert into public.memberships (user_id, organization_id) values ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000b') $$,
   '23505', null, 'a user belongs to at most one organization');
 select throws_ok($$ insert into public.events (organization_id, title, starts_at, ends_at, registration_deadline) values ('10000000-0000-0000-0000-00000000000a', 'x', now(), now() + interval '1 hour', now() + interval '1 day') $$,

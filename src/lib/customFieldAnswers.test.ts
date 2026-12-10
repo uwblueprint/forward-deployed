@@ -8,6 +8,7 @@ function field(overrides: Partial<CustomField>): CustomField {
     id: "field-1",
     organization_id: "org-1",
     entity_type: "registration",
+    event_id: null,
     field_name: "Shirt size",
     field_type: "text",
     required: false,

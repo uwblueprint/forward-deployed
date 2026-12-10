@@ -25,6 +25,32 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"application_note_entries": {
+                  Row: {
+                    "application_id": string,"author_id": string | null,"body": string,"created_at": string,"id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"author_id"?: string | null,"body": string,"created_at"?: string,"id"?: string
+                  }
+                  Update: {
+                    "application_id"?: string,"author_id"?: string | null,"body"?: string,"created_at"?: string,"id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "application_note_entries_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: false
+      referencedRelation: "applications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "application_note_entries_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"application_notes": {
                   Row: {
                     "application_id": string,"created_at": string,"internal_note": string,"updated_at": string,"updated_by": string | null
@@ -79,32 +105,136 @@ isOneToOne: false
                   ]
                 },"audit_log": {
                   Row: {
-                    "action": string,"actor_id": string | null,"created_at": string,"entity_id": string,"id": number,"new_value": string | null,"old_value": string | null,"organization_id": string
+                    "action": string,"actor_id": string | null,"created_at": string,"entity_id": string,"id": number,"new_value": string | null,"old_value": string | null,"organization_id": string,"reason": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"created_at"?: string,"entity_id": string,"id"?: never,"new_value"?: string | null,"old_value"?: string | null,"organization_id": string
+                    "action": string,"actor_id"?: string | null,"created_at"?: string,"entity_id": string,"id"?: never,"new_value"?: string | null,"old_value"?: string | null,"organization_id": string,"reason"?: string | null
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"entity_id"?: string,"id"?: never,"new_value"?: string | null,"old_value"?: string | null,"organization_id"?: string
+                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"entity_id"?: string,"id"?: never,"new_value"?: string | null,"old_value"?: string | null,"organization_id"?: string,"reason"?: string | null
                   }
                   Relationships: [
                     
                   ]
                 },"custom_fields": {
                   Row: {
-                    "created_at": string,"description": string | null,"entity_type": string,"field_name": string,"field_type": string,"id": string,"options": NonNullable<Json>,"organization_id": string,"position": number,"required": boolean,"updated_at": string
+                    "created_at": string,"description": string | null,"entity_type": string,"event_id": string | null,"field_name": string,"field_type": string,"id": string,"options": NonNullable<Json>,"organization_id": string,"position": number,"required": boolean,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string | null,"entity_type": string,"field_name": string,"field_type": string,"id"?: string,"options"?: NonNullable<Json>,"organization_id": string,"position"?: number,"required"?: boolean,"updated_at"?: string
+                    "created_at"?: string,"description"?: string | null,"entity_type": string,"event_id"?: string | null,"field_name": string,"field_type": string,"id"?: string,"options"?: NonNullable<Json>,"organization_id": string,"position"?: number,"required"?: boolean,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string | null,"entity_type"?: string,"field_name"?: string,"field_type"?: string,"id"?: string,"options"?: NonNullable<Json>,"organization_id"?: string,"position"?: number,"required"?: boolean,"updated_at"?: string
+                    "created_at"?: string,"description"?: string | null,"entity_type"?: string,"event_id"?: string | null,"field_name"?: string,"field_type"?: string,"id"?: string,"options"?: NonNullable<Json>,"organization_id"?: string,"position"?: number,"required"?: boolean,"updated_at"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "custom_fields_event_fkey"
+      columns: ["event_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","organization_id"]
+    },{
       foreignKeyName: "custom_fields_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"event_blasts": {
+                  Row: {
+                    "audience": string,"body": string,"created_at": string,"delivery_status": string,"error": string | null,"event_id": string,"id": string,"recipient_count": number | null,"sent_at": string | null,"sent_by": string | null,"subject": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audience"?: string,"body": string,"created_at"?: string,"delivery_status"?: string,"error"?: string | null,"event_id": string,"id"?: string,"recipient_count"?: number | null,"sent_at"?: string | null,"sent_by"?: string | null,"subject": string
+                  }
+                  Update: {
+                    "audience"?: string,"body"?: string,"created_at"?: string,"delivery_status"?: string,"error"?: string | null,"event_id"?: string,"id"?: string,"recipient_count"?: number | null,"sent_at"?: string | null,"sent_by"?: string | null,"subject"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_blasts_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_blasts_sent_by_fkey"
+      columns: ["sent_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"event_documents": {
+                  Row: {
+                    "created_at": string,"event_id": string,"file_size": number | null,"id": string,"organization_id": string,"storage_path": string,"title": string,"uploaded_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"file_size"?: number | null,"id"?: string,"organization_id": string,"storage_path": string,"title": string,"uploaded_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"file_size"?: number | null,"id"?: string,"organization_id"?: string,"storage_path"?: string,"title"?: string,"uploaded_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_documents_event_fkey"
+      columns: ["event_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "event_documents_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"event_roles": {
+                  Row: {
+                    "created_at": string,"event_id": string,"id": string,"name": string,"position": number,"spots": number | null,"updated_at": string,"role_registration_count": number | null
+                  }
+                  ComputedFields: "role_registration_count"
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"id"?: string,"name": string,"position"?: number,"spots"?: number | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"id"?: string,"name"?: string,"position"?: number,"spots"?: number | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_roles_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"event_series": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"frequency": string,"id": string,"occurrence_count": number | null,"organization_id": string,"until_date": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"frequency": string,"id"?: string,"occurrence_count"?: number | null,"organization_id": string,"until_date"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"frequency"?: string,"id"?: string,"occurrence_count"?: number | null,"organization_id"?: string,"until_date"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_series_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_series_organization_id_fkey"
       columns: ["organization_id"]
 isOneToOne: false
       referencedRelation: "organizations"
@@ -113,14 +243,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "additional_directions": string | null,"capacity": number | null,"category": string | null,"cover_image_path": string | null,"created_at": string,"description": string | null,"ends_at": string,"host_name": string | null,"id": string,"location": string | null,"organization_id": string,"registration_deadline": string | null,"requirements": string | null,"requires_approval": boolean,"starts_at": string,"status": Database["public"]['Enums']["event_status"],"title": string,"updated_at": string,"waitlist_enabled": boolean,"pending_count": number | null,"registration_count": number | null
+                    "additional_directions": string | null,"capacity": number | null,"category": string | null,"cover_image_path": string | null,"created_at": string,"description": string | null,"ends_at": string,"host_name": string | null,"id": string,"location": string | null,"organization_id": string,"registration_deadline": string | null,"requirements": string | null,"requires_approval": boolean,"series_id": string | null,"starts_at": string,"status": Database["public"]['Enums']["event_status"],"title": string,"updated_at": string,"waitlist_enabled": boolean,"waiver_path": string | null,"pending_count": number | null,"registration_count": number | null
                   }
                   ComputedFields: "pending_count" | "registration_count"
                   Insert: {
-                    "additional_directions"?: string | null,"capacity"?: number | null,"category"?: string | null,"cover_image_path"?: string | null,"created_at"?: string,"description"?: string | null,"ends_at": string,"host_name"?: string | null,"id"?: string,"location"?: string | null,"organization_id": string,"registration_deadline"?: string | null,"requirements"?: string | null,"requires_approval"?: boolean,"starts_at": string,"status"?: Database["public"]['Enums']["event_status"],"title": string,"updated_at"?: string,"waitlist_enabled"?: boolean
+                    "additional_directions"?: string | null,"capacity"?: number | null,"category"?: string | null,"cover_image_path"?: string | null,"created_at"?: string,"description"?: string | null,"ends_at": string,"host_name"?: string | null,"id"?: string,"location"?: string | null,"organization_id": string,"registration_deadline"?: string | null,"requirements"?: string | null,"requires_approval"?: boolean,"series_id"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["event_status"],"title": string,"updated_at"?: string,"waitlist_enabled"?: boolean,"waiver_path"?: string | null
                   }
                   Update: {
-                    "additional_directions"?: string | null,"capacity"?: number | null,"category"?: string | null,"cover_image_path"?: string | null,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"host_name"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string,"registration_deadline"?: string | null,"requirements"?: string | null,"requires_approval"?: boolean,"starts_at"?: string,"status"?: Database["public"]['Enums']["event_status"],"title"?: string,"updated_at"?: string,"waitlist_enabled"?: boolean
+                    "additional_directions"?: string | null,"capacity"?: number | null,"category"?: string | null,"cover_image_path"?: string | null,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"host_name"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string,"registration_deadline"?: string | null,"requirements"?: string | null,"requires_approval"?: boolean,"series_id"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["event_status"],"title"?: string,"updated_at"?: string,"waitlist_enabled"?: boolean,"waiver_path"?: string | null
                   }
                   Relationships: [
                     {
@@ -129,6 +259,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "organizations"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "events_series_fkey"
+      columns: ["series_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "event_series"
+      referencedColumns: ["id","organization_id"]
     }
                   ]
                 },"invitations": {
@@ -191,28 +327,28 @@ isOneToOne: true
                   ]
                 },"organizations": {
                   Row: {
-                    "created_at": string,"default_rejection_message": string | null,"id": string,"logo_url": string | null,"name": string,"primary_color": string | null,"secondary_color": string | null,"settings": NonNullable<Json>,"updated_at": string
+                    "auto_accept_applications": boolean,"contact_email": string | null,"created_at": string,"default_rejection_message": string | null,"estimated_review_time": string | null,"id": string,"logo_url": string | null,"name": string,"onboarding_image_path": string | null,"onboarding_tagline": string | null,"primary_color": string | null,"secondary_color": string | null,"settings": NonNullable<Json>,"updated_at": string,"waiver_path": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"default_rejection_message"?: string | null,"id"?: string,"logo_url"?: string | null,"name": string,"primary_color"?: string | null,"secondary_color"?: string | null,"settings"?: NonNullable<Json>,"updated_at"?: string
+                    "auto_accept_applications"?: boolean,"contact_email"?: string | null,"created_at"?: string,"default_rejection_message"?: string | null,"estimated_review_time"?: string | null,"id"?: string,"logo_url"?: string | null,"name": string,"onboarding_image_path"?: string | null,"onboarding_tagline"?: string | null,"primary_color"?: string | null,"secondary_color"?: string | null,"settings"?: NonNullable<Json>,"updated_at"?: string,"waiver_path"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"default_rejection_message"?: string | null,"id"?: string,"logo_url"?: string | null,"name"?: string,"primary_color"?: string | null,"secondary_color"?: string | null,"settings"?: NonNullable<Json>,"updated_at"?: string
+                    "auto_accept_applications"?: boolean,"contact_email"?: string | null,"created_at"?: string,"default_rejection_message"?: string | null,"estimated_review_time"?: string | null,"id"?: string,"logo_url"?: string | null,"name"?: string,"onboarding_image_path"?: string | null,"onboarding_tagline"?: string | null,"primary_color"?: string | null,"secondary_color"?: string | null,"settings"?: NonNullable<Json>,"updated_at"?: string,"waiver_path"?: string | null
                   }
                   Relationships: [
                     
                   ]
                 },"registrations": {
                   Row: {
-                    "attendance_status": string | null,"created_at": string,"custom_responses": NonNullable<Json>,"event_id": string,"hours": number | null,"id": string,"questions": NonNullable<Json>,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["registration_status"],"updated_at": string,"volunteer_id": string
+                    "attendance_status": string | null,"created_at": string,"custom_responses": NonNullable<Json>,"event_id": string,"hours": number | null,"id": string,"questions": NonNullable<Json>,"reviewed_at": string | null,"reviewed_by": string | null,"role_id": string | null,"status": Database["public"]['Enums']["registration_status"],"updated_at": string,"volunteer_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attendance_status"?: string | null,"created_at"?: string,"custom_responses"?: NonNullable<Json>,"event_id": string,"hours"?: number | null,"id"?: string,"questions"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["registration_status"],"updated_at"?: string,"volunteer_id": string
+                    "attendance_status"?: string | null,"created_at"?: string,"custom_responses"?: NonNullable<Json>,"event_id": string,"hours"?: number | null,"id"?: string,"questions"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"role_id"?: string | null,"status"?: Database["public"]['Enums']["registration_status"],"updated_at"?: string,"volunteer_id": string
                   }
                   Update: {
-                    "attendance_status"?: string | null,"created_at"?: string,"custom_responses"?: NonNullable<Json>,"event_id"?: string,"hours"?: number | null,"id"?: string,"questions"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["registration_status"],"updated_at"?: string,"volunteer_id"?: string
+                    "attendance_status"?: string | null,"created_at"?: string,"custom_responses"?: NonNullable<Json>,"event_id"?: string,"hours"?: number | null,"id"?: string,"questions"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"role_id"?: string | null,"status"?: Database["public"]['Enums']["registration_status"],"updated_at"?: string,"volunteer_id"?: string
                   }
                   Relationships: [
                     {
@@ -228,7 +364,39 @@ isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "registrations_role_fkey"
+      columns: ["role_id","event_id"]
+isOneToOne: false
+      referencedRelation: "event_roles"
+      referencedColumns: ["id","event_id"]
+    },{
       foreignKeyName: "registrations_volunteer_id_fkey"
+      columns: ["volunteer_id"]
+isOneToOne: false
+      referencedRelation: "volunteers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"signed_waivers": {
+                  Row: {
+                    "event_id": string | null,"file_name": string | null,"file_size": number | null,"id": string,"storage_path": string,"uploaded_at": string,"volunteer_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "event_id"?: string | null,"file_name"?: string | null,"file_size"?: number | null,"id"?: string,"storage_path": string,"uploaded_at"?: string,"volunteer_id": string
+                  }
+                  Update: {
+                    "event_id"?: string | null,"file_name"?: string | null,"file_size"?: number | null,"id"?: string,"storage_path"?: string,"uploaded_at"?: string,"volunteer_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "signed_waivers_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "signed_waivers_volunteer_id_fkey"
       columns: ["volunteer_id"]
 isOneToOne: false
       referencedRelation: "volunteers"
@@ -271,14 +439,14 @@ isOneToOne: false
                   ]
                 },"volunteers": {
                   Row: {
-                    "consent_accepted_at": string | null,"created_at": string,"date_of_birth": string | null,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"emergency_contact_relationship": string | null,"id": string,"location": string | null,"organization_id": string | null,"phone": string | null,"skills": (string)[],"status": Database["public"]['Enums']["volunteer_status"],"updated_at": string,"user_id": string
+                    "avatar_path": string | null,"bio": string | null,"consent_accepted_at": string | null,"created_at": string,"date_of_birth": string | null,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"emergency_contact_relationship": string | null,"id": string,"location": string | null,"notification_preferences": NonNullable<Json>,"organization_id": string | null,"phone": string | null,"skills": (string)[],"status": Database["public"]['Enums']["volunteer_status"],"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "consent_accepted_at"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string | null,"phone"?: string | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id": string
+                    "avatar_path"?: string | null,"bio"?: string | null,"consent_accepted_at"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"notification_preferences"?: NonNullable<Json>,"organization_id"?: string | null,"phone"?: string | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "consent_accepted_at"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string | null,"phone"?: string | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id"?: string
+                    "avatar_path"?: string | null,"bio"?: string | null,"consent_accepted_at"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"notification_preferences"?: NonNullable<Json>,"organization_id"?: string | null,"phone"?: string | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -329,6 +497,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"delete_my_account":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "bucket_id": string,"name": string
+            }[]
+                           },
 "edit_applicant_message":
 { Args: { "message": string,"target_application_id": string }; Returns: {
               "applicant_message": string | null,
@@ -352,9 +525,34 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"event_impact":
+{ Args: { "target_event_id": string }; Returns: {
+              "attended_count": number,"total_hours": number
+            }[]
+                           },
 "pending_count":
 { Args: { "": Database["public"]['Tables']["events"]['Row'] }; Returns: { error: true } & "the function public.pending_count with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                            },
+"record_blast_delivery":
+{ Args: { "error_message"?: string,"outcome": string,"recipients"?: number,"target_blast_id": string }; Returns: {
+              "audience": string,
+"body": string,
+"created_at": string,
+"delivery_status": string,
+"error": string | null,
+"event_id": string,
+"id": string,
+"recipient_count": number | null,
+"sent_at": string | null,
+"sent_by": string | null,
+"subject": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "event_blasts"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "redeem_invitation":
 { Args: { "invitation_token": string }; Returns: string
                            },
@@ -362,13 +560,21 @@ isOneToOne: false
 { Args: { "": Database["public"]['Tables']["events"]['Row'] }; Returns: { error: true } & "the function public.registration_count with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                            },
 "reorder_custom_fields":
-{ Args: { "ordered_ids": (string)[],"target_entity_type": string }; Returns: undefined
+{ Args: { "ordered_ids": (string)[],"target_entity_type": string,"target_event_id"?: string }; Returns: undefined
                            },
 "revoke_invitation":
 { Args: { "target_invitation_id": string }; Returns: undefined
                            },
+"role_registration_count":
+{ Args: { "": Database["public"]['Tables']["event_roles"]['Row'] }; Returns: { error: true } & "the function public.role_registration_count with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
+                           },
 "set_user_role":
 { Args: { "new_role": Database["public"]['Enums']["app_role"],"target_user_id": string }; Returns: undefined
+                           },
+"volunteer_last_active":
+{ Args: { "target_volunteer_ids"?: (string)[] }; Returns: {
+              "last_active": string,"volunteer_id": string
+            }[]
                            }
           }
           Enums: {

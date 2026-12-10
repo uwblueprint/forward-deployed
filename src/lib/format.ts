@@ -22,3 +22,15 @@ export function fullName(
 export function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }
+
+const tableDateFormat = new Intl.DateTimeFormat("en-CA", {
+  month: "short",
+  day: "2-digit",
+  year: "numeric",
+  timeZone: DISPLAY_TIME_ZONE,
+})
+
+/** "Dec 04, 2026", the two-digit-day form Figma's data tables use, or a dash for a missing date. */
+export function formatTableDate(iso: string | null | undefined): string {
+  return iso ? tableDateFormat.format(new Date(iso)) : "—"
+}

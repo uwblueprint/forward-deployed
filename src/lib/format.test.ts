@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { capitalize, formatDate, fullName } from "./format"
+import { capitalize, formatDate, formatTableDate, fullName } from "./format"
 
 describe("formatDate", () => {
   it("formats in the organization's time zone, not UTC", () => {
@@ -29,5 +29,12 @@ describe("capitalize", () => {
   it("upper-cases the first letter only", () => {
     expect(capitalize("monday")).toBe("Monday")
     expect(capitalize("")).toBe("")
+  })
+})
+
+describe("formatTableDate", () => {
+  it("writes a table date the way Figma does, in the organization's zone", () => {
+    expect(formatTableDate("2026-12-04T15:00:00Z")).toBe("Dec 04, 2026")
+    expect(formatTableDate("2026-10-10T03:30:00Z")).toBe("Oct 09, 2026")
   })
 })
