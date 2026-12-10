@@ -33,7 +33,14 @@ import {
   type Consent,
   type PersonalDetails,
 } from "../schemas/volunteerSchema"
-import { RESUME_DRAFT_KEY, type VolunteerOnboardingDraft } from "../utils/onboardingDraft"
+import {
+  RESUME_DRAFT_KEY,
+  RESUME_NAME_DRAFT_KEY,
+  RESUME_SIZE_DRAFT_KEY,
+  formatFileSize,
+  type ResumeFileInfo,
+  type VolunteerOnboardingDraft,
+} from "../utils/onboardingDraft"
 import { ResumeUpload } from "./ResumeUpload"
 
 /**
@@ -140,16 +147,17 @@ function SummaryField({ label, value }: { label: string; value: string }) {
   )
 }
 
-function ResumeAttachmentChip({ path }: { path: string }) {
-  const filename = path.split("/").pop() ?? path
+// The stored file has a generated name, so without the original one (an older
+// draft) this says "Resume" instead of showing that.
+function ResumeAttachmentChip({ file }: { file: ResumeFileInfo | null }) {
   return (
     <div className="flex w-fit items-center gap-2.5 rounded-md border border-border-default bg-background p-1.5">
       <div className="flex size-8 items-center justify-center rounded-lg bg-[#eeedec]">
         <FileIcon className="size-4 text-foreground" />
       </div>
       <div className="flex flex-col text-xs leading-4">
-        <span className="font-medium text-foreground">{filename}</span>
-        <span className="text-muted-foreground">PDF</span>
+        <span className="font-medium text-foreground">{file?.name ?? "Resume"}</span>
+        <span className="text-muted-foreground">PDF{file ? ` · ${formatFileSize(file.size)}` : ""}</span>
       </div>
     </div>
   )
@@ -246,6 +254,7 @@ export function VolunteerOnboardingWizard({
   const [questionValues, setQuestionValues] = useState<QuestionValues>(initialDraft?.responses ?? {})
   const [questionErrors, setQuestionErrors] = useState<Record<string, string[]>>({})
   const [resumePath, setResumePath] = useState<string | null>(initialDraft?.resumePath ?? null)
+  const [resumeFile, setResumeFile] = useState<ResumeFileInfo | null>(initialDraft?.resumeFile ?? null)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
@@ -286,8 +295,9 @@ export function VolunteerOnboardingWizard({
     wizard.setStepValue(0, { ...personalDetails, ...patch })
   }
 
-  function updateResumePath(path: string | null) {
+  function updateResumePath(path: string | null, file: ResumeFileInfo | null) {
     setResumePath(path)
+    setResumeFile(file)
     wizard.setStepValue(2, { resumePath: path ?? "" })
   }
 
@@ -336,7 +346,13 @@ export function VolunteerOnboardingWizard({
     const result = wizard.next()
     if (!validated.ok || !result.success) return
 
-    void saveDraftAction({ ...answers, [RESUME_DRAFT_KEY]: resumePath ?? "" })
+    void saveDraftAction({
+      ...answers,
+      [RESUME_DRAFT_KEY]: resumePath ?? "",
+      ...(resumePath && resumeFile
+        ? { [RESUME_NAME_DRAFT_KEY]: resumeFile.name, [RESUME_SIZE_DRAFT_KEY]: resumeFile.size }
+        : {}),
+    })
   }
 
   async function handleSubmit() {
@@ -535,6 +551,7 @@ export function VolunteerOnboardingWizard({
                   <ResumeUpload
                     volunteerId={volunteerId}
                     value={resumePath}
+                    file={resumeFile}
                     onChange={updateResumePath}
                     disabled={submitting}
                     error={fieldError("resumePath")}
@@ -578,7 +595,7 @@ export function VolunteerOnboardingWizard({
                       })}
                       <div className="flex flex-col gap-1.5">
                         <dt className="text-body-sm text-muted-foreground">Resume</dt>
-                        <dd>{resumePath ? <ResumeAttachmentChip path={resumePath} /> : "—"}</dd>
+                        <dd>{resumePath ? <ResumeAttachmentChip file={resumeFile} /> : "—"}</dd>
                       </div>
                     </dl>
                   </SummaryCard>

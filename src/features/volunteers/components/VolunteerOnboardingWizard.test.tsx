@@ -241,7 +241,7 @@ describe("VolunteerOnboardingWizard", () => {
     expect(mockUpload).toHaveBeenCalledWith(RESUME_PATH, expect.any(File))
   })
 
-  it("saves a server-side draft of the answers and resume path on advancing past Questions", async () => {
+  it("saves a server-side draft of the answers, resume path and the file's own name and size on advancing past Questions", async () => {
     const user = userEvent.setup()
     render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
 
@@ -250,7 +250,19 @@ describe("VolunteerOnboardingWizard", () => {
     expect(mockSaveDraftAction).toHaveBeenCalledWith({
       q1: "Camp counsellor for 3 years",
       __resumePath: RESUME_PATH,
+      __resumeName: "myresume.pdf",
+      __resumeSize: expect.any(Number),
     })
+  })
+
+  it("shows the resume's original file name on Review, not the stored name", async () => {
+    const user = userEvent.setup()
+    render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
+
+    await advanceToReview(user)
+
+    expect(screen.getByText("myresume.pdf")).toBeInTheDocument()
+    expect(screen.queryByText(RESUME_PATH.split("/").pop()!)).not.toBeInTheDocument()
   })
 
   it("blocks submission from Review until the consent checkbox is checked", async () => {

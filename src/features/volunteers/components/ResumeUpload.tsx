@@ -7,17 +7,17 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { createBrowserSupabaseClient } from "@/lib/supabase/client"
 
+import { formatFileSize, type ResumeFileInfo } from "../utils/onboardingDraft"
+
 export interface ResumeUploadProps {
   /** The caller's own volunteer id - the resumes bucket's RLS policies key off this path segment. */
   volunteerId: string
   value: string | null
-  onChange: (path: string | null) => void
+  /** The attached file's original name and size, when known (the stored file is renamed). */
+  file?: ResumeFileInfo | null
+  onChange: (path: string | null, file: ResumeFileInfo | null) => void
   disabled?: boolean
   error?: string
-}
-
-function formatSize(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 /** Matches the `resumes` bucket's own limit, so the reason is shown before the upload is tried. */
@@ -34,11 +34,10 @@ function resumePath(volunteerId: string): string {
 }
 
 /** Resume attachment for the onboarding wizard's Questions step - upload first, then submit the resulting path. */
-export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: ResumeUploadProps) {
+export function ResumeUpload({ volunteerId, value, file: selectedFile, onChange, disabled, error }: ResumeUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
-  const [selectedFile, setSelectedFile] = useState<{ name: string; size: number } | null>(null)
 
   async function handleFile(file: File) {
     if (file.type !== "application/pdf") {
@@ -60,8 +59,7 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
         setUploadError("Couldn't upload your resume. Try again.")
         return
       }
-      setSelectedFile({ name: file.name, size: file.size })
-      onChange(path)
+      onChange(path, { name: file.name, size: file.size })
     } finally {
       setUploading(false)
     }
@@ -70,8 +68,7 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
   function remove() {
     // Best-effort: an upload that's never submitted is only clutter.
     if (value) void createBrowserSupabaseClient().storage.from("resumes").remove([value])
-    onChange(null)
-    setSelectedFile(null)
+    onChange(null, null)
     if (inputRef.current) inputRef.current.value = ""
   }
 
@@ -93,7 +90,7 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
         <div className="flex w-fit items-center gap-2 rounded-md border border-border px-3 py-2 text-body-sm">
           <FileIcon className="size-4 text-muted-foreground" />
           <span>{selectedFile?.name ?? "resume.pdf"}</span>
-          <span className="text-muted-foreground">PDF{selectedFile ? ` · ${formatSize(selectedFile.size)}` : ""}</span>
+          <span className="text-muted-foreground">PDF{selectedFile ? ` · ${formatFileSize(selectedFile.size)}` : ""}</span>
           <Button
             type="button"
             variant="ghost"
