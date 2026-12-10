@@ -56,6 +56,7 @@ export function AdminShell({
       navLabel="Admin"
       navItems={navItems.filter(visible)}
       utilityNavItems={utilityNavItems.filter(visible)}
+      titleOnlyItems={[...navItems, ...utilityNavItems].filter((item) => !visible(item))}
       primaryAction={{ label: "Create Event", href: "/admin/events/new", icon: PlusIcon }}
       collapsible="icon"
       {...props}

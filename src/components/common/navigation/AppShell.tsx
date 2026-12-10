@@ -30,6 +30,9 @@ export type AppShellProps = {
   navItems: NavItem[]
   // Pinned above the account menu at the bottom of the sidebar.
   utilityNavItems?: NavItem[]
+  // Pages this person has no link to (e.g. admin-only ones for a manager). They never
+  // show in the sidebar, but still name the top bar when someone lands there.
+  titleOnlyItems?: NavItem[]
   // Accessible name of the <nav>, e.g. "Admin" or "Volunteer".
   navLabel: string
   // Rendered in the sidebar footer, e.g. <AccountMenu />. Server-rendered by the layout.
@@ -46,6 +49,7 @@ export function AppShell({
   children,
   navItems,
   utilityNavItems = [],
+  titleOnlyItems = [],
   navLabel,
   account,
   primaryAction,
@@ -55,7 +59,7 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname()
   const activeItem = findActiveItem(pathname, [...navItems, ...utilityNavItems])
-  const pageTitle = activeItem?.label ?? title
+  const pageTitle = (activeItem ?? findActiveItem(pathname, titleOnlyItems))?.label ?? title
   // Desktop: full sidebar vs collapsed (rail or hidden). Mobile: closed vs a menu that drops down from the top bar.
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)

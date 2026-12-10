@@ -8,8 +8,10 @@ import {
   DEFAULT_ADMIN_UTILITY_NAV_ITEMS,
 } from "./AdminShell"
 
+const { mockPathname } = vi.hoisted(() => ({ mockPathname: vi.fn(() => "/admin/dashboard") }))
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/admin/dashboard",
+  usePathname: () => mockPathname(),
 }))
 
 describe("AdminShell", () => {
@@ -64,6 +66,13 @@ describe("AdminShell", () => {
     expect(screen.getByRole("link", { name: "Events" })).not.toHaveAttribute(
       "aria-current"
     )
+  })
+
+  it("titles the header for a manager on an admin-only page, without showing its link", () => {
+    mockPathname.mockReturnValueOnce("/admin/settings/team")
+    render(<AdminShell>x</AdminShell>)
+    expect(screen.getByRole("banner")).toHaveTextContent("Settings")
+    expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument()
   })
 
   it("accepts custom nav items", () => {
