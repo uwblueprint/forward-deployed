@@ -474,6 +474,9 @@ isOneToOne: false
               "invitation_id": string,"token": string
             }[]
                            },
+"create_my_volunteer_profile":
+{ Args: { "new_availability": Json,"new_date_of_birth": string,"new_location": string,"new_phone": string }; Returns: string
+                           },
 "decide_application":
 { Args: { "decision": Database["public"]['Enums']["volunteer_status"],"expected_status"?: Database["public"]['Enums']["volunteer_status"],"message"?: string,"note"?: string,"target_application_id": string }; Returns: {
               "applicant_message": string | null,
@@ -570,6 +573,12 @@ isOneToOne: false
                            },
 "set_user_role":
 { Args: { "new_role": Database["public"]['Enums']["app_role"],"target_user_id": string }; Returns: undefined
+                           },
+"update_my_onboarding_details":
+{ Args: { "new_availability": Json,"new_date_of_birth"?: string,"new_location": string,"new_phone": string }; Returns: string
+                           },
+"update_volunteer_profile":
+{ Args: { "new_availability": Json,"new_emergency_contact_name"?: string,"new_emergency_contact_phone"?: string,"new_emergency_contact_relationship"?: string,"new_location": string,"new_phone": string,"new_skills": (string)[],"target_volunteer_id": string }; Returns: string
                            },
 "volunteer_last_active":
 { Args: { "target_volunteer_ids"?: (string)[] }; Returns: {

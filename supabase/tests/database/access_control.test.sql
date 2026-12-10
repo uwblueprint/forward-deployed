@@ -81,10 +81,10 @@ insert into public.custom_fields (id, organization_id, entity_type, field_name, 
 select is((select count(*) from pg_tables where schemaname = 'public' and not rowsecurity), 0::bigint,
   'RLS is enabled on every public table');
 select is((select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'),
-  'create_invitation,decide_application,delete_my_account,edit_applicant_message,event_impact,pending_count,record_blast_delivery,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,role_registration_count,set_user_role,volunteer_last_active', 'the API schema exposes only the intended functions');
+  'create_invitation,create_my_volunteer_profile,decide_application,delete_my_account,edit_applicant_message,event_impact,pending_count,record_blast_delivery,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,role_registration_count,set_user_role,update_my_onboarding_details,update_volunteer_profile,volunteer_last_active', 'the API schema exposes only the intended functions');
 select is((select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
-  'create_invitation,decide_application,delete_my_account,edit_applicant_message,event_impact,pending_count,record_blast_delivery,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,role_registration_count,set_user_role,volunteer_last_active', 'signed-in users can call only those functions');
+  'create_invitation,create_my_volunteer_profile,decide_application,delete_my_account,edit_applicant_message,event_impact,pending_count,record_blast_delivery,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,role_registration_count,set_user_role,update_my_onboarding_details,update_volunteer_profile,volunteer_last_active', 'signed-in users can call only those functions');
 select is((select (select count(*) from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public')
   + (select count(*) from information_schema.column_privileges where grantee = 'anon' and table_schema = 'public')
   + (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute'))),
@@ -508,7 +508,13 @@ select lives_ok($$ update public.registrations set status = 'registered' where e
 insert into public.registrations (event_id, volunteer_id) values
   ('40000000-0000-0000-0000-0000000000a5', '30000000-0000-0000-0000-0000000000a1'),
   ('40000000-0000-0000-0000-0000000000a5', '30000000-0000-0000-0000-0000000000a3');
+-- Lowering capacity below the registered count is now refused (event_capacity_floor.test.sql), so an
+-- event over its capacity only exists from before that rule; replica mode stands in for that.
+reset role;
+set local session_replication_role = replica;
 update public.events set capacity = 1 where id = '40000000-0000-0000-0000-0000000000a5';
+set local session_replication_role = origin;
+set local role authenticated;
 select lives_ok($$ update public.registrations set status = 'registered' where event_id = '40000000-0000-0000-0000-0000000000a5' $$, 'lowering capacity does not block edits to existing registrations');
 
 set local request.jwt.claims = '{"sub": "20000000-0000-0000-0000-0000000000a1", "role": "authenticated"}';

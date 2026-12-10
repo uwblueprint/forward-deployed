@@ -22,7 +22,7 @@ import { createSeriesEvents } from "./eventSeries"
 import { requireEventStaff } from "./staffContext"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
-import { RLS_VIOLATION } from "@/lib/pg-errors"
+import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
 
 const CONTEXT = "events/manageEvents"
 
@@ -47,12 +47,31 @@ export type SavedEvent = Event & { unsavedParts?: EventPart[] }
 
 // 42501 insufficient_privilege: the events RLS rejected the write (not staff,
 // or not the caller's organization). The date and capacity checks are
-// validated first, so a 23514 check_violation here means a concurrent edit
-// moved the stored dates; it falls through as a backend error.
+// validated first, so a 23514 check_violation here means a concurrent change:
+// someone signed up between the capacity check and the save (see
+// capacityRefusal), or another edit moved the stored dates, which falls
+// through as a backend error.
 function mapWriteError(error: unknown): EventMutationError {
   const { code } = (error ?? {}) as { code?: string }
   if (code === RLS_VIOLATION) return { type: "forbidden" }
   return backendError(CONTEXT, error)
+}
+
+/**
+ * The database refuses a capacity below the volunteers already registered
+ * (guard_event_capacity, 23514). When a save that lowered the capacity hits
+ * that, the count is read again so the field says how many are registered
+ * now. Null when that isn't what happened.
+ */
+async function capacityRefusal(
+  id: string,
+  capacity: number | null | undefined,
+  error: unknown
+): Promise<EventMutationError | null> {
+  if (capacity == null || (error as { code?: string } | null)?.code !== CHECK_VIOLATION) return null
+  const fresh = await eventRepo.getById(id).catch(() => null)
+  const problem = fresh ? capacityBelowRegisteredError(capacity, fresh) : null
+  return problem ? { type: "validation", fieldErrors: { capacity: [problem] } } : null
 }
 
 function mergeErrors(...results: z.ZodSafeParseResult<unknown>[]): Record<string, string[]> {
@@ -240,6 +259,6 @@ export async function updateEvent(id: string, input: unknown): Promise<EventMuta
     }
     return { ok: true, data: saved(event, unsaved) }
   } catch (error) {
-    return { ok: false, error: mapWriteError(error) }
+    return { ok: false, error: (await capacityRefusal(id, changes.capacity, error)) ?? mapWriteError(error) }
   }
 }

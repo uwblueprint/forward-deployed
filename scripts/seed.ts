@@ -37,8 +37,9 @@ const REQUIREMENTS = ["No experience needed.", "Must be 16 or older.", "Closed-t
 const SKILLS = ["First aid", "Driving", "Cooking", "Tutoring", "Event setup", "Translation", "Photography", "Social media"]
 const RELATIONSHIPS = ["Parent", "Sibling", "Partner", "Friend", "Roommate"]
 const REJECTION_MESSAGES = ["Availability does not match current programs.", "Missing required references.", "Under the minimum age for this program."]
-// Sherry approves the real wording; until then, nothing that reads like a real rejection.
-const DEFAULT_REJECTION_MESSAGE = "[Placeholder rejection message - replace with the approved wording]"
+// What a rejected applicant reads when the reviewer writes nothing of their own. Admins can change it in Settings.
+const DEFAULT_REJECTION_MESSAGE =
+  "Thank you for applying to volunteer with us. After reviewing your application, we aren't able to offer you a volunteer role at this time."
 const INTERNAL_NOTES = ["Great phone interview.", "References checked.", "Prefers weekend shifts.", "Follow up about availability.", "Asked about youth programs."]
 const CUSTOM_FIELDS = [
   { entity_type: "application", field_name: "Why do you want to volunteer with us?", field_type: "textarea", required: true, options: [],

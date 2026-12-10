@@ -24,15 +24,22 @@ export type VolunteerProfileError =
 
 export type VolunteerProfileResult<T> = Result<T, VolunteerProfileError>
 
-function toProfileColumns(payload: VolunteerProfileUpdate) {
+/** The day x shift grid as the database functions take it: a JSON list of { weekday, shift }. */
+function toAvailability(slots: VolunteerProfileUpdate["availability"]) {
+  return slots.map(({ weekday, shift }) => ({ weekday, shift }))
+}
+
+function toProfileArgs(volunteerId: string, payload: VolunteerProfileUpdate) {
   return {
-    phone: payload.phone,
-    location: payload.location,
-    skills: payload.skills,
-    // A contact left blank is stored as none.
-    emergency_contact_name: payload.emergencyContactName || null,
-    emergency_contact_phone: payload.emergencyContactPhone || null,
-    emergency_contact_relationship: payload.emergencyContactRelationship || null,
+    target_volunteer_id: volunteerId,
+    new_phone: payload.phone,
+    new_location: payload.location,
+    new_skills: payload.skills,
+    new_availability: toAvailability(payload.availability),
+    // A contact left blank is left out, which the database stores as none.
+    new_emergency_contact_name: payload.emergencyContactName || undefined,
+    new_emergency_contact_phone: payload.emergencyContactPhone || undefined,
+    new_emergency_contact_relationship: payload.emergencyContactRelationship || undefined,
   }
 }
 
@@ -42,8 +49,11 @@ function toProfileColumns(payload: VolunteerProfileUpdate) {
  *
  * Updates an existing volunteer's phone, location, availability (the day x
  * shift grid in public.volunteer_availability, a separate table - replaced
- * wholesale, not diffed), skills, and emergency contact. Never touches
- * `status` or `consent_accepted_at`:
+ * wholesale, not diffed), skills, and emergency contact, in one database
+ * call (public.update_volunteer_profile): the profile and its availability
+ * are saved together or not at all, so a failed save never leaves the
+ * volunteer without availability. Never touches `status` or
+ * `consent_accepted_at`:
  * - `status` isn't even in the API's column grant for this table (see
  *   supabase/migrations/20261104002935_access_control.sql) - status changes
  *   only through FOR-78, never through this function, for either caller.
@@ -59,10 +69,11 @@ function toProfileColumns(payload: VolunteerProfileUpdate) {
  * `updateVolunteerProfile` takes an explicit `volunteerId` so the same
  * function serves both callers the RLS policy "volunteers: update self,
  * staff update own org" allows: the volunteer themself, or staff editing
- * someone in their organization. RLS decides who may actually touch which
- * row - a `volunteerId` that isn't the caller's own and isn't in their
- * organization comes back as `not-found`, not a thrown error, so this never
- * reveals whether the row exists elsewhere.
+ * someone in their organization. The database function runs as the caller,
+ * so RLS decides who may actually touch which row - a `volunteerId` that
+ * isn't the caller's own and isn't in their organization comes back as
+ * `not-found`, not a thrown error, so this never reveals whether the row
+ * exists elsewhere.
  */
 export async function updateVolunteerProfile(
   volunteerId: string,
@@ -83,38 +94,17 @@ export async function updateVolunteerProfile(
     return { ok: false, error: { type: "unauthenticated" } }
   }
 
-  const { data, error } = await supabase
-    .from("volunteers")
-    .update(toProfileColumns(parsed.data))
-    .eq("id", volunteerId)
-    .select("id")
-    .maybeSingle()
+  // Null when RLS hides the row: nothing was saved, availability included.
+  const { data: savedId, error } = await supabase.rpc("update_volunteer_profile", toProfileArgs(volunteerId, parsed.data))
 
   if (error) {
     return { ok: false, error: backendError("volunteers/volunteerProfile", error) }
   }
-  if (!data) {
+  if (!savedId) {
     return { ok: false, error: { type: "not-found" } }
   }
 
-  // Availability is a separate table (one row per selected day x shift
-  // cell) - the whole grid is replaced wholesale rather than diffed, same as
-  // the draft table's "saving again replaces it" pattern. Only reached once
-  // the volunteers row above confirms this caller may touch this volunteer,
-  // so nothing is deleted on a not-found.
-  const { error: deleteError } = await supabase.from("volunteer_availability").delete().eq("volunteer_id", volunteerId)
-  if (deleteError) {
-    return { ok: false, error: backendError("volunteers/volunteerProfile", deleteError) }
-  }
-
-  const { error: insertError } = await supabase.from("volunteer_availability").insert(
-    parsed.data.availability.map((slot) => ({ volunteer_id: volunteerId, weekday: slot.weekday, shift: slot.shift }))
-  )
-  if (insertError) {
-    return { ok: false, error: backendError("volunteers/volunteerProfile", insertError) }
-  }
-
-  return { ok: true, data }
+  return { ok: true, data: { id: savedId } }
 }
 
 /** Convenience for the common case: a volunteer updating their own profile. */
@@ -154,7 +144,9 @@ const onboardingDetailsSchema = personalDetailsSchema
  * profile: a returning visitor, or a volunteer applying again. Only phone,
  * location, date of birth (when given) and availability - the wizard never
  * asks for skills or an emergency contact, so those are left as they are
- * (updateVolunteerProfile would require them).
+ * (updateVolunteerProfile would require them). One database call
+ * (public.update_my_onboarding_details), so the details and the availability
+ * are saved together or not at all.
  */
 export async function updateMyOnboardingDetails(input: unknown): Promise<VolunteerProfileResult<{ id: string }>> {
   const parsed = onboardingDetailsSchema.safeParse(input)
@@ -168,36 +160,21 @@ export async function updateMyOnboardingDetails(input: unknown): Promise<Volunte
     return { ok: false, error: { type: "unauthenticated" } }
   }
 
-  const { data, error } = await supabase
-    .from("volunteers")
-    .update({
-      phone: parsed.data.phone,
-      location: parsed.data.location,
-      ...(parsed.data.dateOfBirth ? { date_of_birth: parseDateOfBirth(parsed.data.dateOfBirth) } : {}),
-    })
-    .eq("user_id", user.id)
-    .select("id")
-    .maybeSingle()
+  // Left out, the date of birth keeps its stored value.
+  const dateOfBirth = parsed.data.dateOfBirth ? parseDateOfBirth(parsed.data.dateOfBirth) : null
+  const { data: savedId, error } = await supabase.rpc("update_my_onboarding_details", {
+    new_phone: parsed.data.phone,
+    new_location: parsed.data.location,
+    new_availability: toAvailability(parsed.data.availability),
+    ...(dateOfBirth ? { new_date_of_birth: dateOfBirth } : {}),
+  })
 
   if (error) {
     return { ok: false, error: backendError("volunteers/volunteerProfile", error) }
   }
-  if (!data) {
+  if (!savedId) {
     return { ok: false, error: { type: "no-profile" } }
   }
 
-  // Replaced wholesale, same as updateVolunteerProfile.
-  const { error: deleteError } = await supabase.from("volunteer_availability").delete().eq("volunteer_id", data.id)
-  if (deleteError) {
-    return { ok: false, error: backendError("volunteers/volunteerProfile", deleteError) }
-  }
-
-  const { error: insertError } = await supabase
-    .from("volunteer_availability")
-    .insert(parsed.data.availability.map((slot) => ({ volunteer_id: data.id, weekday: slot.weekday, shift: slot.shift })))
-  if (insertError) {
-    return { ok: false, error: backendError("volunteers/volunteerProfile", insertError) }
-  }
-
-  return { ok: true, data }
+  return { ok: true, data: { id: savedId } }
 }

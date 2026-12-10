@@ -27,7 +27,9 @@ function validationError(fieldErrors: Record<string, string[]>): VolunteerOnboar
  * Writes the wizard's first two steps (Basic Info, Availability) to
  * `public.volunteers` (phone, location, date_of_birth) and
  * `public.volunteer_availability` (one row per selected day x shift cell)
- * for the current authenticated user. Re-validates server-side via the same
+ * for the current authenticated user, in one database call
+ * (public.create_my_volunteer_profile, which runs as the caller under the
+ * same policies as a direct insert). Re-validates server-side via the same
  * schema the wizard already validated those two steps against - never trust
  * client validation alone.
  *
@@ -69,29 +71,22 @@ export async function submitVolunteerOnboarding(
   }
 
   const payload = parsed.data
+  const dateOfBirth = parseDateOfBirth(payload.dateOfBirth)
+  // The schema has already refused a date it can't read; this only narrows the type.
+  if (!dateOfBirth) return { ok: false, error: validationError({ dateOfBirth: ["Enter a real date as DD/MM/YYYY"] }) }
 
-  const { data: volunteer, error: volunteersError } = await supabase
-    .from("volunteers")
-    .insert({
-      user_id: user.id,
-      phone: payload.phone,
-      location: payload.location,
-      date_of_birth: parseDateOfBirth(payload.dateOfBirth),
-    })
-    .select("id")
-    .single()
+  // One call, so a failed availability insert leaves no profile behind for
+  // the next attempt to collide with.
+  const { data: volunteerId, error } = await supabase.rpc("create_my_volunteer_profile", {
+    new_phone: payload.phone,
+    new_location: payload.location,
+    new_date_of_birth: dateOfBirth,
+    new_availability: payload.availability.map(({ weekday, shift }) => ({ weekday, shift })),
+  })
 
-  if (volunteersError) {
-    return { ok: false, error: backendError("volunteers/volunteers", volunteersError) }
+  if (error || !volunteerId) {
+    return { ok: false, error: backendError("volunteers/volunteers", error ?? "no profile id came back") }
   }
 
-  const { error: availabilityError } = await supabase.from("volunteer_availability").insert(
-    payload.availability.map((slot) => ({ volunteer_id: volunteer.id, weekday: slot.weekday, shift: slot.shift }))
-  )
-
-  if (availabilityError) {
-    return { ok: false, error: backendError("volunteers/volunteers", availabilityError) }
-  }
-
-  return { ok: true, data: { id: volunteer.id } }
+  return { ok: true, data: { id: volunteerId } }
 }

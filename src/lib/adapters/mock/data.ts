@@ -20,7 +20,8 @@ export const MOCK_ORGANIZATIONS: Tables<"organizations">[] = [
     primary_color: "#2f6b3a",
     secondary_color: "#f2c14e",
     settings: { event_categories: ["Food security", "Community outreach", "Fundraising"], skills: ["Driving", "Cooking", "First aid"] },
-    default_rejection_message: "[Placeholder rejection message - replace with the approved wording]",
+    default_rejection_message:
+      "Thank you for applying to volunteer with us. After reviewing your application, we aren't able to offer you a volunteer role at this time.",
     waiver_path: null,
     contact_email: null,
     estimated_review_time: null,

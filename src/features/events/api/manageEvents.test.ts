@@ -315,6 +315,33 @@ describe("updateEvent", () => {
     expect(mockRepo.update).toHaveBeenCalledTimes(3)
   })
 
+  it("says how many are registered now when the database refuses a lower capacity (someone signed up meanwhile)", async () => {
+    mockRepo.getById
+      .mockResolvedValueOnce({ ...stored, capacity: 20, registration_count: 4 })
+      .mockResolvedValueOnce({ ...stored, capacity: 20, registration_count: 6 })
+    mockRepo.update.mockRejectedValue({ code: "23514", message: "Capacity can't be lower than the 6 volunteers already registered" })
+
+    await expect(updateEvent("e1", { title: "Renamed", capacity: 5 })).resolves.toEqual({
+      ok: false,
+      error: {
+        type: "validation",
+        fieldErrors: { capacity: ["6 volunteers are already registered. Choose 6 or more, or cancel sign-ups first."] },
+      },
+    })
+  })
+
+  it("keeps other check violations, and a refusal it can't explain, as a backend error", async () => {
+    mockRepo.getById.mockResolvedValue({ ...stored, capacity: 20, registration_count: 4 })
+    mockRepo.update.mockRejectedValue({ code: "23514", message: "new row violates check constraint" })
+    // No capacity in the save: the refusal is about something else.
+    await expect(updateEvent("e1", { title: "Renamed" })).resolves.toMatchObject({ ok: false, error: { type: "backend" } })
+    // The capacity fits the count read again: not the capacity rule either.
+    await expect(updateEvent("e1", { capacity: 10 })).resolves.toMatchObject({ ok: false, error: { type: "backend" } })
+    // The count can't be read again.
+    mockRepo.getById.mockResolvedValueOnce({ ...stored, capacity: 20, registration_count: 4 }).mockRejectedValueOnce(new Error("down"))
+    await expect(updateEvent("e1", { capacity: 5 })).resolves.toMatchObject({ ok: false, error: { type: "backend" } })
+  })
+
   it("allows moving the start once the deadline is cleared in the same edit", async () => {
     const changes = { starts_at: "2026-12-03T14:00:00.000Z", ends_at: "2026-12-03T17:00:00.000Z", registration_deadline: null }
     mockRepo.update.mockResolvedValue({ ...stored, ...changes })
