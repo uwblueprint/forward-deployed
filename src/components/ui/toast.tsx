@@ -83,8 +83,10 @@ function ToastItem({ toast: item }: { toast: ToastPrimitive.Root.ToastObject<Toa
     // Figma: 430px, bg/primary, 1px border/subtle, 8px radius, 16px padding, `elevated` shadow.
     <ToastPrimitive.Root
       toast={item}
+      // Swiped away towards the corner it sits in.
+      swipeDirection={["up", "right"]}
       data-slot="toast"
-      className="relative w-full translate-x-(--toast-swipe-movement-x) translate-y-(--toast-swipe-movement-y) rounded-xl border border-border bg-card p-4 text-card-foreground shadow-elevated transition-[opacity,translate] duration-200 select-none data-ending-style:opacity-0 data-limited:hidden data-starting-style:translate-y-2 data-starting-style:opacity-0 data-swiping:transition-none"
+      className="relative w-full translate-x-(--toast-swipe-movement-x) translate-y-(--toast-swipe-movement-y) rounded-xl border border-border bg-card p-4 text-card-foreground shadow-elevated transition-[opacity,translate] duration-200 select-none data-ending-style:opacity-0 data-limited:hidden data-starting-style:-translate-y-2 data-starting-style:opacity-0 data-swiping:transition-none"
     >
       <ToastPrimitive.Content className="grid grid-cols-[1.5rem_1fr] gap-x-2 pr-8">
         <span aria-hidden className={cn("flex size-6 items-center justify-center", iconClassName)}>
@@ -137,7 +139,12 @@ function Toaster({ timeout, limit }: Pick<ToastPrimitive.Provider.Props, "timeou
   return (
     <ToastPrimitive.Provider toastManager={toastManager} timeout={timeout} limit={limit}>
       <ToastPrimitive.Portal>
-        <ToastPrimitive.Viewport className="fixed right-4 bottom-4 z-50 flex w-[430px] max-w-[calc(100vw-2rem)] flex-col-reverse gap-2 outline-none">
+        {/* Top right, newest on top, as Figma draws it (1126:30992, 1622:47458), so it stays clear
+            of the pinned footer bars of forms and modals that hold the buttons raising it. 104px down,
+            below the top bar's menu button and a modal's or flyout's close button, which Figma's
+            frame covers (hovering a toast pauses it, so it would sit there). Above dialogs (z-50,
+            mounted later), since a modal's own actions raise most toasts. */}
+        <ToastPrimitive.Viewport className="fixed top-26 right-4 z-60 flex w-[430px] max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none">
           <ToastList />
         </ToastPrimitive.Viewport>
       </ToastPrimitive.Portal>

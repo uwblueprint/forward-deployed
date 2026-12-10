@@ -53,6 +53,19 @@ describe("EventList", () => {
     expect(screen.getByText(/application is still under review/)).toBeInTheDocument()
   })
 
+  it("offers a rejected volunteer Apply Again beside the notice", () => {
+    render(<EventList events={[testEvent()]} volunteerStatus="rejected" filtered={false} now={NOW} />)
+
+    expect(screen.getByText("Only approved volunteers can register for events.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Apply Again" })).toHaveAttribute("href", "/volunteers/onboarding?reapply=1")
+  })
+
+  it("shows no notice to an approved volunteer", () => {
+    render(<EventList events={[testEvent()]} volunteerStatus="approved" filtered={false} now={NOW} />)
+
+    expect(screen.queryByRole("link", { name: /apply|application/i })).not.toBeInTheDocument()
+  })
+
   it("shows the empty state, with filter advice when filtered", () => {
     const { rerender } = render(<EventList events={[]} volunteerStatus="approved" filtered={false} now={NOW} />)
     expect(screen.getByText("No events found")).toBeInTheDocument()

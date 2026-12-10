@@ -22,6 +22,25 @@ export function ineligibleMessage(status: Enums<"volunteer_status"> | null): str
   }
 }
 
+/**
+ * Where a volunteer who can't register yet goes next, or null if they're
+ * approved. A rejected volunteer reopens the application wizard straight away
+ * ("Apply Again" on the rejection screen does the same); anyone else gets
+ * /volunteers/onboarding, which shows their application's status or the wizard.
+ */
+export function applicationLink(status: Enums<"volunteer_status"> | null): { label: string; href: string } | null {
+  switch (status) {
+    case "approved":
+      return null
+    case "rejected":
+      return { label: "Apply Again", href: "/volunteers/onboarding?reapply=1" }
+    case "pending":
+      return { label: "View your application", href: "/volunteers/onboarding" }
+    default:
+      return { label: "Finish your application", href: "/volunteers/onboarding" }
+  }
+}
+
 export function registrationErrorMessage(
   error: EventRegistrationError,
   volunteerStatus: Enums<"volunteer_status"> | null

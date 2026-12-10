@@ -61,6 +61,7 @@ import {
   ineligibleMessage,
   registrationErrorMessage,
 } from "./registrationMessages"
+import { EligibilityNotice } from "./EligibilityNotice"
 
 type Feedback = { tone: "error" | "info"; message: string }
 
@@ -189,11 +190,8 @@ export function EventDetail({
   const holdsSignup = registered || pending || rejected
   const canRegister = !cancelled && !over && !holdsSignup && eligible && signUpOpen
   const chip = eventChip(event, now, { eligible, registered, attended, pending, rejected, context: "detail" })
-  const blockedReason = cancelled
-    ? "This event was cancelled."
-    : over || holdsSignup || !signUpOpen
-      ? null
-      : ineligibleMessage(volunteerStatus)
+  // Why they can't sign up here, when it isn't already plain from the event itself.
+  const showEligibility = !cancelled && !over && !holdsSignup && signUpOpen && ineligibleMessage(volunteerStatus) !== null
 
   const formQuestions = returning ? [] : questions
   const formRoles = returning ? [] : roles
@@ -557,7 +555,8 @@ export function EventDetail({
       <div className="px-4 pb-4 sm:p-6 md:pl-0">
         <section className="flex flex-col gap-5 rounded-2xl border border-border bg-background p-4 sm:p-6">
           {banner}
-          {blockedReason && <FeedbackAlert feedback={{ tone: "info", message: blockedReason }} />}
+          {cancelled && <FeedbackAlert feedback={{ tone: "info", message: "This event was cancelled." }} />}
+          {showEligibility && <EligibilityNotice status={volunteerStatus} />}
 
           {step === "details" ? details : form}
 

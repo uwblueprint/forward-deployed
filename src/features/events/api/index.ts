@@ -37,7 +37,10 @@ export type {
   EventRegistrationsFilter,
   EventRegistrationsResult,
 } from "./eventRegistrations"
+// Read by the Find Events page (a Server Component) for its location filter; not a Server Action.
+export { getMyDiscoveryProfile } from "./events"
 export type {
+  DiscoveryProfile,
   EventQueryError,
   EventQueryResult,
   MyEvents,

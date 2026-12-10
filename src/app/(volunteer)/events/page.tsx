@@ -18,10 +18,12 @@ import {
   discoverEvents,
   eventsPageHref,
   eventsPageParams,
+  getMyDiscoveryProfile,
   getMyEventsAction,
   getMyVolunteerStatusAction,
   getOpportunitiesAction,
   hasEventFilters,
+  isEventOver,
   monthBounds,
   monthOf,
   parseEventFilters,
@@ -66,12 +68,13 @@ async function EventsBrowser({ searchParams }: { searchParams: SearchParams }) {
   const shown: EventFilterValues = calendar ? { ...values, from: "", to: "" } : values
   const filtered = hasEventFilters(shown)
 
-  const [result, unfiltered, status, mine] = await Promise.all([
+  const [result, unfiltered, status, mine, profile] = await Promise.all([
     getOpportunitiesAction({ ...toOpportunityFilters(shown), ...(calendar ? monthBounds(month) : {}) }),
     // Category and location choices come from every event, not just the matches.
     filtered || calendar ? getOpportunitiesAction() : null,
     getMyVolunteerStatusAction(),
     getMyEventsAction(),
+    getMyDiscoveryProfile(),
   ])
 
   // If the status lookup fails, don't claim the volunteer is ineligible -
@@ -122,10 +125,14 @@ async function EventsBrowser({ searchParams }: { searchParams: SearchParams }) {
         <EventFilters
           values={shown}
           categories={distinct(options.map((event) => event.category))}
-          locations={distinct(options.map((event) => event.location))}
+          // "Places with events" offers only places with something still to join.
+          locations={distinct(options.filter((event) => !isEventOver(event, now)).map((event) => event.location))}
           today={today}
           keep={eventsPageParams(page)}
           showDate={!calendar}
+          // Without it the filter still works; it just suggests nothing of the volunteer's own.
+          profileLocation={profile.ok ? profile.data.location : null}
+          userId={profile.ok ? profile.data.userId : null}
         />
         {monthNav}
       </div>

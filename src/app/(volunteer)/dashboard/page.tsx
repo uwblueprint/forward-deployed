@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { requireRole } from "@/features/auth"
 import {
   DiscoverEventCard,
+  EligibilityNotice,
   ImpactCard,
   RegisteredEventList,
   eventsPageHref,
@@ -43,13 +44,15 @@ async function VolunteerDashboard() {
     )
   }
 
-  const { upcoming, pending, rejected, discover, hours, eventsAttended, avatarPath, bio } = result.data
+  const { volunteerStatus, upcoming, pending, rejected, discover, hours, eventsAttended, avatarPath, bio } = result.data
   // Server Component: renders once per request, after the request-bound reads above.
   // eslint-disable-next-line react-hooks/purity -- see above
   const now = Date.now()
 
   return (
     <div className="flex flex-col gap-8">
+      {/* Not in Figma: someone who can't register yet lands here, so the way to their application starts here too. */}
+      <EligibilityNotice status={volunteerStatus} className="mx-auto max-w-6xl" />
       {/* Figma "01 / Action-first" home: Your Events beside a narrow Your Impact card. */}
       <div className="mx-auto grid w-full max-w-6xl gap-8 lg:grid-cols-[minmax(0,1fr)_15rem]">
         <section aria-labelledby="your-events" className="flex min-w-0 flex-col gap-4">

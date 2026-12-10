@@ -187,6 +187,15 @@ describe("EventDetail", () => {
     expect(registerButton()).toBeDisabled()
     expect(screen.getByText("Not eligible")).toBeInTheDocument()
     expect(screen.getByText(/application is still under review/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "View your application" })).toHaveAttribute("href", "/volunteers/onboarding")
+  })
+
+  it("offers a rejected volunteer Apply Again where it says they can't register", () => {
+    renderDetail({ volunteerStatus: "rejected" })
+
+    expect(registerButton()).toBeDisabled()
+    expect(screen.getByText("Only approved volunteers can register for events.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Apply Again" })).toHaveAttribute("href", "/volunteers/onboarding?reapply=1")
   })
 
   it.each([

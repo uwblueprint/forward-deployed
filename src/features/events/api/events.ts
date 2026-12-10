@@ -135,6 +135,26 @@ export async function getOpportunities(
   return { ok: true, data: events.filter((event) => isAvailable(event, now)) }
 }
 
+export interface DiscoveryProfile {
+  /** Keys the locations this volunteer recently filtered by, which live in their browser. */
+  userId: string
+  /** The location they gave when applying (volunteers.location), offered first in the location filter. */
+  location: string | null
+}
+
+/**
+ * What the Find Events location filter needs about the signed-in volunteer.
+ * Someone who hasn't applied yet has no location, which is not an error.
+ */
+export async function getMyDiscoveryProfile(): Promise<Result<DiscoveryProfile, EventQueryError>> {
+  const { supabase, user } = await getSession()
+  if (!user) return { ok: false, error: { type: "unauthenticated" } }
+
+  const { data, error } = await supabase.from("volunteers").select("location").eq("user_id", user.id).maybeSingle()
+  if (error) return { ok: false, error: backendError("events/events", error) }
+  return { ok: true, data: { userId: user.id, location: data?.location?.trim() || null } }
+}
+
 const eventStatus = z.enum(["draft", "published", "cancelled", "completed"] satisfies Enums<"event_status">[])
 const timestamp = z.iso.datetime({ offset: true })
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { CalendarIcon, ChevronDownIcon, MapPinIcon, XIcon } from "lucide-react"
+import { CalendarIcon, ChevronDownIcon } from "lucide-react"
 
 import { SearchField } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { formatDayRange, monthAround, weekAround } from "../utils/calendar"
 import type { EventFilterValues } from "../utils/eventFilters"
 import { EMPTY_EVENT_FILTERS, eventFiltersHref, hasEventFilters } from "../utils/eventFilters"
+import { LocationFilter } from "./LocationFilter"
 import { RangeCalendar } from "./RangeCalendar"
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -28,6 +29,10 @@ interface EventFiltersProps {
   keep?: Record<string, string>
   /** Figma's calendar view has no Date button: the month is the date filter. */
   showDate?: boolean
+  /** The volunteer's own location, suggested first in the location filter. */
+  profileLocation?: string | null
+  /** Keeps the location filter's "Recently used" list per account. */
+  userId?: string | null
 }
 
 /**
@@ -35,7 +40,16 @@ interface EventFiltersProps {
  * select (FOR-109). Every filter lives in the URL, so the server page re-queries
  * getOpportunities and links stay shareable.
  */
-export function EventFilters({ values, categories, locations, today, keep = {}, showDate = true }: EventFiltersProps) {
+export function EventFilters({
+  values,
+  categories,
+  locations,
+  today,
+  keep = {},
+  showDate = true,
+  profileLocation = null,
+  userId = null,
+}: EventFiltersProps) {
   const router = useRouter()
   const pathname = usePathname()
   const [pending, startTransition] = useTransition()
@@ -59,9 +73,6 @@ export function EventFilters({ values, categories, locations, today, keep = {}, 
       setPushedQueries(pushedQueries.slice(index))
     }
   }
-
-  const [locationQuery, setLocationQuery] = useState("")
-  const [locationOpen, setLocationOpen] = useState(false)
 
   // Filter changes made before the server's new props arrive. Each change
   // builds on the last one (not on stale props), so From-then-To keeps both.
@@ -108,20 +119,10 @@ export function EventFilters({ values, categories, locations, today, keep = {}, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query])
 
-  const locationMatches = locations.filter((location) =>
-    location.toLowerCase().includes(locationQuery.trim().toLowerCase())
-  )
-
   function clearAll() {
     setQuery("")
     setPushedQueries((prev) => [...prev, ""])
     apply(EMPTY_EVENT_FILTERS)
-  }
-
-  function chooseLocation(location: string) {
-    apply({ location })
-    setLocationQuery("")
-    setLocationOpen(false)
   }
 
   return (
@@ -136,55 +137,13 @@ export function EventFilters({ values, categories, locations, today, keep = {}, 
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Popover open={locationOpen} onOpenChange={setLocationOpen}>
-          <PopoverTrigger render={<Button variant={current.location ? "default" : "outline"} size="lg" />}>
-            <MapPinIcon aria-hidden data-icon="inline-start" />
-            {current.location || "Location"}
-          </PopoverTrigger>
-          <PopoverContent align="start" className="gap-1 p-1.5">
-            <PopoverTitle className="sr-only">Filter by location</PopoverTitle>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (locationQuery.trim()) chooseLocation(locationQuery.trim())
-              }}
-            >
-              <SearchField
-                type="text"
-                clearLabel="Clear location search"
-                aria-label="Search locations"
-                placeholder="Search"
-                value={locationQuery}
-                onValueChange={setLocationQuery}
-              />
-            </form>
-            <ul className="flex max-h-60 flex-col overflow-y-auto">
-              {locationMatches.map((location) => (
-                <li key={location}>
-                  <Button
-                    variant="ghost"
-                    className="h-8 w-full justify-start font-normal"
-                    aria-pressed={current.location === location}
-                    onClick={() => chooseLocation(location)}
-                  >
-                    {location}
-                  </Button>
-                </li>
-              ))}
-              {locationMatches.length === 0 && (
-                <li className="px-2.5 py-1.5 text-caption-md text-muted-foreground">
-                  {locationQuery.trim() ? "Press Enter to search this location" : "No locations yet"}
-                </li>
-              )}
-            </ul>
-            {current.location && (
-              <Button variant="ghost" className="justify-start text-brand" onClick={() => chooseLocation("")}>
-                <XIcon aria-hidden data-icon="inline-start" />
-                Any location
-              </Button>
-            )}
-          </PopoverContent>
-        </Popover>
+        <LocationFilter
+          value={current.location}
+          eventLocations={locations}
+          profileLocation={profileLocation}
+          userId={userId}
+          onChoose={(location) => apply({ location })}
+        />
 
         {showDate && (
           <DateFilter from={current.from} to={current.to} today={today} onApply={(range) => apply(range)} />

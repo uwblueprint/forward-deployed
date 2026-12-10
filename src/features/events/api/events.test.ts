@@ -42,7 +42,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }))
 
-import { getMyEvents, getOpportunities } from "./events"
+import { getMyDiscoveryProfile, getMyEvents, getOpportunities } from "./events"
 
 const user = { id: "user-1", email: "person@example.com" }
 
@@ -303,5 +303,41 @@ describe("getMyEvents", () => {
       ok: true,
       data: { upcoming: [], completed: [], cancelled: [], attended: [], pending: [], rejected: [] },
     })
+  })
+})
+
+describe("getMyDiscoveryProfile", () => {
+  it("returns unauthenticated when there is no session", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null } })
+
+    await expect(getMyDiscoveryProfile()).resolves.toEqual({ ok: false, error: { type: "unauthenticated" } })
+  })
+
+  it("returns the user and the location from their volunteer profile, trimmed", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: { location: "  Waterloo, ON " }, error: null })
+
+    await expect(getMyDiscoveryProfile()).resolves.toEqual({
+      ok: true,
+      data: { userId: "user-1", location: "Waterloo, ON" },
+    })
+  })
+
+  it("has no location before the volunteer has a profile, or with a blank one", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValueOnce({ data: null, error: null })
+    mockVolunteerMaybeSingle.mockResolvedValueOnce({ data: { location: "   " }, error: null })
+
+    await expect(getMyDiscoveryProfile()).resolves.toEqual({ ok: true, data: { userId: "user-1", location: null } })
+    await expect(getMyDiscoveryProfile()).resolves.toEqual({ ok: true, data: { userId: "user-1", location: null } })
+  })
+
+  it("returns a backend error when the lookup fails", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: null, error: { message: "boom", code: "XX000" } })
+
+    const result = await getMyDiscoveryProfile()
+    expect(result.ok).toBe(false)
+    expect(!result.ok && result.error.type).toBe("backend")
   })
 })

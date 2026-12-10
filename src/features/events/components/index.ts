@@ -1,6 +1,7 @@
 export { EventDetail } from "./EventDetail"
 export { EventFilters } from "./EventFilters"
 export { EventList } from "./EventList"
+export { EligibilityNotice } from "./EligibilityNotice"
 export { EventModal, EventModalHeader } from "./EventModal"
 export { CalendarMonthNav, EventCalendar } from "./EventCalendar"
 export { RegisteredEvents } from "./RegisteredEvents"

@@ -1,11 +1,9 @@
 import type { Event } from "@/lib/adapters/types"
 import type { Enums } from "@/lib/supabase/database.types"
 
-import { InfoIcon } from "lucide-react"
-
 import { EmptyState } from "@/components/common/states"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 
+import { EligibilityNotice } from "./EligibilityNotice"
 import { EventDiscoveryCard } from "./EventDiscoveryCard"
 import { ineligibleMessage } from "./registrationMessages"
 
@@ -93,12 +91,7 @@ export function EventList({
 
   return (
     <div className="flex flex-col gap-4">
-      {blockedReason && (
-        <Alert variant="info">
-          <InfoIcon aria-hidden />
-          <AlertDescription className="text-current">{blockedReason}</AlertDescription>
-        </Alert>
-      )}
+      <EligibilityNotice status={volunteerStatus} />
       {events.length === 0 ? (
         <EmptyState
           title="No events found"
