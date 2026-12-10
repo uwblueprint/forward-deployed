@@ -5,6 +5,7 @@ import {
   CircleSlash2Icon,
   CircleXIcon,
   ClockIcon,
+  InfoIcon,
   UsersIcon,
   WindIcon,
   type LucideIcon,
@@ -18,11 +19,15 @@ import { type EventChipKind, eventChip } from "./EventStatusChip"
 
 // Figma "_Calendar_event": a round status icon per type. Registered = green check-circle,
 // Full = amber slashed circle, Not eligible = red x-circle, Open = blue users,
-// Complete = grey wind. Closed, Unavailable and Cancelled are ours.
+// Complete = grey wind. In review and On waitlist take the chip's blue info icon;
+// Not accepted, Closed, Unavailable and Cancelled are ours.
 const TILE_STATUS: Record<EventChipKind, { icon: LucideIcon; className: string }> = {
   spots: { icon: UsersIcon, className: "bg-selected text-brand" },
   open: { icon: UsersIcon, className: "bg-selected text-brand" },
   registered: { icon: CircleCheckIcon, className: "bg-success-muted text-success" },
+  "in-review": { icon: InfoIcon, className: "bg-info-muted text-info" },
+  waitlist: { icon: InfoIcon, className: "bg-info-muted text-info" },
+  "not-accepted": { icon: CircleXIcon, className: "bg-destructive-muted text-danger" },
   attended: { icon: CircleCheckIcon, className: "bg-success text-primary-foreground" },
   full: { icon: CircleSlash2Icon, className: "bg-warning-muted text-warning" },
   "not-eligible": { icon: CircleXIcon, className: "bg-destructive-muted text-danger" },
@@ -37,6 +42,10 @@ export interface CalendarTileOptions {
   eligible: boolean
   registeredEventIds: readonly string[]
   attendedEventIds: readonly string[]
+  /** Sign-ups waiting for staff (in review, or on the waitlist). */
+  pendingEventIds?: readonly string[]
+  /** Sign-ups staff turned down. */
+  rejectedEventIds?: readonly string[]
 }
 
 /**
@@ -57,6 +66,8 @@ export function CalendarEventTile({
     eligible: options.eligible,
     registered: options.registeredEventIds.includes(event.id),
     attended: options.attendedEventIds.includes(event.id),
+    pending: options.pendingEventIds?.includes(event.id),
+    rejected: options.rejectedEventIds?.includes(event.id),
   })
   const status = TILE_STATUS[chip.kind]
   const Icon = status.icon

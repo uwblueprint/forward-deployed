@@ -20,6 +20,9 @@ describe("eventChip", () => {
     ["attended", testEvent({ status: "completed" }), { eligible: true, registered: true, attended: true }, "Attended"],
     ["cancelled", testEvent({ status: "cancelled" }), { eligible: true, registered: true }, "Cancelled"],
     ["withdrawn", testEvent(), { eligible: true, withdrawn: true }, "Registration cancelled"],
+    ["in review", testEvent({ requires_approval: true }), { eligible: true, pending: true }, "In review"],
+    ["on the waitlist", testEvent({ capacity: 7, waitlist_enabled: true }), { eligible: true, pending: true }, "On waitlist"],
+    ["not accepted", testEvent(), { eligible: true, rejected: true }, "Not accepted"],
   ])("labels %s", (_case, event, options, label) => {
     expect(eventChip(event, NOW, options).label).toBe(label)
   })

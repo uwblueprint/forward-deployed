@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "@/components/ui/dialog"
 import { inputVariants } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "@/components/ui/toast"
 import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
 import { cn } from "@/lib/utils"
@@ -19,6 +20,9 @@ import { cn } from "@/lib/utils"
 import { addVolunteerToEventAction, getVolunteersToAddAction } from "../api/actions"
 import type { AddVolunteerOptions, VolunteerOption } from "../api/staffRegistrations"
 import { addVolunteerErrorMessage } from "./eventErrorMessages"
+import { isRoleFull, roleFill } from "../utils/roleFill"
+
+const NO_ROLE = "none"
 
 /** Case-insensitive match on the name or the email. */
 export function matchesVolunteer(volunteer: VolunteerOption, query: string): boolean {
@@ -34,6 +38,7 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
   const inputId = useId()
   const [load, setLoad] = useState<Load>({ state: "loading" })
   const [selected, setSelected] = useState<VolunteerOption | null>(null)
+  const [roleId, setRoleId] = useState<string>(NO_ROLE)
   const [values, setValues] = useState<QuestionValues>({})
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
   const [error, setError] = useState<string | null>(null)
@@ -52,7 +57,12 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
     }
   }, [eventId])
 
-  const questions = load.state === "ready" ? load.options.questions : []
+  const allQuestions = load.state === "ready" ? load.options.questions : []
+  // Only the volunteer can upload to their own folder, so staff never see file questions;
+  // a required one means staff can't add anyone (said below).
+  const questions = allQuestions.filter((question) => question.field_type !== "file")
+  const fileQuestion = allQuestions.find((question) => question.field_type === "file" && question.required)
+  const roles = load.state === "ready" ? load.options.roles : []
 
   function submit() {
     setError(null)
@@ -70,7 +80,7 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
     setFieldErrors({})
 
     startSaving(async () => {
-      const result = await addVolunteerToEventAction(eventId, selected.id, answers)
+      const result = await addVolunteerToEventAction(eventId, selected.id, answers, roleId === NO_ROLE ? null : roleId)
       if (!result.ok) {
         if (result.error.type === "validation") {
           // "answers" is the database's own check; its message isn't for people.
@@ -84,7 +94,7 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
           return
         }
         setError(addVolunteerErrorMessage(result.error))
-        if (result.error.type === "already-registered" || result.error.type === "full") router.refresh()
+        if (["already-registered", "full", "role-full"].includes(result.error.type)) router.refresh()
         return
       }
       toast.success(`${selected.name} is signed up for ${eventTitle}.`)
@@ -116,6 +126,28 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
   }
 
   const { volunteers } = load.options
+
+  if (fileQuestion) {
+    return (
+      <>
+        <ModalBody>
+          <Alert>
+            <AlertDescription>
+              This event asks volunteers to upload a file when they sign up (&ldquo;{fileQuestion.field_name}&rdquo;).
+              Only the volunteer can upload it, so staff can&apos;t add anyone here. Ask them to sign up for the
+              event themselves.
+            </AlertDescription>
+          </Alert>
+        </ModalBody>
+        <ModalFooter>
+          <DialogClose render={<Button type="button" variant="outline" />}>Close</DialogClose>
+        </ModalFooter>
+      </>
+    )
+  }
+
+  const roleItems: Record<string, string> = { [NO_ROLE]: "No role" }
+  for (const role of roles) roleItems[role.id] = `${role.name} (${roleFill(role)})`
 
   return (
     <>
@@ -187,6 +219,33 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
           </Combobox.Root>
         )}
 
+        {volunteers.length > 0 && roles.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${inputId}-role`}>Role</Label>
+            <Select
+              value={roleId}
+              items={roleItems}
+              disabled={saving}
+              onValueChange={(value) => {
+                if (typeof value === "string") setRoleId(value)
+              }}
+            >
+              <SelectTrigger id={`${inputId}-role`} size="lg" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_ROLE}>No role</SelectItem>
+                {roles.map((role) => (
+                  <SelectItem key={role.id} value={role.id} disabled={isRoleFull(role)}>
+                    {isRoleFull(role) ? `${role.name} (full)` : roleItems[role.id]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-caption-sm text-muted-foreground">The role they&apos;ll take at this event.</p>
+          </div>
+        )}
+
         {volunteers.length > 0 && questions.length > 0 && (
           <section aria-labelledby={`${inputId}-questions`} className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
@@ -231,7 +290,9 @@ export type AddVolunteerButtonProps = {
 /**
  * Figma "Add Volunteer" (button on every manage tab; dialog `1283:70410`, with
  * the type-to-search the designers asked for). Staff sign an approved
- * volunteer up, answering the organization's sign-up questions for them.
+ * volunteer up for a role, answering the event's sign-up questions (the
+ * organization's and its own) for them. An event with a required file
+ * question can't take staff sign-ups: only the volunteer can upload.
  */
 export function AddVolunteerButton({ eventId, eventTitle }: AddVolunteerButtonProps) {
   const [open, setOpen] = useState(false)

@@ -5,13 +5,24 @@ import { Breadcrumbs } from "@/components/common/data-display"
 import { ErrorState, LoadingState } from "@/components/common/states"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { requireRole } from "@/features/auth"
-import { EventForm, getEventCategories, getStaffEvent } from "@/features/events"
+import {
+  EventForm,
+  getEventCategories,
+  getEventResources,
+  getRegistrationQuestions,
+  getStaffEvent,
+} from "@/features/events"
 
 async function EditEvent({ id }: { id: string }) {
   // Pages render alongside the layout, so the layout's check doesn't gate this fetch.
   await requireRole(["admin", "manager"])
 
-  const [result, categories] = await Promise.all([getStaffEvent(id), getEventCategories()])
+  const [result, categories, questions, resources] = await Promise.all([
+    getStaffEvent(id),
+    getEventCategories(),
+    getRegistrationQuestions(id),
+    getEventResources(id),
+  ])
   if (!result.ok) {
     // requireRole already handled signed-out and non-staff callers.
     if (result.error.type !== "backend") notFound()
@@ -19,6 +30,13 @@ async function EditEvent({ id }: { id: string }) {
     return <ErrorState title="Couldn't load this event" description="Refresh the page to try again." />
   }
   const event = result.data
+  // The form edits the event's questions, roles and documents as whole lists, so it must
+  // start from what is saved: without them, saving would drop the ones it never saw.
+  if (!questions.ok) console.error("Failed to load event questions", questions.error)
+  if (!resources.ok) console.error("Failed to load event roles and documents", resources.error)
+  if (!questions.ok || !resources.ok) {
+    return <ErrorState title="Couldn't load this event" description="Refresh the page to try again." />
+  }
 
   return (
     <>
@@ -37,7 +55,12 @@ async function EditEvent({ id }: { id: string }) {
         </Alert>
       )}
       {/* Suggestions only; the form works without them. */}
-      <EventForm event={event} categories={categories.ok ? categories.data : []} />
+      <EventForm
+        event={event}
+        categories={categories.ok ? categories.data : []}
+        questions={questions.data}
+        resources={resources.data}
+      />
     </>
   )
 }

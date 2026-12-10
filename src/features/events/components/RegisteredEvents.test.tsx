@@ -57,4 +57,27 @@ describe("RegisteredEvents", () => {
     expect(screen.getByText("No upcoming events")).toBeInTheDocument()
     expect(screen.getByRole("list", { name: "Completed events" })).toBeInTheDocument()
   })
+
+  it("keeps sign-ups waiting for staff, or turned down, under upcoming with their state", () => {
+    render(
+      <RegisteredEvents
+        {...none}
+        upcoming={[
+          testEvent({ id: "review", title: "Gala", requires_approval: true }),
+          testEvent({ id: "wait", title: "Run", capacity: 7, waitlist_enabled: true }),
+          testEvent({ id: "no", title: "Fair" }),
+          // Over and never accepted: not a completed event of theirs.
+          testEvent({ id: "past", title: "Old", starts_at: "2026-11-01T14:00:00.000Z", ends_at: "2026-11-01T16:00:00.000Z" }),
+        ]}
+        pendingEventIds={["review", "wait", "past"]}
+        rejectedEventIds={["no"]}
+      />
+    )
+
+    const upcoming = screen.getByRole("list", { name: "Upcoming events" })
+    expect(within(upcoming).getByText("In review")).toBeInTheDocument()
+    expect(within(upcoming).getByText("On waitlist")).toBeInTheDocument()
+    expect(within(upcoming).getByText("Not accepted")).toBeInTheDocument()
+    expect(screen.queryByRole("list", { name: "Completed events" })).not.toBeInTheDocument()
+  })
 })

@@ -56,13 +56,27 @@ function registrationsQuery() {
   return query
 }
 
+// A custom_fields query: the organization's questions (`is("event_id", null)`) or the event's own.
+function fieldsQuery() {
+  let scope = "event"
+  const query: Record<string, unknown> = {}
+  query.select = () => query
+  query.eq = () => query
+  query.is = (column: string, value: unknown) => {
+    if (column === "event_id" && value === null) scope = "organization"
+    return query
+  }
+  query.order = (column: string) => (column === "id" ? mockFields(scope) : query)
+  return query
+}
+
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(async () => ({
     auth: { getUser: mockGetUser },
     from: (table: string) => {
       if (table === "events") return { select: () => ({ eq: () => ({ maybeSingle: mockEventMaybeSingle }) }) }
       if (table === "registrations") return registrationsQuery()
-      if (table === "custom_fields") return { select: () => ({ eq: () => ({ order: () => ({ order: mockFields }) }) }) }
+      if (table === "custom_fields") return fieldsQuery()
       throw new Error(`unexpected table: ${table}`)
     },
   })),
@@ -70,7 +84,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/features/auth", () => ({ getUserRole: mockGetUserRole }))
 
-import { getEventRegistrations, setAttendance, setAttendanceBulk } from "./eventRegistrations"
+import { getEventRegistrations, setAttendance, setAttendanceBulk, setAttendanceHours } from "./eventRegistrations"
 
 const EVENT_ID = "40000000-0000-4000-8000-0000000000a1"
 const rows = [
@@ -105,7 +119,7 @@ describe("getEventRegistrations", () => {
       [
         "select",
         [
-          "id, event_id, status, attendance_status, hours, custom_responses, questions, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))",
+          "id, event_id, status, attendance_status, hours, role_id, custom_responses, questions, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))",
         ],
       ],
       ["eq", ["event_id", EVENT_ID]],
@@ -113,15 +127,17 @@ describe("getEventRegistrations", () => {
     ])
   })
 
-  it("labels answers saved before question snapshots with the current questions", async () => {
-    const current = [{ id: "q1", field_name: "Dietary needs", field_type: "text", options: [], required: false }]
+  it("labels answers saved before question snapshots with the organization's questions, then the event's own", async () => {
+    const shared = [{ id: "q1", field_name: "Dietary needs", field_type: "text", options: [], required: false }]
+    const own = [{ id: "q2", field_name: "Shift", field_type: "select", options: ["AM"], required: false }]
     const old = { ...rows[0], id: "r2", custom_responses: { q1: "Vegetarian" } }
     mockRegistrations.mockResolvedValue({ data: [rows[0], old], error: null })
-    mockFields.mockResolvedValue({ data: current, error: null })
+    mockFields.mockImplementation(async (scope: string) => ({ data: scope === "organization" ? shared : own, error: null }))
     await expect(getEventRegistrations(EVENT_ID)).resolves.toEqual({
       ok: true,
-      data: [rows[0], { ...old, questions: current }],
+      data: [rows[0], { ...old, questions: [...shared, ...own] }],
     })
+    expect(mockFields.mock.calls.map(([scope]) => scope).sort()).toEqual(["event", "organization"])
   })
 
   it("doesn't read the questions when every sign-up has its snapshot", async () => {
@@ -165,6 +181,11 @@ describe("getEventRegistrations", () => {
   it("treats a malformed id as not found without querying", async () => {
     await expect(getEventRegistrations("not-a-uuid")).resolves.toEqual({ ok: false, error: { type: "not-found" } })
     expect(mockEventMaybeSingle).not.toHaveBeenCalled()
+  })
+
+  it("filters by the review statuses too", async () => {
+    await getEventRegistrations(EVENT_ID, { status: "pending" })
+    expect(calls).toContainEqual(["eq", ["status", "pending"]])
   })
 
   it("rejects an unknown status filter before querying", async () => {
@@ -357,5 +378,53 @@ describe("setAttendanceBulk", () => {
     })
     mockBulkUpdate.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom" } })
     expect(await setAttendanceBulk(EVENT_ID, IDS, "attended")).toMatchObject({ ok: false, error: { type: "backend" } })
+  })
+})
+
+describe("setAttendanceHours", () => {
+  const REGISTRATION_ID = "50000000-0000-4000-8000-0000000000a1"
+
+  it.each([[1.5], [0], [24], [null]])("saves %s hours for someone marked attended", async (hours) => {
+    mockUpdate.mockResolvedValue({ data: { id: REGISTRATION_ID, hours }, error: null })
+    await expect(setAttendanceHours(REGISTRATION_ID, hours)).resolves.toEqual({ ok: true, data: { id: REGISTRATION_ID, hours } })
+    expect(updateCalls).toEqual([
+      ["update", [{ hours }]],
+      ["eq", ["id", REGISTRATION_ID]],
+      ["eq", ["status", "registered"]],
+      ["eq", ["attendance_status", "attended"]],
+      ["select", ["id, hours"]],
+    ])
+  })
+
+  it.each([[-1], [24.25], [1.1], [Number.NaN]])("refuses %s hours before writing", async (hours) => {
+    expect(await setAttendanceHours(REGISTRATION_ID, hours)).toMatchObject({
+      ok: false,
+      error: { type: "validation", fieldErrors: { hours: expect.any(Array) } },
+    })
+    expect(mockGetUser).not.toHaveBeenCalled()
+  })
+
+  it("refuses callers who aren't staff", async () => {
+    mockGetUserRole.mockResolvedValue("volunteer")
+    await expect(setAttendanceHours(REGISTRATION_ID, 2)).resolves.toEqual({ ok: false, error: { type: "forbidden" } })
+    expect(updateCalls).toEqual([])
+  })
+
+  it("says hours need attendance when the sign-up isn't marked attended, and not found when it's gone", async () => {
+    mockUpdate.mockResolvedValue({ data: null, error: null })
+    mockRead.mockResolvedValueOnce({ data: { id: REGISTRATION_ID }, error: null })
+    await expect(setAttendanceHours(REGISTRATION_ID, 2)).resolves.toEqual({ ok: false, error: { type: "hours-not-allowed" } })
+    mockRead.mockResolvedValueOnce({ data: null, error: null })
+    await expect(setAttendanceHours(REGISTRATION_ID, 2)).resolves.toEqual({ ok: false, error: { type: "not-found" } })
+  })
+
+  it("maps database refusals", async () => {
+    mockUpdate.mockResolvedValue({ data: null, error: { code: "23514", message: "registrations_hours_only_when_attended" } })
+    await expect(setAttendanceHours(REGISTRATION_ID, 2)).resolves.toEqual({ ok: false, error: { type: "hours-not-allowed" } })
+    mockUpdate.mockResolvedValue({ data: null, error: { code: "42501", message: "denied" } })
+    await expect(setAttendanceHours(REGISTRATION_ID, 2)).resolves.toEqual({ ok: false, error: { type: "forbidden" } })
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    mockUpdate.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom" } })
+    expect(await setAttendanceHours(REGISTRATION_ID, 2)).toMatchObject({ ok: false, error: { type: "backend" } })
   })
 })

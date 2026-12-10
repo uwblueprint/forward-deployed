@@ -6,8 +6,10 @@ import type { Enums, Tables } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
-import { RLS_VIOLATION } from "@/lib/pg-errors"
+import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
 import { isStaffRole } from "@/lib/roles"
+
+import { isValidHours } from "../utils/attendanceHours"
 
 export type EventRegistration = Pick<
   Tables<"registrations">,
@@ -16,6 +18,7 @@ export type EventRegistration = Pick<
   | "status"
   | "attendance_status"
   | "hours"
+  | "role_id"
   | "custom_responses"
   | "questions"
   | "created_at"
@@ -32,6 +35,8 @@ export type EventRegistrationsError =
   | { type: "not-found" }
   /** Attendance only counts for registered volunteers at events that have started (hours = length x attended). */
   | { type: "attendance-not-allowed"; reason: "event-not-started" | "registration-cancelled" }
+  /** Hours belong to someone marked attended (registrations_hours_only_when_attended). */
+  | { type: "hours-not-allowed" }
   | { type: "backend"; message: string }
 
 export type EventRegistrationsResult<T> = Result<T, EventRegistrationsError>
@@ -42,13 +47,13 @@ export type EventRegistrationsFilter = {
 
 // Checked at runtime because the Server Action wrapper takes it straight from the client.
 const filterSchema = z.object({
-  status: z.enum(["registered", "cancelled"] satisfies Enums<"registration_status">[]).optional(),
+  status: z.enum(["registered", "cancelled", "pending", "rejected"] satisfies Enums<"registration_status">[]).optional(),
 })
 
 // `questions` is the snapshot of what the volunteer was asked, so the answers keep their labels.
 // `hours` is null unless staff changed it, which means the event's length.
 const REGISTRATION_COLUMNS =
-  "id, event_id, status, attendance_status, hours, custom_responses, questions, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))"
+  "id, event_id, status, attendance_status, hours, role_id, custom_responses, questions, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))"
 
 function hasAnswers(registration: Pick<EventRegistration, "custom_responses">): boolean {
   const responses = registration.custom_responses
@@ -63,8 +68,9 @@ function hasAnswers(registration: Pick<EventRegistration, "custom_responses">): 
  * event's registrations, oldest first, each with the volunteer's shared
  * profile, name/email, attendance, and answers. A sign-up saved before
  * question snapshots existed is labelled with the organization's current
- * questions, the same rule the database's answer check uses. setAttendance
- * records attendance; hours are read here but not edited.
+ * questions (its own and the organization-wide ones), the same rule the
+ * database's answer check uses. setAttendance records attendance and
+ * setAttendanceHours the hours credited for it.
  *
  * Tenant isolation is the RLS's job (see "admin sees org A registrations
  * only" in supabase/tests/database/access_control.test.sql): another
@@ -111,13 +117,15 @@ export async function getEventRegistrations(
   )
   if (!unlabelled) return { ok: true, data }
 
-  const { data: current, error: fieldsError } = await supabase
-    .from("custom_fields")
-    .select("id, field_name, field_type, options, required")
-    .eq("entity_type", "registration")
-    .order("position")
-    .order("id")
+  // The organization's questions first, then the event's own, as check_answers asks them.
+  const fieldColumns = "id, field_name, field_type, options, required"
+  const [shared, own] = await Promise.all([
+    supabase.from("custom_fields").select(fieldColumns).eq("entity_type", "registration").is("event_id", null).order("position").order("id"),
+    supabase.from("custom_fields").select(fieldColumns).eq("entity_type", "registration").eq("event_id", eventId).order("position").order("id"),
+  ])
+  const fieldsError = shared.error ?? own.error
   if (fieldsError) return { ok: false, error: backendError("events/eventRegistrations", fieldsError) }
+  const current = [...(shared.data ?? []), ...(own.data ?? [])]
   return {
     ok: true,
     data: data.map((row) =>
@@ -259,4 +267,60 @@ export async function setAttendanceBulk(
     return { ok: false, error: backendError("events/eventRegistrations", error) }
   }
   return { ok: true, data: { updated: data.length } }
+}
+
+const hoursSchema = z.object({
+  registrationId: z.guid(),
+  // Null puts the sign-up back on the event's length.
+  hours: z
+    .number()
+    .refine(isValidHours, { message: "Enter hours from 0 to 24 in quarter hours" })
+    .nullable(),
+})
+
+/**
+ * Staff-only. Sets the hours credited for an attended sign-up (the Attendance
+ * tab's Hours field), or clears them back to the event's length with null.
+ * Only someone marked attended has hours: anyone else is refused, as the
+ * database would.
+ */
+export async function setAttendanceHours(
+  registrationId: string,
+  hours: number | null
+): Promise<EventRegistrationsResult<{ id: string; hours: number | null }>> {
+  const parsed = hoursSchema.safeParse({ registrationId, hours })
+  if (!parsed.success) {
+    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
+  }
+
+  const { supabase, user } = await getSession()
+  if (!user) return { ok: false, error: { type: "unauthenticated" } }
+
+  const role = await getUserRole(user)
+  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+
+  // Only while attended, so a change to no-show in between can't be given hours.
+  const { data, error } = await supabase
+    .from("registrations")
+    .update({ hours: parsed.data.hours })
+    .eq("id", parsed.data.registrationId)
+    .eq("status", "registered")
+    .eq("attendance_status", "attended")
+    .select("id, hours")
+    .maybeSingle()
+  if (error) {
+    if (error.code === RLS_VIOLATION) return { ok: false, error: { type: "forbidden" } }
+    if (error.code === CHECK_VIOLATION) return { ok: false, error: { type: "hours-not-allowed" } }
+    return { ok: false, error: backendError("events/eventRegistrations", error) }
+  }
+  if (!data) {
+    const { data: after, error: readError } = await supabase
+      .from("registrations")
+      .select("id")
+      .eq("id", parsed.data.registrationId)
+      .maybeSingle()
+    if (readError) return { ok: false, error: backendError("events/eventRegistrations", readError) }
+    return { ok: false, error: after ? { type: "hours-not-allowed" } : { type: "not-found" } }
+  }
+  return { ok: true, data }
 }

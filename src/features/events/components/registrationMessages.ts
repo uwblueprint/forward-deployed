@@ -35,8 +35,16 @@ export function registrationErrorMessage(
       return "This event is no longer available."
     case "already-registered":
       return "You're already registered for this event."
+    case "already-pending":
+      return "You've already signed up for this event. It's waiting for staff to review."
+    case "rejected":
+      return "Your sign-up for this event wasn't accepted, so it can't be sent again."
     case "full":
       return "Sorry, this event just filled up."
+    case "role-full":
+      return "That role just filled up. Choose another role and try again."
+    case "waiver-required":
+      return "Upload your signed waiver to finish registering."
     case "not-eligible":
       // RLS refused without saying why (approval, event closed, ...). Only
       // name a cause we already know from the volunteer's status.

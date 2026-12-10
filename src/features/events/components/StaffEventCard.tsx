@@ -3,6 +3,7 @@ import Link from "next/link"
 import { LocationPill } from "@/components/common/data-display"
 import { buttonVariants } from "@/components/ui/button"
 import type { Event } from "@/lib/adapters/types"
+import { publicFileUrl } from "@/lib/storage"
 
 import { formatEventDay } from "../utils/formatEvent"
 import { formatCompactTimeRange } from "../utils/formatStaffEvent"
@@ -17,9 +18,9 @@ export type StaffEventCardProps = {
 
 /**
  * One event on the staff Events page in tile view (Figma "Event Management"
- * events list, 2nd iteration): 124px cover, day and time, title, place,
- * sign-ups against capacity, and Manage Event. The organiser line under the
- * title has no data yet (events have no host), so it is left out.
+ * events list, 2nd iteration): 124px cover, day and time, title, the host
+ * when one is named, place, sign-ups against capacity, and Manage Event.
+ * Events without a cover keep the neutral tile.
  */
 export function StaffEventCard({ event, now }: StaffEventCardProps) {
   const titleId = `staff-event-${event.id}`
@@ -29,7 +30,10 @@ export function StaffEventCard({ event, now }: StaffEventCardProps) {
       aria-labelledby={titleId}
       className="flex gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground"
     >
-      <EventThumbnail className="hidden size-31 rounded-sm sm:flex" />
+      <EventThumbnail
+        src={publicFileUrl("event-covers", event.cover_image_path)}
+        className="hidden size-31 rounded-sm sm:flex"
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-col">
           <p className="flex flex-wrap gap-x-2 text-body-sm text-muted-foreground">
@@ -43,6 +47,7 @@ export function StaffEventCard({ event, now }: StaffEventCardProps) {
             {/* The frames only draw published events; the rest need saying. */}
             {event.status !== "published" && <StaffEventStatusChip event={event} now={now} />}
           </div>
+          {event.host_name && <p className="truncate text-body-sm text-tertiary-foreground">{event.host_name}</p>}
         </div>
         <LocationPill location={event.location} className="min-h-10 rounded-sm p-2 text-body-sm" />
         <div className="flex flex-wrap items-center justify-between gap-2">

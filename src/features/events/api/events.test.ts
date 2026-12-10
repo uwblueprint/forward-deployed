@@ -178,7 +178,7 @@ describe("getMyEvents", () => {
 
     await expect(getMyEvents()).resolves.toEqual({
       ok: true,
-      data: { upcoming: [], completed: [], cancelled: [], attended: [] },
+      data: { upcoming: [], completed: [], cancelled: [], attended: [], pending: [], rejected: [] },
     })
   })
 
@@ -269,14 +269,39 @@ describe("getMyEvents", () => {
     }
   })
 
-  it("leaves out a registration that isn't confirmed", async () => {
+  it.each(["pending", "rejected"] as const)("lists a %s sign-up under upcoming, marked by its id", async (status) => {
     mockGetUser.mockResolvedValue({ data: { user } })
     mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1" }, error: null })
-    mockRegistrationsEq.mockResolvedValue({ data: [{ status: "pending", event_id: "event-1" }], error: null })
-    mockEventsQuery.resolved = { data: [event({ status: "published" })], error: null }
+    mockRegistrationsEq.mockResolvedValue({ data: [{ status, event_id: "event-1" }], error: null })
+    const published = event({ status: "published" })
+    mockEventsQuery.resolved = { data: [published], error: null }
 
     const result = await getMyEvents()
 
-    expect(result).toEqual({ ok: true, data: { upcoming: [], completed: [], cancelled: [], attended: [] } })
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        upcoming: [published],
+        completed: [],
+        cancelled: [],
+        attended: [],
+        pending: status === "pending" ? ["event-1"] : [],
+        rejected: status === "rejected" ? ["event-1"] : [],
+      },
+    })
+  })
+
+  it("drops a sign-up nobody accepted once the event is completed", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1" }, error: null })
+    mockRegistrationsEq.mockResolvedValue({ data: [{ status: "pending", event_id: "event-1" }], error: null })
+    mockEventsQuery.resolved = { data: [event({ status: "completed" })], error: null }
+
+    const result = await getMyEvents()
+
+    expect(result).toEqual({
+      ok: true,
+      data: { upcoming: [], completed: [], cancelled: [], attended: [], pending: [], rejected: [] },
+    })
   })
 })

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { StaffEventBrowser } from "./StaffEventBrowser"
 import { NOW, testEvent } from "./testEvent"
@@ -98,4 +98,35 @@ describe("StaffEventBrowser", () => {
     expect(screen.getByRole("link", { name: "Pantry Sort" })).toHaveAttribute("href", "/admin/events/nov")
     expect(screen.queryByRole("article")).not.toBeInTheDocument()
   })
+
+  it("shows each event's cover and host on tiles and in the list", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321")
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon")
+    const covered = testEvent({
+      id: "cov",
+      title: "Park Planting",
+      starts_at: "2026-11-21T23:00:00.000Z",
+      ends_at: "2026-11-22T01:00:00.000Z",
+      cover_image_path: "org-1/cover.png",
+      host_name: "City of Mississauga",
+    })
+    const user = userEvent.setup()
+    render(<StaffEventBrowser events={[covered, events[1]]} now={NOW} />)
+    const coverUrl = "http://127.0.0.1:54321/storage/v1/object/public/event-covers/org-1/cover.png"
+
+    const tile = screen.getByRole("article", { name: "Park Planting" })
+    expect(tile.querySelector("img[data-slot='event-thumbnail']")).toHaveAttribute("src", coverUrl)
+    expect(within(tile).getByText("City of Mississauga")).toBeInTheDocument()
+    // No cover: the placeholder tile.
+    const plain = screen.getByRole("article", { name: "Winter Gala" })
+    expect(plain.querySelector("img")).toBeNull()
+    expect(plain.querySelector("[data-slot='event-thumbnail']")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "List" }))
+    const row = screen.getByRole("link", { name: "Park Planting" }).closest("tr")!
+    expect(row.querySelector("img[data-slot='event-thumbnail']")).toHaveAttribute("src", coverUrl)
+    expect(within(row).getByText("City of Mississauga")).toBeInTheDocument()
+    vi.unstubAllEnvs()
+  })
 })
+

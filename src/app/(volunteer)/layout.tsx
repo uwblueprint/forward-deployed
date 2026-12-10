@@ -6,6 +6,8 @@ import {
   accountIdentity,
 } from "@/components/common/navigation";
 import { requireRole, signOutAction } from "@/features/auth";
+import { getMyAvatarPath } from "@/features/volunteers";
+import { publicFileUrl } from "@/lib/storage";
 import { getCurrentUser } from "@/lib/supabase/require-user";
 
 async function RequireRole({ children }: { children: React.ReactNode }) {
@@ -19,8 +21,15 @@ async function RequireRole({ children }: { children: React.ReactNode }) {
 async function VolunteerAccount() {
   const user = await getCurrentUser();
   if (!user) return null;
+  const avatarPath = await getMyAvatarPath();
 
-  return <AccountMenu {...accountIdentity(user)} onSignOut={signOutAction} />;
+  return (
+    <AccountMenu
+      {...accountIdentity(user)}
+      avatarSrc={publicFileUrl("avatars", avatarPath)}
+      onSignOut={signOutAction}
+    />
+  );
 }
 
 // Server component: route-level auth checks belong here, not inside VolunteerShell.

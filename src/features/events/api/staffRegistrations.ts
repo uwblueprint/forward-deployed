@@ -24,6 +24,15 @@ export type AddVolunteerError =
   | { type: "not-approved" }
   | { type: "already-registered" }
   | { type: "full" }
+  /** The role chosen for them has no spot left. */
+  | { type: "role-full" }
+  /** The role isn't one of this event's (it may have just been removed). */
+  | { type: "role-not-found" }
+  /**
+   * The event asks a required file question. Only the volunteer can upload to
+   * their own folder, so staff can't answer it for them.
+   */
+  | { type: "file-required"; question: string }
   | { type: "backend"; message: string }
 
 export type AddVolunteerResult<T> = Result<T, AddVolunteerError>
@@ -31,11 +40,20 @@ export type AddVolunteerResult<T> = Result<T, AddVolunteerError>
 /** One approved volunteer the Add Volunteer picker offers. */
 export type VolunteerOption = { id: string; name: string; email: string | null }
 
+/** One of the event's roles, with how many registered volunteers hold it. */
+export type RoleOption = { id: string; name: string; spots: number | null; filled: number }
+
 export type AddVolunteerOptions = {
   /** Approved volunteers in the organization who aren't signed up for this event, by name. */
   volunteers: VolunteerOption[]
-  /** The organization's registration questions, asked of the volunteer through staff. */
+  /**
+   * The questions this sign-up answers: the organization's registration
+   * questions, then the event's own, each in order (as the database asks them).
+   * File questions are included so the dialog can explain they can't be answered by staff.
+   */
   questions: CustomField[]
+  /** The event's roles, in order; empty when it has none. */
+  roles: RoleOption[]
 }
 
 // The API returns at most this many rows per request (max_rows in supabase/config.toml).
@@ -44,11 +62,15 @@ const PAGE_SIZE = 1000
 // - 22023 invalid_parameter_value: the database's answer check refused an
 //   answer (only if the questions changed after validateCustomFieldAnswers ran).
 const INVALID_ANSWERS = "22023"
+// - 23503 foreign_key_violation: the role isn't one of the event's (registrations_role_fkey).
+const FOREIGN_KEY_VIOLATION = "23503"
 
 function mapWriteError(error: { code?: string; message: string }): AddVolunteerError {
   if (error.code === UNIQUE_VIOLATION) return { type: "already-registered" }
-  // Adding never clears attendance, so a check violation is enforce_event_capacity.
-  if (error.code === CHECK_VIOLATION) return { type: "full" }
+  // Adding never clears attendance, so a check violation is enforce_role_spots
+  // ("This role is full") or enforce_event_capacity ("This event is full").
+  if (error.code === CHECK_VIOLATION) return /role/i.test(error.message) ? { type: "role-full" } : { type: "full" }
+  if (error.code === FOREIGN_KEY_VIOLATION) return { type: "role-not-found" }
   if (error.code === RLS_VIOLATION) return { type: "forbidden" }
   if (error.code === INVALID_ANSWERS) return { type: "validation", fieldErrors: { answers: [error.message] } }
   return backendError("events/staffRegistrations", error)
@@ -61,6 +83,28 @@ async function staffSession() {
   const role = await getUserRole(user)
   if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
   return { ok: true as const, supabase }
+}
+
+type Supabase = Extract<Awaited<ReturnType<typeof staffSession>>, { ok: true }>["supabase"]
+
+/**
+ * The registration questions one event's sign-up answers: the organization's
+ * own (event_id null) first, then the event's, each by position, the order
+ * private.check_answers snapshots them in. Never another event's questions.
+ */
+async function registrationQuestionsFor(supabase: Supabase, eventId: string) {
+  const [shared, own] = await Promise.all([
+    supabase.from("custom_fields").select("*").eq("entity_type", "registration").is("event_id", null).order("position").order("id"),
+    supabase.from("custom_fields").select("*").eq("entity_type", "registration").eq("event_id", eventId).order("position").order("id"),
+  ])
+  const error = shared.error ?? own.error
+  if (error) return { ok: false as const, error }
+  return { ok: true as const, data: [...(shared.data ?? []), ...(own.data ?? [])] }
+}
+
+/** The first required question only the volunteer can answer (a file upload), if any. */
+export function requiredFileQuestion(questions: Pick<CustomField, "field_type" | "required" | "field_name">[]) {
+  return questions.find((question) => question.field_type === "file" && question.required) ?? null
 }
 
 /**
@@ -92,12 +136,18 @@ export async function getVolunteersToAdd(eventId: string): Promise<AddVolunteerR
   if (eventError) return { ok: false, error: backendError("events/staffRegistrations", eventError) }
   if (!event) return { ok: false, error: { type: "not-found" } }
 
-  const [registered, questions] = await Promise.all([
+  const [registered, questions, roles] = await Promise.all([
     supabase.from("registrations").select("volunteer_id").eq("event_id", eventId).eq("status", "registered"),
-    supabase.from("custom_fields").select("*").eq("entity_type", "registration").order("position").order("id"),
+    registrationQuestionsFor(supabase, eventId),
+    supabase
+      .from("event_roles")
+      .select("id, name, spots, role_registration_count")
+      .eq("event_id", eventId)
+      .order("position")
+      .order("name"),
   ])
-  const failed = registered.error ?? questions.error
-  if (failed) return { ok: false, error: backendError("events/staffRegistrations", failed) }
+  const failed = registered.error ?? (questions.ok ? null : questions.error) ?? roles.error
+  if (failed || !questions.ok) return { ok: false, error: backendError("events/staffRegistrations", failed) }
 
   // Read every page: stopping at the first would quietly leave people out of the picker.
   const volunteers: VolunteerOption[] = []
@@ -122,26 +172,36 @@ export async function getVolunteersToAdd(eventId: string): Promise<AddVolunteerR
       volunteers: volunteers
         .filter((volunteer) => !taken.has(volunteer.id))
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
-      questions: questions.data ?? [],
+      questions: questions.data,
+      roles: (roles.data ?? []).map((role) => ({
+        id: role.id,
+        name: role.name,
+        spots: role.spots,
+        filled: role.role_registration_count ?? 0,
+      })),
     },
   }
 }
 
-const addSchema = z.object({ eventId: z.guid(), volunteerId: z.guid() })
+const addSchema = z.object({ eventId: z.guid(), volunteerId: z.guid(), roleId: z.guid().nullable() })
 
 /**
  * Signs an approved volunteer up for a published event. A volunteer with an
  * earlier sign-up (cancelled, rejected or waiting for review) is signed up on
  * that row, keeping the answers they gave then (as when a volunteer
  * re-registers themselves); for one waiting, that is accepting them. Anyone
- * else gets a new sign-up with the answers staff entered for them.
+ * else gets a new sign-up with the answers staff entered for them, which
+ * can't happen when the event asks a required file question. With `roleId`
+ * the sign-up takes that role (a full role refuses); without it, an earlier
+ * sign-up keeps its role.
  */
 export async function addVolunteerToEvent(
   eventId: string,
   volunteerId: string,
-  responses: unknown = {}
+  responses: unknown = {},
+  roleId: string | null = null
 ): Promise<AddVolunteerResult<{ id: string }>> {
-  const parsed = addSchema.safeParse({ eventId, volunteerId })
+  const parsed = addSchema.safeParse({ eventId, volunteerId, roleId })
   if (!parsed.success) {
     return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
   }
@@ -171,7 +231,7 @@ export async function addVolunteerToEvent(
     // Only while unchanged since the read, so two staff adding at once can't both "succeed".
     const { data, error } = await supabase
       .from("registrations")
-      .update({ status: "registered" })
+      .update(roleId ? { status: "registered", role_id: roleId } : { status: "registered" })
       .eq("id", existing.id)
       .eq("status", existing.status)
       .select("id")
@@ -181,18 +241,23 @@ export async function addVolunteerToEvent(
     return { ok: true, data }
   }
 
-  const { data: fields, error: fieldsError } = await supabase
-    .from("custom_fields")
-    .select("*")
-    .eq("entity_type", "registration")
-  if (fieldsError) return { ok: false, error: backendError("events/staffRegistrations", fieldsError) }
+  const fields = await registrationQuestionsFor(supabase, eventId)
+  if (!fields.ok) return { ok: false, error: backendError("events/staffRegistrations", fields.error) }
 
-  const validated = validateCustomFieldAnswers(fields ?? [], responses)
+  const fileQuestion = requiredFileQuestion(fields.data)
+  if (fileQuestion) return { ok: false, error: { type: "file-required", question: fileQuestion.field_name } }
+
+  const validated = validateCustomFieldAnswers(fields.data, responses)
   if (!validated.ok) return { ok: false, error: { type: "validation", fieldErrors: validated.fieldErrors } }
 
   const { data, error } = await supabase
     .from("registrations")
-    .insert({ event_id: eventId, volunteer_id: volunteerId, custom_responses: validated.data })
+    .insert({
+      event_id: eventId,
+      volunteer_id: volunteerId,
+      custom_responses: validated.data,
+      ...(roleId && { role_id: roleId }),
+    })
     .select("id")
     .single()
   if (error) return { ok: false, error: mapWriteError(error) }

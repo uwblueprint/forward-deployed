@@ -37,7 +37,13 @@ import type { Event } from "@/lib/adapters"
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
-const NO_REGISTRATIONS: MyEvents = { upcoming: [], completed: [], cancelled: [], attended: [] }
+const NO_REGISTRATIONS: MyEvents = { upcoming: [], completed: [], cancelled: [], attended: [], pending: [], rejected: [] }
+
+/** Events where the volunteer holds a spot: the held ones, not those waiting for staff or turned down. */
+function heldEventIds(mine: MyEvents): string[] {
+  const waiting = new Set([...mine.pending, ...mine.rejected])
+  return [...mine.upcoming, ...mine.completed].map((event) => event.id).filter((id) => !waiting.has(id))
+}
 
 function distinct(values: (string | null)[]): string[] {
   return [...new Set(values.filter((value): value is string => Boolean(value?.trim())))].sort((a, b) =>
@@ -73,7 +79,7 @@ async function EventsBrowser({ searchParams }: { searchParams: SearchParams }) {
   const volunteerStatus = status.ok ? status.data : "approved"
   // No volunteer profile yet means no registrations, not an error.
   const registrations = mine.ok ? mine.data : NO_REGISTRATIONS
-  const registeredIds = [...registrations.upcoming, ...registrations.completed].map((event) => event.id)
+  const registeredIds = heldEventIds(registrations)
   const eligible = volunteerStatus === "approved"
 
   const hrefFor = (changes: Partial<EventsPageState>, filters: EventFilterValues = values) =>
@@ -131,6 +137,8 @@ async function EventsBrowser({ searchParams }: { searchParams: SearchParams }) {
           eligible={eligible}
           registeredEventIds={registeredIds}
           attendedEventIds={registrations.attended}
+          pendingEventIds={registrations.pending}
+          rejectedEventIds={registrations.rejected}
         />
       ) : (
         <EventList
@@ -140,6 +148,8 @@ async function EventsBrowser({ searchParams }: { searchParams: SearchParams }) {
           now={now}
           registeredEventIds={registeredIds}
           attendedEventIds={registrations.attended}
+          pendingEventIds={registrations.pending}
+          rejectedEventIds={registrations.rejected}
         />
       )}
     </>
@@ -220,8 +230,10 @@ function RegisteredPanel({
           events={held.filter(inMonth)}
           now={now}
           eligible
-          registeredEventIds={held.map((event) => event.id)}
+          registeredEventIds={heldEventIds(mine)}
           attendedEventIds={mine.attended}
+          pendingEventIds={mine.pending}
+          rejectedEventIds={mine.rejected}
         />
       </>
     )
@@ -232,6 +244,8 @@ function RegisteredPanel({
       completed={mine.completed}
       cancelled={mine.cancelled}
       attendedEventIds={mine.attended}
+      pendingEventIds={mine.pending}
+      rejectedEventIds={mine.rejected}
       now={now}
       discoverHref={discoverHref}
     />

@@ -84,10 +84,47 @@ describe("getVolunteerHome", () => {
 
     expect(await getVolunteerHome(NOW)).toEqual({
       ok: true,
-      data: { volunteerStatus: null, upcoming: [], discover: [open], hours: 0, eventsAttended: 0 },
+      data: {
+        volunteerStatus: null,
+        upcoming: [],
+        pending: [],
+        rejected: [],
+        discover: [open],
+        hours: 0,
+        eventsAttended: 0,
+        avatarPath: null,
+        bio: null,
+      },
     })
     expect(db.find("registrations.select")).toHaveLength(0)
     expect(db.find("events.select")).toHaveLength(1)
+  })
+
+  it("marks sign-ups waiting for staff or turned down, and credits the hours staff entered", async () => {
+    db.respond("volunteers.select", ok({ id: "v1", status: "approved", avatar_path: "v1/photo.png", bio: "Hi there" }))
+    db.respond(
+      "registrations.select",
+      ok([
+        { event_id: "attended", status: "registered", attendance_status: "attended", hours: 4 },
+        { event_id: "joined", status: "pending", attendance_status: null, hours: null },
+        { event_id: "open", status: "rejected", attendance_status: null, hours: null },
+      ])
+    )
+    db.respond("events.select", ok([attended, joined, open]))
+    db.respond("events.select", ok([joined, open, full]))
+
+    const result = await getVolunteerHome(NOW)
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.data.upcoming.map((event) => event.id)).toEqual(["joined", "open"])
+    expect(result.data.pending).toEqual(["joined"])
+    expect(result.data.rejected).toEqual(["open"])
+    // Asked for already, so not offered again.
+    expect(result.data.discover).toEqual([])
+    // The staff-entered hours, not the event's length.
+    expect(result.data.hours).toBe(4)
+    expect(result.data).toMatchObject({ avatarPath: "v1/photo.png", bio: "Hi there" })
   })
 
   it("hides the database's own message when a read fails", async () => {

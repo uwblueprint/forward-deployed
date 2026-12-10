@@ -1,5 +1,6 @@
 // Display helpers for the staff event screens (Figma "Event Management"); safe in client components.
 import type { Event } from "@/lib/adapters/types"
+import { creditedHours } from "@/lib/hours"
 
 import { EVENT_TIME_ZONE } from "./formatEvent"
 
@@ -67,11 +68,24 @@ export function formatEventDateTime(iso: string): string {
   return dateTimeFormat.format(new Date(iso)).replace(/\u202f/g, " ")
 }
 
-/**
- * The hours an attended volunteer is credited with: the event's length, as the
- * volunteer profile and reports count them. "2", "1.5", "1.33".
- */
-export function formatEventHours(event: Pick<Event, "starts_at" | "ends_at">): string {
-  const hours = (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / 3_600_000
+/** Hours to two places at most: "2", "1.5", "1.33". */
+export function formatHours(hours: number): string {
   return String(Math.round(hours * 100) / 100)
+}
+
+/** The event's length: what an attended volunteer is credited with unless staff set their hours. */
+export function eventLengthHours(event: Pick<Event, "starts_at" | "ends_at">): number {
+  return creditedHours({ hours: null, attendance_status: "attended", starts_at: event.starts_at, ends_at: event.ends_at })
+}
+
+/** The default credit for attending, formatted: "2", "1.5", "1.33". */
+export function formatEventHours(event: Pick<Event, "starts_at" | "ends_at">): string {
+  return formatHours(eventLengthHours(event))
+}
+
+/** "2.4 MB"; small files read in KB so they don't show as "0 MB". */
+export function formatFileSize(bytes: number): string {
+  const megabytes = bytes / (1024 * 1024)
+  if (megabytes >= 0.1) return `${Math.round(megabytes * 10) / 10} MB`
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }

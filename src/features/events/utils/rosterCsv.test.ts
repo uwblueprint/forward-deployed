@@ -29,14 +29,40 @@ describe("registrationStatusLabel", () => {
     expect(registrationStatusLabel(registration({ status: "pending" }))).toBe("Pending review")
     expect(registrationStatusLabel(registration({ status: "rejected" }))).toBe("Rejected")
   })
+
+  it("calls a waiting sign-up Waitlist when the event doesn't require approval", () => {
+    expect(registrationStatusLabel(registration({ status: "pending" }), { requiresApproval: false })).toBe("Waitlist")
+    expect(registrationStatusLabel(registration({ status: "pending" }), { requiresApproval: true })).toBe("Pending review")
+  })
 })
+
+// Two hours long.
+const event = { starts_at: "2026-11-21T15:00:00Z", ends_at: "2026-11-21T17:00:00Z", requires_approval: false }
 
 describe("rosterCsv", () => {
   it("writes one row per sign-up under a header", () => {
-    const csv = rosterCsv([registration(), registration({ id: "r2", volunteer: null, status: "cancelled" })])
+    const csv = rosterCsv([registration(), registration({ id: "r2", volunteer: null, status: "cancelled" })], { event })
     expect(csv).toBe(
-      "\uFEFFName,Email,Signed up,Status\r\nMorgan Chen,m@example.com,2026-11-10,Registered\r\n,,2026-11-10,Cancelled\r\n"
+      "\uFEFFName,Email,Signed up,Status,Role,Hours\r\nMorgan Chen,m@example.com,2026-11-10,Registered,,\r\n,,2026-11-10,Cancelled,,\r\n"
     )
+  })
+
+  it("names each sign-up's role and the hours credited to anyone who attended", () => {
+    const csv = rosterCsv(
+      [
+        registration({ attendance_status: "attended", role_id: "role-1" }),
+        registration({ id: "r2", attendance_status: "attended", hours: 1.25 }),
+        registration({ id: "r3", attendance_status: "no_show", role_id: "gone" }),
+        registration({ id: "r4", status: "pending" }),
+      ],
+      { event, roles: [{ id: "role-1", name: "Setup" }] }
+    )
+    expect(csv.split("\r\n").slice(1, 5)).toEqual([
+      "Morgan Chen,m@example.com,2026-11-10,Attended,Setup,2",
+      "Morgan Chen,m@example.com,2026-11-10,Attended,,1.25",
+      "Morgan Chen,m@example.com,2026-11-10,No Show,,",
+      "Morgan Chen,m@example.com,2026-11-10,Waitlist,,",
+    ])
   })
 })
 

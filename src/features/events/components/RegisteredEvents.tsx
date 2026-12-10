@@ -13,6 +13,10 @@ interface RegisteredEventsProps {
   completed: Event[]
   cancelled: Event[]
   attendedEventIds: readonly string[]
+  /** Events in `upcoming` whose sign-up waits for staff ("In review", "On waitlist"). */
+  pendingEventIds?: readonly string[]
+  /** Events in `upcoming` whose sign-up staff turned down ("Not accepted"). */
+  rejectedEventIds?: readonly string[]
   now: number
   /** Where "Find events" goes: the Discover tab. */
   discoverHref?: string
@@ -20,23 +24,32 @@ interface RegisteredEventsProps {
 
 /**
  * Figma "Your Registered Events" tab: the events the volunteer holds a spot at,
- * then "Completed events" (greyed). Cancellations follow under "Cancelled events"
- * (FOR-110): events the organizer called off, and spots the volunteer gave up.
+ * then "Completed events" (greyed). Sign-ups waiting for staff or turned down
+ * sit among the upcoming ones with their chip ("In review", "On waitlist",
+ * "Not accepted") until the event is over. Cancellations follow under
+ * "Cancelled events" (FOR-110): events the organizer called off, and spots the
+ * volunteer gave up.
  */
 export function RegisteredEvents({
   upcoming,
   completed,
   cancelled,
   attendedEventIds,
+  pendingEventIds = [],
+  rejectedEventIds = [],
   now,
   discoverHref = "/events",
 }: RegisteredEventsProps) {
   const byStart = (a: Event, b: Event) => a.starts_at.localeCompare(b.starts_at)
+  const waiting = (event: Event) => pendingEventIds.includes(event.id) || rejectedEventIds.includes(event.id)
   // An event that is over but not yet marked completed by staff is past, not upcoming.
   const current = upcoming.filter((event) => !isEventOver(event, now)).sort(byStart)
-  const over = [...upcoming.filter((event) => isEventOver(event, now)), ...completed].sort((a, b) => byStart(b, a))
+  // A sign-up nobody accepted didn't take part, so it isn't a completed event.
+  const over = [...upcoming.filter((event) => isEventOver(event, now) && !waiting(event)), ...completed].sort((a, b) =>
+    byStart(b, a)
+  )
   const dropped = [...cancelled].sort(byStart)
-  const registeredIds = [...upcoming, ...completed].map((event) => event.id)
+  const registeredIds = [...upcoming, ...completed].filter((event) => !waiting(event)).map((event) => event.id)
   // In the cancelled bucket, an event still running means the volunteer cancelled, not the organizer.
   const withdrawnIds = cancelled.filter((event) => event.status !== "cancelled").map((event) => event.id)
 
@@ -64,6 +77,8 @@ export function RegisteredEvents({
         registeredEventIds={registeredIds}
         attendedEventIds={attendedEventIds}
         withdrawnEventIds={withdrawnIds}
+        pendingEventIds={pendingEventIds}
+        rejectedEventIds={rejectedEventIds}
       />
     </section>
   )

@@ -13,6 +13,7 @@ import {
   eventsPageHref,
   getVolunteerHomeAction,
 } from "@/features/events"
+import { publicFileUrl } from "@/lib/storage"
 
 // How many of each the home page previews; the full lists live on the Events page.
 const UPCOMING_SHOWN = 3
@@ -39,7 +40,7 @@ async function VolunteerDashboard() {
     )
   }
 
-  const { upcoming, discover, hours, eventsAttended } = result.data
+  const { upcoming, pending, rejected, discover, hours, eventsAttended, avatarPath, bio } = result.data
   // Server Component: renders once per request, after the request-bound reads above.
   // eslint-disable-next-line react-hooks/purity -- see above
   const now = Date.now()
@@ -66,7 +67,13 @@ async function VolunteerDashboard() {
           {upcoming.length === 0 ? (
             <EmptyState title="No upcoming events" description="Events you sign up for show up here." />
           ) : (
-            <RegisteredEventList label="Your upcoming events" events={upcoming.slice(0, UPCOMING_SHOWN)} />
+            <RegisteredEventList
+              label="Your upcoming events"
+              events={upcoming.slice(0, UPCOMING_SHOWN)}
+              pendingEventIds={pending}
+              rejectedEventIds={rejected}
+              now={now}
+            />
           )}
         </section>
 
@@ -75,7 +82,14 @@ async function VolunteerDashboard() {
           <h2 id="your-impact" className="text-header-md">
             Your Impact
           </h2>
-          <ImpactCard name={name} email={email} hours={hours} eventsCompleted={eventsAttended} />
+          <ImpactCard
+            name={name}
+            email={email}
+            hours={hours}
+            eventsCompleted={eventsAttended}
+            avatarSrc={publicFileUrl("avatars", avatarPath)}
+            bio={bio}
+          />
         </section>
       </div>
 

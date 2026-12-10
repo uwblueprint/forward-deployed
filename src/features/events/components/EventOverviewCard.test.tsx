@@ -9,19 +9,26 @@ import { NOW, testEvent } from "./testEvent"
 const mockSetAttendance = vi.fn()
 const mockSetAttendanceBulk = vi.fn()
 const mockCancel = vi.fn()
+const mockSetHours = vi.fn()
+const mockReview = vi.fn()
+const mockSetRole = vi.fn()
 const mockRefresh = vi.fn()
 const mockToastSuccess = vi.fn()
 
 vi.mock("../api/actions", () => ({
   setAttendanceAction: (...args: unknown[]) => mockSetAttendance(...args),
   setAttendanceBulkAction: (...args: unknown[]) => mockSetAttendanceBulk(...args),
+  setAttendanceHoursAction: (...args: unknown[]) => mockSetHours(...args),
   cancelRegistrationAction: (...args: unknown[]) => mockCancel(...args),
+  reviewRegistrationsAction: (...args: unknown[]) => mockReview(...args),
+  setRegistrationRoleAction: (...args: unknown[]) => mockSetRole(...args),
+  sendEventBlastAction: vi.fn(),
   getVolunteersToAddAction: vi.fn(() => new Promise(() => {})),
   addVolunteerToEventAction: vi.fn(),
 }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh }) }))
 vi.mock("@/components/ui/toast", () => ({
-  toast: { success: (...args: unknown[]) => mockToastSuccess(...args), error: vi.fn() },
+  toast: { success: (...args: unknown[]) => mockToastSuccess(...args), error: vi.fn(), info: vi.fn() },
 }))
 
 function registration(id: string, first: string, overrides: Partial<EventRegistration> = {}): EventRegistration {
@@ -31,6 +38,7 @@ function registration(id: string, first: string, overrides: Partial<EventRegistr
     status: "registered",
     attendance_status: null,
     hours: null,
+    role_id: null,
     custom_responses: {},
     questions: [],
     created_at: "2026-11-10T15:00:00.000Z",
@@ -60,6 +68,9 @@ beforeEach(() => {
   mockSetAttendance.mockResolvedValue({ ok: true, data: null })
   mockSetAttendanceBulk.mockResolvedValue({ ok: true, data: { updated: 1 } })
   mockCancel.mockResolvedValue({ ok: true, data: null })
+  mockSetHours.mockResolvedValue({ ok: true, data: null })
+  mockReview.mockResolvedValue({ ok: true, data: { reviewed: ["r4"], failed: [] } })
+  mockSetRole.mockResolvedValue({ ok: true, data: null })
 })
 
 describe("EventOverviewCard", () => {
@@ -93,13 +104,57 @@ describe("EventOverviewCard", () => {
     expect(within(casey.closest("tr")!).getByText("Cancelled")).toBeInTheDocument()
   })
 
-  it("offers sign-ups waiting for review as a filter only when there are some", async () => {
+  it("has no review queue for an event without approval, a waitlist or anyone waiting", () => {
+    renderCard()
+    expect(screen.queryByRole("tab", { name: /Pending Review/ })).not.toBeInTheDocument()
+    expect(screen.queryByText("Pending review")).not.toBeInTheDocument()
+    expect(screen.queryByText("Waitlist")).not.toBeInTheDocument()
+  })
+
+  it("keeps sign-ups waiting for review in their own tab, counted beside the registered ones", async () => {
     const user = userEvent.setup()
-    renderCard({ registrations: [...registrations, registration("r4", "Priya", { status: "pending" })] })
-    await user.click(screen.getByRole("button", { name: "Filters, 1 of 3 sign-ups shown" }))
-    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Pending review" }))
-    const priya = await screen.findByRole("button", { name: "Priya Chen" })
-    expect(within(priya.closest("tr")!).getByText("Pending review")).toBeInTheDocument()
+    renderCard({
+      event: { ...event, requires_approval: true, pending_count: 1 },
+      registrations: [...registrations, registration("r4", "Priya", { status: "pending" })],
+    })
+    expect(screen.getByText("Pending review").parentElement).toHaveTextContent(/^Pending review1$/)
+    // Waiting sign-ups aren't on the Volunteers tab, even through Filters.
+    expect(screen.getByRole("button", { name: "Filters, 1 of 2 sign-ups shown" })).toBeInTheDocument()
+    expect(screen.queryByText("Priya Chen")).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("tab", { name: "Pending Review (1 waiting)" }))
+    await user.click(await screen.findByRole("button", { name: "Actions for Priya Chen" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Accept" }))
+    expect(mockReview).toHaveBeenCalledWith("e1", ["r4"], "accept")
+    expect(mockToastSuccess).toHaveBeenCalledWith("Accepted Priya Chen.")
+    expect(mockRefresh).toHaveBeenCalled()
+  })
+
+  it("calls the queue a waitlist when the event doesn't require approval", () => {
+    renderCard({ event: { ...event, waitlist_enabled: true, pending_count: 0 } })
+    expect(screen.getByText("Waitlist")).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Pending Review (0 waiting)" })).toBeInTheDocument()
+  })
+
+  it("shows each sign-up's role and lets staff change it", async () => {
+    const user = userEvent.setup()
+    const roles = [
+      { id: "role-1", name: "Setup", spots: 1, filled: 1 },
+      { id: "role-2", name: "Greeter", spots: null, filled: 0 },
+    ]
+    renderCard({
+      roles,
+      registrations: [registration("r1", "Morgan", { role_id: "role-1" }), registration("r2", "Diana")],
+    })
+    expect(screen.getByRole("combobox", { name: "Role for Morgan Chen" })).toHaveTextContent("Setup")
+    const diana = screen.getByRole("combobox", { name: "Role for Diana Chen" })
+    expect(diana).toHaveTextContent("No role")
+
+    await user.click(diana)
+    expect(await screen.findByRole("option", { name: "Setup (full)" })).toHaveAttribute("aria-disabled", "true")
+    await user.click(screen.getByRole("option", { name: "Greeter" }))
+    expect(mockSetRole).toHaveBeenCalledWith("r2", "role-2")
+    expect(screen.queryByRole("dialog", { name: "Registration details" })).not.toBeInTheDocument()
   })
 
   it("opens a volunteer's registration details with their answers", async () => {
@@ -163,17 +218,41 @@ describe("EventOverviewCard", () => {
     expect(mockRefresh).toHaveBeenCalled()
   })
 
-  it("shows the event's length as hours for attendees, or the hours set for them", async () => {
+  it("shows the event's length as hours for attendees, or the hours set for them, and totals them", async () => {
     const user = userEvent.setup()
     renderCard({
       started: true,
       registrations: [...registrations, registration("r5", "Ellis", { attendance_status: "attended", hours: 1.5 })],
     })
     await user.click(screen.getByRole("tab", { name: "Attendance" }))
-    const row = (name: string) => screen.getByRole("button", { name: new RegExp(`^Attendance for ${name}`) }).closest("tr")!
-    expect(within(row("Diana Chen")).getByText("2")).toBeInTheDocument()
-    expect(within(row("Ellis Chen")).getByText("1.5")).toBeInTheDocument()
-    expect(within(row("Morgan Chen")).getByText("None")).toBeInTheDocument()
+    const diana = screen.getByRole("spinbutton", { name: "Hours for Diana Chen" })
+    expect(diana).toHaveValue(null)
+    expect(diana).toHaveAttribute("placeholder", "2")
+    expect(diana).toHaveAccessibleDescription(/gets the event's length \(2 hours\)/)
+    expect(screen.getByRole("spinbutton", { name: "Hours for Ellis Chen" })).toHaveValue(1.5)
+    expect(screen.queryByRole("spinbutton", { name: "Hours for Morgan Chen" })).not.toBeInTheDocument()
+    const morgan = screen.getByRole("button", { name: /^Attendance for Morgan Chen/ }).closest("tr")!
+    expect(within(morgan).getByText("None")).toBeInTheDocument()
+    expect(screen.getByText("3.5").closest("p")).toHaveTextContent("3.5 volunteer hours credited")
+  })
+
+  it("saves an attendee's hours when staff leave the field, and refuses hours out of range", async () => {
+    const user = userEvent.setup()
+    renderCard({ started: true })
+    await user.click(screen.getByRole("tab", { name: "Attendance" }))
+    const diana = screen.getByRole("spinbutton", { name: "Hours for Diana Chen" })
+
+    await user.type(diana, "25")
+    await user.tab()
+    expect(mockSetHours).not.toHaveBeenCalled()
+    expect(diana).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByRole("alert")).toHaveTextContent("Diana Chen: Enter hours from 0 to 24")
+
+    await user.clear(diana)
+    await user.type(diana, "1.75{Enter}")
+    expect(mockSetHours).toHaveBeenCalledTimes(1)
+    expect(mockSetHours).toHaveBeenCalledWith("r2", 1.75)
+    expect(mockRefresh).toHaveBeenCalled()
   })
 
   it("marks several volunteers at once", async () => {
@@ -208,6 +287,28 @@ describe("EventOverviewCard", () => {
     renderCard({ event: { ...event, status: "draft" }, registrations: [] })
     expect(screen.getByText("Volunteers can sign up once the event is published.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Add Volunteer" })).not.toBeInTheDocument()
+  })
+
+  it("lists the blasts sent for the event and offers Send Blast", async () => {
+    const user = userEvent.setup()
+    const blast = {
+      id: "b1",
+      subject: "Parking update",
+      body: "Use the north lot.",
+      audience: "registered",
+      created_at: "2026-11-12T15:00:00.000Z",
+      sent_at: null,
+      recipient_count: 2,
+      delivery_status: "not_configured",
+      error: null,
+      sender: { first_name: "Sam", last_name: "Lee" },
+    }
+    renderCard({ blasts: [blast] as never })
+    expect(screen.getAllByRole("button", { name: "Send Blast" })).toHaveLength(1)
+    await user.click(screen.getByRole("tab", { name: "Blasts" }))
+    expect(screen.getByRole("button", { name: "Parking update" })).toBeInTheDocument()
+    expect(screen.getByText("Not emailed")).toBeInTheDocument()
+    expect(screen.getByText("by Sam Lee")).toBeInTheDocument()
   })
 
   it("says so when sign-ups couldn't be loaded", () => {

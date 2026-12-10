@@ -8,8 +8,16 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 
+import type { EventQuestion } from "../api/eventQuestions"
 import { fromZonedInput } from "../utils/formatEvent"
 import { DateTimeFields } from "./DateTimeFields"
+import {
+  EventQuestionsEditor,
+  QUESTION_TYPE_LABELS,
+  questionErrors,
+  type QuestionDraft,
+  type QuestionErrors,
+} from "./EventQuestionsEditor"
 
 type DialogProps<T> = {
   /** The form's current value; the dialog edits a copy until Save changes. */
@@ -23,22 +31,27 @@ export function capacityError(text: string): string | null {
   return /^\d+$/.test(text.trim()) && Number(text) >= 1 ? null : "Enter a whole number of at least 1"
 }
 
+/** The Event Capacity dialog's values: "" capacity means no limit. */
+export type CapacityValue = { capacity: string; waitlist: boolean }
+
 /**
  * Figma "Event Capacity" (`1284:71865`): "Limit Event Capacity" turns the
- * number on; off means anyone can sign up. "Over Capacity Waitlist" is left
- * out until staff can review the people waiting.
+ * number on; off means anyone can sign up. "Over Capacity Waitlist" sends
+ * sign-ups past the limit to Pending Review instead of refusing them; it
+ * only means something with a limit, so it is off and disabled without one.
  */
-export function EventCapacityDialog({ value, onSave, onClose }: DialogProps<string>) {
+export function EventCapacityDialog({ value, onSave, onClose }: DialogProps<CapacityValue>) {
   const id = useId()
-  const [limited, setLimited] = useState(value !== "")
-  const [capacity, setCapacity] = useState(value)
+  const [limited, setLimited] = useState(value.capacity !== "")
+  const [capacity, setCapacity] = useState(value.capacity)
+  const [waitlist, setWaitlist] = useState(value.waitlist)
   const [error, setError] = useState<string | null>(null)
 
   function save() {
-    if (!limited) return onSave("")
+    if (!limited) return onSave({ capacity: "", waitlist: false })
     const problem = capacityError(capacity)
     if (problem) return setError(problem)
-    onSave(capacity.trim())
+    onSave({ capacity: capacity.trim(), waitlist })
   }
 
   return (
@@ -83,6 +96,25 @@ export function EventCapacityDialog({ value, onSave, onClose }: DialogProps<stri
               </p>
             )}
           </div>
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col">
+              <Label id={`${id}-waitlist-label`} htmlFor={`${id}-waitlist`} className="font-medium">
+                Over Capacity Waitlist
+              </Label>
+              <p id={`${id}-waitlist-description`} className="text-caption-sm text-muted-foreground">
+                Waitlist opens when the capacity is reached. Only approved volunteers count towards it.
+                {!limited && " Limit the capacity to use it."}
+              </p>
+            </div>
+            <Switch
+              id={`${id}-waitlist`}
+              checked={limited && waitlist}
+              disabled={!limited}
+              aria-labelledby={`${id}-waitlist-label`}
+              aria-describedby={`${id}-waitlist-description`}
+              onCheckedChange={setWaitlist}
+            />
+          </div>
         </ModalBody>
         <ModalFooter>
           <DialogClose render={<Button type="button" variant="outline" />}>Discard Changes</DialogClose>
@@ -105,37 +137,56 @@ export function registrationEndError(value: string, startsAt: string): string | 
   return null
 }
 
+/** The Registration dialog's values. */
+export type RegistrationValue = {
+  /** "YYYY-MM-DDTHH:mm" on the organization's clock, or "" to close at the start. */
+  deadline: string
+  /** This event's own questions, in order. */
+  questions: QuestionDraft[]
+}
+
 /**
- * Figma "Registration" (`1284:72069`). The designers moved Registration End
- * here from the main form ("put in registration"). Per-event questions need
- * schema the database doesn't have yet; the organization's own questions are
- * asked of every sign-up, so the dialog says where they live instead.
+ * Figma "Registration" (`1284:72069`): name and email are collected
+ * automatically; "Custom questions" are this event's own. The designers
+ * moved Registration End here from the main form ("put in registration").
+ * The organization's questions (set in Settings) are asked first at every
+ * event, so they are listed read-only above this event's.
  */
 export function EventRegistrationDialog({
   value,
   startsAt,
+  organizationQuestions = [],
   onSave,
   onClose,
-}: DialogProps<string> & { /** The form's start, so the end can't be set after it. */ startsAt: string }) {
-  const [deadline, setDeadline] = useState(value)
-  const [error, setError] = useState<string | null>(null)
+}: DialogProps<RegistrationValue> & {
+  /** The form's start, so the end can't be set after it. */
+  startsAt: string
+  organizationQuestions?: EventQuestion[]
+}) {
+  const id = useId()
+  const [deadline, setDeadline] = useState(value.deadline)
+  const [questions, setQuestions] = useState(value.questions)
+  const [deadlineError, setDeadlineError] = useState<string | null>(null)
+  const [errors, setErrors] = useState<Record<string, QuestionErrors>>({})
 
   function save() {
-    const problem = registrationEndError(deadline, startsAt)
-    if (problem) return setError(problem)
-    onSave(deadline)
+    const deadlineProblem = registrationEndError(deadline, startsAt)
+    const problems = questionErrors(questions)
+    setDeadlineError(deadlineProblem)
+    setErrors(problems)
+    if (deadlineProblem || Object.keys(problems).length > 0) return
+    onSave({ deadline, questions })
   }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <ModalContent className="sm:max-w-139">
+      <ModalContent>
         <ModalHeader>
           <ModalTitle>Registration</ModalTitle>
         </ModalHeader>
-        <ModalBody className="flex flex-col gap-4">
+        <ModalBody className="flex flex-col gap-6">
           <p className="text-caption-sm text-muted-foreground">
-            Name and email are collected automatically. Volunteers also answer your organization&apos;s sign-up
-            questions, which an admin sets in Settings.
+            Name and email are collected automatically and cannot be removed.
           </p>
           <DateTimeFields
             id="event-registration_deadline"
@@ -143,12 +194,47 @@ export function EventRegistrationDialog({
             name="Registration end"
             value={deadline}
             hint="Leave blank to close sign-ups when the event starts. All times are Eastern Time."
-            error={error ?? undefined}
+            error={deadlineError ?? undefined}
             onChange={(next) => {
               setDeadline(next)
-              setError(null)
+              setDeadlineError(null)
             }}
           />
+
+          {organizationQuestions.length > 0 && (
+            <section aria-labelledby={`${id}-organization`} className="flex flex-col gap-2">
+              <h3 id={`${id}-organization`} className="text-body-sm font-medium text-foreground">
+                Asked at every event
+              </h3>
+              <p className="text-caption-sm text-muted-foreground">
+                Your organization&apos;s questions come first. An admin changes them in Settings.
+              </p>
+              <ol className="flex flex-col divide-y divide-border rounded-xl border border-border bg-background">
+                {organizationQuestions.map((question) => (
+                  <li key={question.id} className="flex flex-col px-4 py-2">
+                    <span className="text-body-sm wrap-anywhere">{question.fieldName}</span>
+                    <span className="text-caption-sm text-muted-foreground">
+                      {QUESTION_TYPE_LABELS[question.fieldType]} · {question.required ? "Required" : "Optional"}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          <section aria-labelledby={`${id}-custom`} className="flex flex-col gap-2">
+            <h3 id={`${id}-custom`} className="text-body-sm font-medium text-foreground">
+              Custom questions
+            </h3>
+            <EventQuestionsEditor
+              questions={questions}
+              errors={errors}
+              onChange={(next) => {
+                setQuestions(next)
+                setErrors({})
+              }}
+            />
+          </section>
         </ModalBody>
         <ModalFooter>
           <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>

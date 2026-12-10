@@ -17,6 +17,10 @@ interface EventCardGridProps {
   registeredEventIds?: readonly string[]
   attendedEventIds?: readonly string[]
   withdrawnEventIds?: readonly string[]
+  /** Sign-ups waiting for staff (in review, or on the waitlist). */
+  pendingEventIds?: readonly string[]
+  /** Sign-ups staff turned down. */
+  rejectedEventIds?: readonly string[]
 }
 
 /**
@@ -31,6 +35,8 @@ export function EventCardGrid({
   registeredEventIds = [],
   attendedEventIds = [],
   withdrawnEventIds = [],
+  pendingEventIds = [],
+  rejectedEventIds = [],
 }: EventCardGridProps) {
   return (
     // grid-cols-1 and min-w-0 let a card shrink to the screen; without them a long
@@ -48,6 +54,8 @@ export function EventCardGrid({
             registered={registeredEventIds.includes(event.id)}
             attended={attendedEventIds.includes(event.id)}
             withdrawn={withdrawnEventIds.includes(event.id)}
+            pending={pendingEventIds.includes(event.id)}
+            rejected={rejectedEventIds.includes(event.id)}
           />
         </li>
       ))}
@@ -64,6 +72,10 @@ interface EventListProps {
   /** Events the volunteer holds a spot at, so their cards say "Registered". */
   registeredEventIds?: readonly string[]
   attendedEventIds?: readonly string[]
+  /** Events they asked to join and wait on ("In review", "On waitlist"). */
+  pendingEventIds?: readonly string[]
+  /** Events staff turned their sign-up down for ("Not accepted"). */
+  rejectedEventIds?: readonly string[]
 }
 
 /** The Discover grid: events open to sign up for, then recently completed ones (greyed). */
@@ -74,6 +86,8 @@ export function EventList({
   now,
   registeredEventIds,
   attendedEventIds,
+  pendingEventIds,
+  rejectedEventIds,
 }: EventListProps) {
   const blockedReason = ineligibleMessage(volunteerStatus)
 
@@ -98,6 +112,8 @@ export function EventList({
           now={now}
           registeredEventIds={registeredEventIds}
           attendedEventIds={attendedEventIds}
+          pendingEventIds={pendingEventIds}
+          rejectedEventIds={rejectedEventIds}
         />
       )}
     </div>

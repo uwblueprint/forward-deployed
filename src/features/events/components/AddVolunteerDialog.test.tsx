@@ -49,7 +49,7 @@ async function choose(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElem
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockGetVolunteers.mockResolvedValue({ ok: true, data: { volunteers, questions: [] } })
+  mockGetVolunteers.mockResolvedValue({ ok: true, data: { volunteers, questions: [], roles: [] } })
   mockAdd.mockResolvedValue({ ok: true, data: { id: "r1" } })
 })
 
@@ -73,7 +73,7 @@ describe("AddVolunteerButton", () => {
     expect(screen.queryByRole("option", { name: /Ann Lee/ })).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole("button", { name: "Add Volunteer" }))
 
-    expect(mockAdd).toHaveBeenCalledWith("e1", "v2", {})
+    expect(mockAdd).toHaveBeenCalledWith("e1", "v2", {}, null)
     expect(mockToastSuccess).toHaveBeenCalledWith("Zoe Park is signed up for Pantry Sort.")
     expect(mockRefresh).toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
@@ -88,7 +88,7 @@ describe("AddVolunteerButton", () => {
   })
 
   it("asks the organization's sign-up questions and checks required ones", async () => {
-    mockGetVolunteers.mockResolvedValue({ ok: true, data: { volunteers, questions: [question] } })
+    mockGetVolunteers.mockResolvedValue({ ok: true, data: { volunteers, questions: [question], roles: [] } })
     const user = userEvent.setup()
     const dialog = await openDialog(user)
     await choose(user, dialog, "ann", "Ann Lee")
@@ -99,7 +99,7 @@ describe("AddVolunteerButton", () => {
 
     await user.type(within(dialog).getByRole("textbox", { name: /T-shirt size/ }), "M")
     await user.click(within(dialog).getByRole("button", { name: "Add Volunteer" }))
-    expect(mockAdd).toHaveBeenCalledWith("e1", "v1", { q1: "M" })
+    expect(mockAdd).toHaveBeenCalledWith("e1", "v1", { q1: "M" }, null)
   })
 
   it("explains a full event and refreshes the roster", async () => {
@@ -115,11 +115,65 @@ describe("AddVolunteerButton", () => {
   })
 
   it("says when everyone is already signed up", async () => {
-    mockGetVolunteers.mockResolvedValue({ ok: true, data: { volunteers: [], questions: [] } })
+    mockGetVolunteers.mockResolvedValue({ ok: true, data: { volunteers: [], questions: [], roles: [] } })
     const user = userEvent.setup()
     const dialog = await openDialog(user)
     expect(await within(dialog).findByText("Every approved volunteer is already signed up for this event.")).toBeInTheDocument()
     expect(within(dialog).queryByRole("button", { name: "Add Volunteer" })).not.toBeInTheDocument()
+  })
+
+  it("offers the event's roles, with full ones unavailable, and signs the volunteer up for one", async () => {
+    const roles = [
+      { id: "role-1", name: "Setup", spots: 2, filled: 2 },
+      { id: "role-2", name: "Greeter", spots: 3, filled: 1 },
+      { id: "role-3", name: "Runner", spots: null, filled: 4 },
+    ]
+    mockGetVolunteers.mockResolvedValue({ ok: true, data: { volunteers, questions: [], roles } })
+    const user = userEvent.setup()
+    const dialog = await openDialog(user)
+    await choose(user, dialog, "ann", "Ann Lee")
+
+    const role = within(dialog).getByRole("combobox", { name: "Role" })
+    expect(role).toHaveTextContent("No role")
+    await user.click(role)
+    expect(await screen.findByRole("option", { name: "Setup (full)" })).toHaveAttribute("aria-disabled", "true")
+    expect(screen.getByRole("option", { name: "Runner (4 signed up)" })).toBeInTheDocument()
+    await user.click(screen.getByRole("option", { name: "Greeter (1/3 filled)" }))
+    await user.click(within(dialog).getByRole("button", { name: "Add Volunteer" }))
+    expect(mockAdd).toHaveBeenCalledWith("e1", "v1", {}, "role-2")
+  })
+
+  it("explains a full role and refreshes the roster", async () => {
+    mockAdd.mockResolvedValue({ ok: false, error: { type: "role-full" } })
+    const user = userEvent.setup()
+    const dialog = await openDialog(user)
+    await choose(user, dialog, "ann", "Ann Lee")
+    await user.click(within(dialog).getByRole("button", { name: "Add Volunteer" }))
+    expect(await within(dialog).findByText(/role is full/)).toBeInTheDocument()
+    expect(mockRefresh).toHaveBeenCalled()
+  })
+
+  it("explains that staff can't add anyone when the event needs an uploaded file", async () => {
+    const upload = { ...question, id: "q2", field_name: "Police check", field_type: "file" }
+    mockGetVolunteers.mockResolvedValue({ ok: true, data: { volunteers, questions: [question, upload], roles: [] } })
+    const user = userEvent.setup()
+    const dialog = await openDialog(user)
+    expect(await within(dialog).findByText(/upload a file when they sign up \(“Police check”\)/)).toBeInTheDocument()
+    expect(within(dialog).queryByRole("combobox", { name: "Volunteer" })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole("button", { name: "Add Volunteer" })).not.toBeInTheDocument()
+    // The footer's Close, beside the dialog's own close button.
+    expect(within(dialog).getAllByRole("button", { name: "Close" })).toHaveLength(2)
+  })
+
+  it("leaves out an optional file question, which only the volunteer can answer", async () => {
+    const upload = { ...question, id: "q2", field_name: "Resume", field_type: "file", required: false }
+    mockGetVolunteers.mockResolvedValue({ ok: true, data: { volunteers, questions: [upload], roles: [] } })
+    const user = userEvent.setup()
+    const dialog = await openDialog(user)
+    await choose(user, dialog, "ann", "Ann Lee")
+    expect(within(dialog).queryByText("Resume")).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole("button", { name: "Add Volunteer" }))
+    expect(mockAdd).toHaveBeenCalledWith("e1", "v1", {}, null)
   })
 
   it("says when the volunteers couldn't be loaded", async () => {

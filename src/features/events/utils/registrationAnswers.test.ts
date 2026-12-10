@@ -41,3 +41,20 @@ describe("registrationAnswers", () => {
     ])
   })
 })
+
+describe("registrationAnswers with file questions", () => {
+  const asked = [{ id: "q9", field_name: "Police check", field_type: "file" }]
+
+  it("marks an uploaded file and says what kind it is, without exposing the stored path", () => {
+    expect(registrationAnswers({ questions: asked, custom_responses: { q9: "v1/3f2b.pdf" } })).toEqual([
+      { questionId: "q9", question: "Police check", answer: "PDF file", isFile: true },
+    ])
+    expect(registrationAnswers({ questions: asked, custom_responses: { q9: "v1/noext" } })[0].answer).toBe("Uploaded file")
+  })
+
+  it("treats a missing upload as no answer", () => {
+    expect(registrationAnswers({ questions: asked, custom_responses: { q9: "  " } })).toEqual([
+      { questionId: "q9", question: "Police check", answer: null },
+    ])
+  })
+})

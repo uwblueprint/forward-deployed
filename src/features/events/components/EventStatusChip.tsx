@@ -3,6 +3,7 @@ import {
   CheckIcon,
   CircleCheckIcon,
   ClockIcon,
+  InfoIcon,
   UsersIcon,
   WindIcon,
   XIcon,
@@ -26,6 +27,9 @@ export type EventChipKind =
   | "closed"
   | "unavailable"
   | "registered"
+  | "in-review"
+  | "waitlist"
+  | "not-accepted"
   | "attended"
   | "completed"
   | "cancelled"
@@ -37,7 +41,8 @@ export interface EventChip {
 
 // Figma "Event-status-chip": spots on bg/selected + text/brand, Not eligible red with an x,
 // Full amber with an x, Completed grey with a wind icon, Registered green with a check,
-// Attended solid green with a check-circle. Closed, Unavailable, Cancelled and Open are ours.
+// In review and On waitlist blue with an info icon, Attended solid green with a check-circle.
+// Closed, Unavailable, Cancelled, Open and Not accepted (red, like Not eligible) are ours.
 export const EVENT_CHIP_STYLES: Record<EventChipKind, { tone: StatusTone; icon: LucideIcon; className?: string }> = {
   spots: { tone: "brand", icon: UsersIcon },
   open: { tone: "brand", icon: UsersIcon },
@@ -46,6 +51,9 @@ export const EVENT_CHIP_STYLES: Record<EventChipKind, { tone: StatusTone; icon: 
   closed: { tone: "neutral", icon: ClockIcon },
   unavailable: { tone: "neutral", icon: BanIcon },
   registered: { tone: "success", icon: CheckIcon },
+  "in-review": { tone: "info", icon: InfoIcon },
+  waitlist: { tone: "info", icon: InfoIcon },
+  "not-accepted": { tone: "danger", icon: XIcon },
   attended: { tone: "success", icon: CircleCheckIcon, className: "bg-success text-primary-foreground" },
   completed: { tone: "neutral", icon: WindIcon },
   cancelled: { tone: "neutral", icon: BanIcon },
@@ -56,6 +64,13 @@ export interface EventChipOptions {
   eligible: boolean
   /** The volunteer holds a spot. */
   registered?: boolean
+  /**
+   * Their sign-up waits for staff: "In review" when the event requires
+   * approval, otherwise "On waitlist" (it was full when they signed up).
+   */
+  pending?: boolean
+  /** Staff turned their sign-up down. */
+  rejected?: boolean
   /** Staff marked the volunteer attended. */
   attended?: boolean
   /** The volunteer gave up their spot (their own registration is cancelled). */
@@ -66,7 +81,8 @@ export interface EventChipOptions {
 
 /**
  * The one chip a volunteer sees for an event, by precedence: a cancelled
- * event or a spot the volunteer gave up, then an event that is over, then their own registration, then
+ * event or a spot the volunteer gave up, then an event that is over, then
+ * their own sign-up (registered, turned down, waiting for staff), then
  * whether registration is possible at all, then whether they may register,
  * then spots left.
  */
@@ -80,6 +96,12 @@ export function eventChip(event: Event, now: number, options: EventChipOptions):
       : { kind: "completed", label: "Completed" }
   }
   if (options.registered) return { kind: "registered", label: "Registered" }
+  if (options.rejected) return { kind: "not-accepted", label: "Not accepted" }
+  if (options.pending) {
+    return event.requires_approval
+      ? { kind: "in-review", label: "In review" }
+      : { kind: "waitlist", label: "On waitlist" }
+  }
 
   const { registration } = deriveEventState(event, now)
   if (registration === "unavailable") return { kind: "unavailable", label: "Unavailable" }

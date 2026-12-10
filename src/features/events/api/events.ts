@@ -61,11 +61,16 @@ export interface StaffEventFilters extends EventFilters {
 }
 
 export interface MyEvents {
+  /** Held spots before staff complete the event, plus sign-ups waiting for staff or turned down. */
   upcoming: Event[]
   completed: Event[]
   cancelled: Event[]
   /** Events in upcoming or completed where staff marked the caller attended. */
   attended: string[]
+  /** Events in upcoming whose sign-up waits for staff: in review, or on the waitlist. */
+  pending: string[]
+  /** Events in upcoming whose sign-up staff turned down. */
+  rejected: string[]
 }
 
 // registration_count is a computed column, so it has to be asked for by name
@@ -184,6 +189,8 @@ export async function getEvents(filters: StaffEventFilters = {}): Promise<EventQ
  * counts as "cancelled" even if the volunteer never cancelled their spot.
  * Every other held spot ("registered") is "completed" once staff complete the
  * event and "upcoming" before that; `attended` lists the ones staff marked attended.
+ * A sign-up still waiting for staff ("pending") or turned down ("rejected") is
+ * "upcoming" until the event is completed, and named in `pending` or `rejected`.
  */
 export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
   const { supabase, user } = await getSession()
@@ -214,7 +221,7 @@ export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
     return { ok: false, error: backendError("events/events", registrationsError) }
   }
   if (!registrations || registrations.length === 0) {
-    return { ok: true, data: { upcoming: [], completed: [], cancelled: [], attended: [] } }
+    return { ok: true, data: { upcoming: [], completed: [], cancelled: [], attended: [], pending: [], rejected: [] } }
   }
 
   const registrationByEventId = new Map(registrations.map((r) => [r.event_id, r]))
@@ -229,14 +236,20 @@ export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
     return { ok: false, error: backendError("events/events", eventsError) }
   }
 
-  const result: MyEvents = { upcoming: [], completed: [], cancelled: [], attended: [] }
+  const result: MyEvents = { upcoming: [], completed: [], cancelled: [], attended: [], pending: [], rejected: [] }
   for (const event of events ?? []) {
     const registration = registrationByEventId.get(event.id)
     if (registration?.status === "cancelled" || event.status === "cancelled") {
       result.cancelled.push(event)
       continue
     }
-    // Only a held spot counts; any other status is not a registration the volunteer can rely on.
+    if (registration?.status === "pending" || registration?.status === "rejected") {
+      // Once the event is done, a request nobody accepted is no longer anything to show.
+      if (event.status === "completed") continue
+      result[registration.status].push(event.id)
+      result.upcoming.push(event)
+      continue
+    }
     if (registration?.status !== "registered") continue
     if (registration.attendance_status === "attended") result.attended.push(event.id)
     if (event.status === "completed") {

@@ -32,6 +32,8 @@ interface EventCalendarProps {
   eligible: boolean
   registeredEventIds?: readonly string[]
   attendedEventIds?: readonly string[]
+  pendingEventIds?: readonly string[]
+  rejectedEventIds?: readonly string[]
 }
 
 /**
@@ -46,10 +48,12 @@ export function EventCalendar({
   eligible,
   registeredEventIds = [],
   attendedEventIds = [],
+  pendingEventIds = [],
+  rejectedEventIds = [],
 }: EventCalendarProps) {
   const today = zonedDay(now)
   const days = eventsByDay(events)
-  const options = { now, eligible, registeredEventIds, attendedEventIds }
+  const options = { now, eligible, registeredEventIds, attendedEventIds, pendingEventIds, rejectedEventIds }
 
   return (
     // Seven columns need room; a phone scrolls the grid sideways rather than crushing it.

@@ -1,28 +1,54 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { ChevronRightIcon, SaveIcon } from "lucide-react"
+import { ChevronRightIcon, RepeatIcon, SaveIcon } from "lucide-react"
 import { useState, useTransition, type FormEvent } from "react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { toast } from "@/components/ui/toast"
 import type { Event } from "@/lib/adapters/types"
 
-import { changeEventStatusAction, createEventAction, updateEventAction } from "../api/actions"
+import {
+  changeEventStatusAction,
+  createEventAction,
+  publishEventSeriesAction,
+  updateEventAction,
+} from "../api/actions"
+import type { EventQuestion, RegistrationQuestions } from "../api/eventQuestions"
+import type { EventResources } from "../api/eventResources"
+import type { EventPart } from "../api/manageEvents"
+import { REPEAT_LABELS, type SeriesDates } from "../utils/eventSeries"
 import { fromZonedInput, toZonedInput } from "../utils/formatEvent"
 import { formatEventDateTime } from "../utils/formatStaffEvent"
 import { DateTimeFields } from "./DateTimeFields"
+import { EventCoverField } from "./EventCoverField"
+import { documentErrors, documentsInput, EventDocumentsField, type DocumentDraft } from "./EventDocumentsField"
 import { eventSaveErrorMessage } from "./eventErrorMessages"
-import { capacityError, EventCapacityDialog, EventRegistrationDialog, registrationEndError } from "./EventSettingsDialogs"
+import { questionInput, type QuestionDraft } from "./EventQuestionsEditor"
+import { EventRolesField, roleErrors, rolesInput, type RoleDraft } from "./EventRolesField"
+import {
+  capacityError,
+  EventCapacityDialog,
+  EventRegistrationDialog,
+  registrationEndError,
+} from "./EventSettingsDialogs"
+import { EventWaiverField } from "./EventWaiverField"
+import { NO_REPEAT, RepeatEnds, repeatDraftError, repeatInput, RepeatSelect, type RepeatDraft } from "./RepeatFields"
 
 export type EventFormProps = {
   /** The event being edited; leave out to create one. */
   event?: Event
   /** The organization's categories, offered as suggestions. */
   categories: string[]
+  /** The organization's registration questions, and the event's own when editing (getRegistrationQuestions). */
+  questions?: RegistrationQuestions
+  /** When editing: the event's roles, documents and series (getEventResources). */
+  resources?: EventResources
 }
 
 type Values = {
@@ -31,6 +57,8 @@ type Values = {
   category: string
   location: string
   requirements: string
+  host_name: string
+  additional_directions: string
   starts_at: string
   ends_at: string
   capacity: string
@@ -44,6 +72,8 @@ function valuesOf(event?: Event): Values {
     category: event?.category ?? "",
     location: event?.location ?? "",
     requirements: event?.requirements ?? "",
+    host_name: event?.host_name ?? "",
+    additional_directions: event?.additional_directions ?? "",
     starts_at: event ? toZonedInput(event.starts_at) : "",
     ends_at: event ? toZonedInput(event.ends_at) : "",
     capacity: event?.capacity == null ? "" : String(event.capacity),
@@ -51,9 +81,42 @@ function valuesOf(event?: Event): Values {
   }
 }
 
-type FieldErrors = Partial<Record<keyof Values, string>>
+function questionDraftsOf(questions: EventQuestion[]): QuestionDraft[] {
+  return questions.map((question) => ({
+    key: question.id,
+    id: question.id,
+    fieldName: question.fieldName,
+    fieldType: question.fieldType,
+    required: question.required,
+    description: question.description ?? "",
+    options: question.options,
+  }))
+}
 
-/** What the server takes, or the fields the browser can already tell are wrong. */
+function roleDraftsOf(resources?: EventResources): RoleDraft[] {
+  return (resources?.roles ?? []).map((role) => ({
+    key: role.id,
+    id: role.id,
+    name: role.name,
+    spots: role.spots == null ? "" : String(role.spots),
+    filled: role.filled,
+  }))
+}
+
+function documentDraftsOf(resources?: EventResources): DocumentDraft[] {
+  return (resources?.documents ?? []).map((document) => ({
+    key: document.id,
+    id: document.id,
+    title: document.title,
+    size: document.fileSize,
+    extension: document.extension,
+  }))
+}
+
+/** Field errors by name: the event's own columns, plus repeat, roles, documents and questions. */
+type FieldErrors = Partial<Record<keyof Values | "repeat" | "documents" | "questions" | "roles" | "cover_image_path" | "waiver_path", string>>
+
+/** What the server takes for the event's own fields, or the fields the browser can already tell are wrong. */
 function toInput(values: Values): { input: Record<string, unknown> } | { errors: FieldErrors } {
   const errors: FieldErrors = {}
 
@@ -77,12 +140,37 @@ function toInput(values: Values): { input: Record<string, unknown> } | { errors:
       category: values.category,
       location: values.location,
       requirements: values.requirements,
+      host_name: values.host_name,
+      additional_directions: values.additional_directions,
       starts_at: startsAt,
       ends_at: endsAt,
       capacity: values.capacity === "" ? null : Number(values.capacity),
       registration_deadline: values.registration_deadline ? fromZonedInput(values.registration_deadline) : null,
     },
   }
+}
+
+/** The event's own dates once they are all filled in, for the repeat preview and checks. */
+function firstDates(values: Values): SeriesDates | null {
+  const startsAt = fromZonedInput(values.starts_at)
+  const endsAt = fromZonedInput(values.ends_at)
+  if (!startsAt || !endsAt) return null
+  return {
+    starts_at: startsAt,
+    ends_at: endsAt,
+    registration_deadline: values.registration_deadline ? fromZonedInput(values.registration_deadline) : null,
+  }
+}
+
+const PART_NAMES: Record<EventPart, string> = {
+  questions: "registration questions",
+  roles: "roles",
+  documents: "documents",
+}
+
+function listOf(parts: EventPart[]): string {
+  const names = parts.map((part) => PART_NAMES[part])
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]
 }
 
 const TEXTAREA_CLASS = "min-h-22.5 max-h-80 text-body-md wrap-anywhere"
@@ -132,12 +220,14 @@ function TextField({
   label,
   required,
   error,
+  hint,
   children,
 }: {
   name: keyof Values
   label: string
   required?: boolean
   error?: string
+  hint?: string
   children: React.ReactNode
 }) {
   return (
@@ -151,6 +241,11 @@ function TextField({
         )}
       </Label>
       {children}
+      {hint && (
+        <p id={`event-${name}-hint`} className="text-caption-sm text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`event-${name}-error`} className="text-body-sm text-danger">
           {error}
@@ -162,27 +257,64 @@ function TextField({
 
 /**
  * Creates an event or edits one (Figma "Event Management" create form,
- * `1284:73644`). A new event is saved as a draft, or saved and then published
- * in one go. Capacity and the registration end live in dialogs opened from
- * the settings card. Times are entered on the organization's clock
- * (EVENT_TIME_ZONE), whatever zone the browser is in. The server checks
- * everything again; its field errors show under the fields.
- *
- * Not built in this pass: cover image, Require Approval, per-event
- * questions, waitlist, Repeats, Roles and Attach Documents.
+ * `1284:73644`). Left: the cover image and the settings card (Require
+ * Approval, Registration, Event Capacity, Event Waiver). Right: the details,
+ * Repeats, Roles and Attach Documents. A new event is saved as a draft, or
+ * saved and then published in one go; a repeating one becomes a series with
+ * one event per date. Times are entered on the organization's clock
+ * (EVENT_TIME_ZONE), whatever zone the browser is in. Files upload as soon
+ * as they are picked; the event points at them once it is saved. The server
+ * checks everything again; its field errors show under the fields.
  */
-export function EventForm({ event, categories }: EventFormProps) {
+export function EventForm({ event, categories, questions: registrationQuestions, resources }: EventFormProps) {
   const router = useRouter()
   const [values, setValues] = useState(() => valuesOf(event))
+  const [requiresApproval, setRequiresApproval] = useState(event?.requires_approval ?? false)
+  const [waitlist, setWaitlist] = useState(event?.waitlist_enabled ?? false)
+  const [cover, setCover] = useState<string | null>(event?.cover_image_path ?? null)
+  const [waiver, setWaiver] = useState<string | null>(event?.waiver_path ?? null)
+  const [initialQuestions] = useState(() => questionDraftsOf(registrationQuestions?.event ?? []))
+  const [questions, setQuestions] = useState(initialQuestions)
+  const [initialRoles] = useState(() => roleDraftsOf(resources))
+  const [roles, setRoles] = useState(initialRoles)
+  const [initialDocuments] = useState(() => documentDraftsOf(resources))
+  const [documents, setDocuments] = useState(initialDocuments)
+  const [repeat, setRepeat] = useState<RepeatDraft>(NO_REPEAT)
+  const [uploads, setUploads] = useState<Record<string, boolean>>({})
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [rowErrors, setRowErrors] = useState<{ roles: Record<string, string>; documents: Record<string, string> }>({
+    roles: {},
+    documents: {},
+  })
   const [formError, setFormError] = useState<string | null>(null)
   const [dialog, setDialog] = useState<"capacity" | "registration" | null>(null)
   const [pending, startTransition] = useTransition()
+
+  const uploading = Object.values(uploads).some(Boolean)
+  const trackUpload = (key: string) => (busy: boolean) => setUploads((current) => ({ ...current, [key]: busy }))
 
   function set(field: keyof Values, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
     // The message was about the old value.
     setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current))
+  }
+
+  function clearError(field: keyof FieldErrors) {
+    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current))
+  }
+
+  /** The parts that go with the event's own fields; on an edit, only the lists that changed. */
+  function extras(): Record<string, unknown> {
+    const parts: Record<string, unknown> = {}
+    const questionList = questions.map(questionInput)
+    const roleList = rolesInput(roles)
+    const documentList = documentsInput(documents)
+    const changed = (now: unknown, before: unknown) => JSON.stringify(now) !== JSON.stringify(before)
+    if (!event || changed(questionList, initialQuestions.map(questionInput))) parts.questions = questionList
+    if (!event || changed(roleList, rolesInput(initialRoles))) parts.roles = roleList
+    if (!event || changed(documentList, documentsInput(initialDocuments))) parts.documents = documentList
+    if (!event) parts.repeat = repeatInput(repeat)
+    return parts
   }
 
   function onSubmit(submitEvent: FormEvent<HTMLFormElement>) {
@@ -193,9 +325,25 @@ export function EventForm({ event, categories }: EventFormProps) {
     const submitter = (submitEvent.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
     const intent: Intent = submitter?.value === "publish" ? "publish" : "save"
 
+    if (uploading) {
+      setFormError("Wait for the upload to finish, then save.")
+      return
+    }
+
     const prepared = toInput(values)
-    if ("errors" in prepared) {
-      setFieldErrors(prepared.errors)
+    const errors: FieldErrors = "errors" in prepared ? { ...prepared.errors } : {}
+    const roleProblems = roleErrors(roles)
+    const documentProblems = documentErrors(documents)
+    const repeatProblem = event ? null : repeatDraftError(repeat, firstDates(values))
+    if (repeatProblem) errors.repeat = repeatProblem
+    setRowErrors({ roles: roleProblems, documents: documentProblems })
+    if (
+      "errors" in prepared ||
+      repeatProblem ||
+      Object.keys(roleProblems).length > 0 ||
+      Object.keys(documentProblems).length > 0
+    ) {
+      setFieldErrors(errors)
       setFormError("Check the highlighted fields.")
       return
     }
@@ -206,67 +354,143 @@ export function EventForm({ event, categories }: EventFormProps) {
       return
     }
 
+    const input = {
+      ...prepared.input,
+      requires_approval: requiresApproval,
+      // A waitlist only means something with a limit.
+      waitlist_enabled: values.capacity !== "" && waitlist,
+      cover_image_path: cover,
+      waiver_path: waiver,
+      ...extras(),
+    }
+
     startTransition(async () => {
-      const result = event ? await updateEventAction(event.id, prepared.input) : await createEventAction(prepared.input)
+      const result = event ? await updateEventAction(event.id, input) : await createEventAction(input)
       if (!result.ok) {
         if (result.error.type === "validation") {
           const errors: FieldErrors = {}
           for (const [field, messages] of Object.entries(result.error.fieldErrors)) {
-            if (messages?.[0]) errors[field as keyof Values] = messages[0]
+            if (messages?.[0]) errors[field as keyof FieldErrors] = messages[0]
           }
           setFieldErrors(errors)
         }
         setFormError(eventSaveErrorMessage(result.error))
         return
       }
+      const saved = result.data
+      if (saved.unsavedParts?.length) {
+        toast.error(`The event was saved, but its ${listOf(saved.unsavedParts)} weren't.`, {
+          description: "Open Edit Event to add them again.",
+          timeout: 0,
+        })
+      }
       // If publishing fails the draft is already saved; its page shows the status and the way forward.
-      if (intent === "publish") await changeEventStatusAction(result.data.id, "published")
-      router.push(`/admin/events/${result.data.id}`)
+      if (intent === "publish") {
+        if (saved.series_id) await publishEventSeriesAction(saved.series_id)
+        else await changeEventStatusAction(saved.id, "published")
+      }
+      router.push(`/admin/events/${saved.id}`)
       router.refresh()
     })
   }
 
-  function inputProps(field: keyof Values) {
+  function inputProps(field: keyof Values, hint?: boolean) {
     const error = fieldErrors[field]
+    const describedBy = [error ? `event-${field}-error` : null, hint ? `event-${field}-hint` : null]
+      .filter(Boolean)
+      .join(" ")
     return {
       id: `event-${field}`,
       name: field,
       value: values[field],
       disabled: pending,
       "aria-invalid": error ? (true as const) : undefined,
-      "aria-describedby": error ? `event-${field}-error` : undefined,
+      "aria-describedby": describedBy || undefined,
     }
   }
 
   const deadline = values.registration_deadline ? fromZonedInput(values.registration_deadline) : null
+  const capacityValue = values.capacity
+    ? `Up to ${values.capacity} volunteers${waitlist ? ", then a waitlist" : ""}`
+    : "No limit"
+  const registrationValue = [
+    deadline ? `Closes ${formatEventDateTime(deadline)}` : "Closes when the event starts",
+    questions.length === 1 ? "1 question" : questions.length > 1 ? `${questions.length} questions` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+  const series = resources?.series
 
   return (
     <form onSubmit={onSubmit} className="flex flex-1 flex-col" noValidate>
       <div className="flex flex-col gap-6 pb-6">
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,381px)_minmax(0,1fr)] lg:gap-9">
-          <section
-            aria-label="Event settings"
-            className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
-          >
-            <SettingsRow
-              title="Registration"
-              description="Choose when sign-ups close."
-              value={deadline ? `Closes ${formatEventDateTime(deadline)}` : "Closes when the event starts"}
-              error={fieldErrors.registration_deadline}
-              errorId="event-registration_deadline-error"
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,429px)_minmax(0,1fr)] lg:gap-9">
+          <div className="flex flex-col gap-6">
+            <EventCoverField
+              value={cover}
+              savedValue={event?.cover_image_path ?? null}
               disabled={pending}
-              onOpen={() => setDialog("registration")}
+              error={fieldErrors.cover_image_path}
+              onUploadingChange={trackUpload("cover")}
+              onChange={(path) => {
+                setCover(path)
+                clearError("cover_image_path")
+              }}
             />
-            <SettingsRow
-              title="Event Capacity"
-              description="Manage how many volunteers can register."
-              value={values.capacity ? `Up to ${values.capacity} volunteers` : "No limit"}
-              error={fieldErrors.capacity}
-              errorId="event-capacity-error"
-              disabled={pending}
-              onOpen={() => setDialog("capacity")}
-            />
-          </section>
+
+            <section
+              aria-label="Event settings"
+              className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
+            >
+              <div className="flex items-center gap-3 px-3 py-2">
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span id="event-requires_approval-label" className="text-body-sm text-foreground">
+                    Require Approval
+                  </span>
+                  <span id="event-requires_approval-description" className="text-caption-sm text-muted-foreground">
+                    Approval for all volunteers for this event. Sign-ups wait in Pending Review until staff accept them.
+                  </span>
+                </div>
+                <Switch
+                  checked={requiresApproval}
+                  disabled={pending}
+                  aria-labelledby="event-requires_approval-label"
+                  aria-describedby="event-requires_approval-description"
+                  onCheckedChange={setRequiresApproval}
+                />
+              </div>
+              <SettingsRow
+                title="Registration"
+                description="Manage questions when they register for the event."
+                value={registrationValue}
+                error={fieldErrors.registration_deadline ?? fieldErrors.questions}
+                errorId="event-registration_deadline-error"
+                disabled={pending}
+                onOpen={() => setDialog("registration")}
+              />
+              <SettingsRow
+                title="Event Capacity"
+                description="Manage how many volunteers can register."
+                value={capacityValue}
+                error={fieldErrors.capacity}
+                errorId="event-capacity-error"
+                disabled={pending}
+                onOpen={() => setDialog("capacity")}
+              />
+              <EventWaiverField
+                eventId={event?.id}
+                value={waiver}
+                savedValue={event?.waiver_path ?? null}
+                disabled={pending}
+                error={fieldErrors.waiver_path}
+                onUploadingChange={trackUpload("waiver")}
+                onChange={(path) => {
+                  setWaiver(path)
+                  clearError("waiver_path")
+                }}
+              />
+            </section>
+          </div>
 
           <section
             aria-label="Event details"
@@ -289,16 +513,44 @@ export function EventForm({ event, categories }: EventFormProps) {
               )}
             </div>
 
-            <DateTimeFields
-              id="event-starts_at"
-              legend="Event Start"
-              name="Start"
-              required
-              value={values.starts_at}
-              disabled={pending}
-              error={fieldErrors.starts_at}
-              onChange={(next) => set("starts_at", next)}
-            />
+            <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
+              <DateTimeFields
+                id="event-starts_at"
+                legend="Event Start"
+                name="Start"
+                required
+                value={values.starts_at}
+                disabled={pending}
+                error={fieldErrors.starts_at}
+                onChange={(next) => set("starts_at", next)}
+              />
+              {event ? (
+                event.series_id && (
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-body-sm text-foreground">Repeats</span>
+                    <p className="flex h-10 items-center gap-2 text-body-md">
+                      <RepeatIcon aria-hidden className="size-4 text-muted-foreground" />
+                      Part of a repeating series
+                    </p>
+                    <p className="max-w-64 text-caption-sm text-muted-foreground">
+                      {series
+                        ? `${REPEAT_LABELS[series.frequency]}, date ${series.position} of ${series.total}. `
+                        : ""}
+                      Changes here apply to this date only.
+                    </p>
+                  </div>
+                )
+              ) : (
+                <RepeatSelect
+                  value={repeat}
+                  disabled={pending}
+                  onChange={(next) => {
+                    setRepeat(next)
+                    clearError("repeat")
+                  }}
+                />
+              )}
+            </div>
             <DateTimeFields
               id="event-ends_at"
               legend="Event End"
@@ -310,6 +562,18 @@ export function EventForm({ event, categories }: EventFormProps) {
               error={fieldErrors.ends_at}
               onChange={(next) => set("ends_at", next)}
             />
+            {!event && repeat.frequency !== "none" && (
+              <RepeatEnds
+                value={repeat}
+                first={firstDates(values)}
+                error={fieldErrors.repeat}
+                disabled={pending}
+                onChange={(next) => {
+                  setRepeat(next)
+                  clearError("repeat")
+                }}
+              />
+            )}
 
             <TextField name="location" label="Location" required error={fieldErrors.location}>
               <Input
@@ -319,6 +583,32 @@ export function EventForm({ event, categories }: EventFormProps) {
                 maxLength={500}
                 placeholder="Moscone Centre, ON, 2NL 2B7, Canada"
                 onChange={(e) => set("location", e.target.value)}
+              />
+            </TextField>
+
+            <TextField name="additional_directions" label="Additional Directions" error={fieldErrors.additional_directions}>
+              <Textarea
+                {...inputProps("additional_directions")}
+                rows={2}
+                maxLength={2000}
+                placeholder="Which entrance to use, where to park, the code for the door..."
+                className={TEXTAREA_CLASS}
+                onChange={(e) => set("additional_directions", e.target.value)}
+              />
+            </TextField>
+
+            <TextField
+              name="host_name"
+              label="Host"
+              error={fieldErrors.host_name}
+              hint="Shown as “Hosted by” to volunteers. Leave blank when your organization runs it."
+            >
+              <Input
+                {...inputProps("host_name", true)}
+                size="lg"
+                maxLength={200}
+                placeholder="City of Mississauga"
+                onChange={(e) => set("host_name", e.target.value)}
               />
             </TextField>
 
@@ -359,6 +649,32 @@ export function EventForm({ event, categories }: EventFormProps) {
                 onChange={(e) => set("requirements", e.target.value)}
               />
             </TextField>
+
+            <EventRolesField
+              roles={roles}
+              errors={rowErrors.roles}
+              disabled={pending}
+              onChange={(next) => {
+                setRoles(next)
+                setRowErrors((current) => ({ ...current, roles: {} }))
+                clearError("roles")
+              }}
+            />
+            {fieldErrors.roles && <p className="text-body-sm text-danger">{fieldErrors.roles}</p>}
+
+            <EventDocumentsField
+              eventId={event?.id}
+              documents={documents}
+              errors={rowErrors.documents}
+              error={fieldErrors.documents}
+              disabled={pending}
+              onUploadingChange={trackUpload("documents")}
+              onChange={(next) => {
+                setDocuments(next)
+                setRowErrors((current) => ({ ...current, documents: {} }))
+                clearError("documents")
+              }}
+            />
           </section>
         </div>
 
@@ -372,17 +688,22 @@ export function EventForm({ event, categories }: EventFormProps) {
       {/* Figma: a full-width bar pinned to the bottom of the page. The negative margins
           cancel the shell's padding so it reaches both edges. */}
       <div className="sticky bottom-0 z-10 -mx-4 mt-auto -mb-4 flex flex-wrap items-center justify-end gap-2.5 border-t border-border bg-background p-4 md:-mx-6 md:-mb-6">
+        {uploading && (
+          <p role="status" className="mr-auto text-body-sm text-muted-foreground">
+            Uploading…
+          </p>
+        )}
         {event ? (
-          <Button type="submit" size="lg" disabled={pending}>
+          <Button type="submit" size="lg" disabled={pending || uploading}>
             {pending ? "Saving…" : "Save changes"}
           </Button>
         ) : (
           <>
-            <Button type="submit" size="lg" variant="outline" disabled={pending}>
+            <Button type="submit" size="lg" variant="outline" disabled={pending || uploading}>
               <SaveIcon aria-hidden data-icon="inline-start" />
               Save as Draft
             </Button>
-            <Button type="submit" size="lg" value="publish" disabled={pending}>
+            <Button type="submit" size="lg" value="publish" disabled={pending || uploading}>
               Publish Event
             </Button>
           </>
@@ -391,21 +712,25 @@ export function EventForm({ event, categories }: EventFormProps) {
 
       {dialog === "capacity" && (
         <EventCapacityDialog
-          value={values.capacity}
+          value={{ capacity: values.capacity, waitlist }}
           onClose={() => setDialog(null)}
-          onSave={(capacity) => {
-            set("capacity", capacity)
+          onSave={(next) => {
+            set("capacity", next.capacity)
+            setWaitlist(next.waitlist)
             setDialog(null)
           }}
         />
       )}
       {dialog === "registration" && (
         <EventRegistrationDialog
-          value={values.registration_deadline}
+          value={{ deadline: values.registration_deadline, questions }}
           startsAt={values.starts_at}
+          organizationQuestions={registrationQuestions?.organization}
           onClose={() => setDialog(null)}
           onSave={(next) => {
-            set("registration_deadline", next)
+            set("registration_deadline", next.deadline)
+            setQuestions(next.questions)
+            clearError("questions")
             setDialog(null)
           }}
         />

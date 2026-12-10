@@ -3,8 +3,9 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { CheckIcon, DownloadIcon, EllipsisIcon, PencilIcon, XIcon } from "lucide-react"
-import { useMemo, useState, useTransition } from "react"
+import { useId, useMemo, useState, useTransition } from "react"
 
+import { CountBadge } from "@/components/common/data-display"
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
 import { MetricCard } from "@/components/common/metrics"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -28,19 +29,28 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toast } from "@/components/ui/toast"
 import type { Event } from "@/lib/adapters/types"
-import { fullName } from "@/lib/format"
+import { downloadCsv } from "@/lib/download"
+import { creditedHours } from "@/lib/hours"
 import type { Enums } from "@/lib/supabase/database.types"
 
 import { cancelRegistrationAction, setAttendanceBulkAction } from "../api/actions"
+import type { EventBlast } from "../api/eventBlasts"
 import type { AttendanceStatus, EventRegistration } from "../api/eventRegistrations"
-import { formatEventHours } from "../utils/formatStaffEvent"
+import type { EventRoleSummary } from "../api/eventResources"
+import { eventLengthHours, formatHours } from "../utils/formatStaffEvent"
+import { hasReviewQueue, reviewQueueLabel } from "../utils/reviewQueue"
 import { rosterCsv, rosterFileName } from "../utils/rosterCsv"
 import { AddVolunteerButton } from "./AddVolunteerDialog"
 import { AttendanceSelect } from "./AttendanceSelect"
+import { BlastsTab } from "./BlastsTab"
 import { attendanceErrorMessage, staffCancellationErrorMessage } from "./eventErrorMessages"
 import { EventPreviewButton } from "./EventPreviewDialog"
-import { RegistrationDetailsDialog, RegistrationStatusChip } from "./RegistrationDetailsDialog"
+import { HoursField } from "./HoursField"
+import { PendingReviewTab } from "./PendingReviewTab"
+import { nameOfRegistration, RegistrationDetailsDialog, RegistrationStatusChip } from "./RegistrationDetailsDialog"
+import { RoleSelect } from "./RoleSelect"
 import { RosterFilters, type RosterFilterOption } from "./RosterFilters"
+import { SendBlastButton } from "./SendBlastDialog"
 
 export type EventOverviewCardProps = {
   event: Event
@@ -50,20 +60,26 @@ export type EventOverviewCardProps = {
   started: boolean
   /** The time the page was rendered, for the View Event status chip. */
   now: number
+  /** The event's roles with how many hold each; empty (the default) when it has none. */
+  roles?: EventRoleSummary[]
+  /** The blast history, newest first; null when it couldn't be loaded. */
+  blasts?: EventBlast[] | null
+  /** Whether an email provider is set up; without one, Send Blast says it only saves. */
+  emailConfigured?: boolean
 }
 
-const nameOf = (registration: EventRegistration) => fullName(registration.volunteer?.user) || "Unnamed volunteer"
+const NO_ROLES: EventRoleSummary[] = []
+const NO_BLASTS: EventBlast[] = []
+
+const nameOf = nameOfRegistration
 const emailOf = (registration: EventRegistration) => registration.volunteer?.user?.email ?? "—"
 
 type SignUpFilter = Enums<"registration_status">
 const SIGN_UP_FILTERS: RosterFilterOption<SignUpFilter>[] = [
   { value: "registered", label: "Registered" },
   { value: "cancelled", label: "Cancelled" },
-  { value: "pending", label: "Pending review" },
   { value: "rejected", label: "Rejected" },
 ]
-// Reviewing sign-ups isn't built here, so these only show up as filters when an event has some.
-const REVIEW_STATUSES: SignUpFilter[] = ["pending", "rejected"]
 
 type AttendanceFilter = "unrecorded" | AttendanceStatus
 const ATTENDANCE_FILTERS: RosterFilterOption<AttendanceFilter>[] = [
@@ -72,19 +88,12 @@ const ATTENDANCE_FILTERS: RosterFilterOption<AttendanceFilter>[] = [
   { value: "no_show", label: "No Show" },
 ]
 
+type Tab = "volunteers" | "pending" | "attendance" | "blasts"
+
 function attendanceFilterOf(registration: EventRegistration): AttendanceFilter {
   return registration.attendance_status === "attended" || registration.attendance_status === "no_show"
     ? registration.attendance_status
     : "unrecorded"
-}
-
-function download(fileName: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }))
-  const link = document.createElement("a")
-  link.href = url
-  link.download = fileName
-  link.click()
-  URL.revokeObjectURL(url)
 }
 
 /** Staff can cancel a sign-up while the event takes sign-ups and nobody has recorded attendance. */
@@ -180,19 +189,28 @@ function CancelSignUpDialog({ registration, onClose }: { registration: EventRegi
 
 /**
  * The right-hand card of the Manage Event page (Figma "Event Management", 2nd
- * iteration: `1495:113659` Volunteers, `1587:39646` Attendance): View Event,
- * Export and Edit Event; sign-ups against capacity; the roster with a details
- * dialog, a row menu and Add Volunteer; and attendance as a status menu per
- * row. Marking someone attended is what gives them hours (the event's
- * length), so attendance opens once the event has started and never for a
- * cancelled sign-up (the server refuses both).
- *
- * Not built in this pass: the Waitlist metric and Pending Review (sign-ups
- * waiting for review only show as rows), Blasts and Send Blast, and editable
- * hours.
+ * iteration: `1495:113659` Volunteers, `1551:30585` Pending Review,
+ * `1587:39646` Attendance, `1588:5061` Blasts): View Event, Export and Edit
+ * Event; sign-ups against capacity and the queue waiting for staff; the
+ * roster with roles, a details dialog, a row menu, Send Blast and Add
+ * Volunteer; the review queue; attendance as a status menu with editable
+ * hours per row; and the blast history. Marking someone attended is what
+ * gives them hours (the event's length unless staff set them), so attendance
+ * opens once the event has started and never for a cancelled sign-up (the
+ * server refuses both).
  */
-export function EventOverviewCard({ event, registrations, started, now }: EventOverviewCardProps) {
+export function EventOverviewCard({
+  event,
+  registrations,
+  started,
+  now,
+  roles = NO_ROLES,
+  blasts = NO_BLASTS,
+  emailConfigured = false,
+}: EventOverviewCardProps) {
   const router = useRouter()
+  const hoursHintId = useId()
+  const [tab, setTab] = useState<Tab>("volunteers")
   const [error, setError] = useState<string | null>(null)
   const [details, setDetails] = useState<EventRegistration | null>(null)
   const [cancelling, setCancelling] = useState<EventRegistration | null>(null)
@@ -201,22 +219,47 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
   const [bulkSaving, startBulk] = useTransition()
 
   const active = useMemo(() => (registrations ?? []).filter((r) => r.status === "registered"), [registrations])
+  // The event's pending_count; the rows themselves win if the two reads disagree, so a
+  // waiting sign-up is never left without a tab to show it.
+  const waitingCount = useMemo(
+    () =>
+      Math.max(event.pending_count ?? 0, (registrations ?? []).filter((r) => r.status === "pending").length),
+    [event.pending_count, registrations]
+  )
+  const showQueue = hasReviewQueue(event, waitingCount)
+  const queue = reviewQueueLabel(event)
+
+  // With the queue tab shown, waiting and rejected sign-ups live there; without it, a
+  // rejected sign-up (approval since turned off) is still one Filters option away.
+  const signUpOptions = useMemo(
+    () =>
+      SIGN_UP_FILTERS.filter(
+        (option) => option.value !== "rejected" || (!showQueue && registrations?.some((r) => r.status === "rejected"))
+      ),
+    [registrations, showQueue]
+  )
   const signUps = useMemo(
-    () => (registrations ?? []).filter((r) => signUpFilter.includes(r.status)),
+    () => (registrations ?? []).filter((r) => r.status !== "pending" && signUpFilter.includes(r.status)),
     [registrations, signUpFilter]
   )
   const attendees = useMemo(
     () => active.filter((r) => attendanceFilter.includes(attendanceFilterOf(r))),
     [active, attendanceFilter]
   )
-  const signUpOptions = useMemo(
-    () =>
-      SIGN_UP_FILTERS.filter(
-        (option) => !REVIEW_STATUSES.includes(option.value) || registrations?.some((r) => r.status === option.value)
-      ),
-    [registrations]
+  const roleNames = useMemo(() => new Map(roles.map((role) => [role.id, role.name])), [roles])
+  const roleNameOf = useMemo(
+    () => (registration: EventRegistration) =>
+      registration.role_id ? (roleNames.get(registration.role_id) ?? null) : null,
+    [roleNames]
   )
-  const eventHours = formatEventHours(event)
+
+  const eventHours = eventLengthHours(event)
+  const creditedTotal = active.reduce(
+    (total, r) =>
+      total +
+      creditedHours({ hours: r.hours, attendance_status: r.attendance_status, starts_at: event.starts_at, ends_at: event.ends_at }),
+    0
+  )
 
   const volunteerColumns = useMemo<DataTableColumnDef<EventRegistration>[]>(
     () => [
@@ -234,11 +277,35 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
             >
               {nameOf(row.original)}
             </button>
-            {row.original.status !== "registered" && <RegistrationStatusChip registration={row.original} />}
+            {row.original.status !== "registered" && (
+              <RegistrationStatusChip registration={row.original} requiresApproval={event.requires_approval} />
+            )}
           </span>
         ),
       },
       { id: "email", header: "Email", accessorFn: emailOf },
+      ...(roles.length > 0
+        ? [
+            {
+              id: "role",
+              header: "Role",
+              accessorFn: (r: EventRegistration) => roleNameOf(r) ?? "No role",
+              cell: ({ row }: { row: { original: EventRegistration } }) => (
+                // The menu renders in a portal, but its clicks still bubble to the row in React.
+                <div onClick={(clickEvent) => clickEvent.stopPropagation()}>
+                  <RoleSelect
+                    registrationId={row.original.id}
+                    volunteerName={nameOf(row.original)}
+                    roleId={row.original.role_id}
+                    roles={roles}
+                    disabled={row.original.status !== "registered"}
+                    onError={setError}
+                  />
+                </div>
+              ),
+            } satisfies DataTableColumnDef<EventRegistration>,
+          ]
+        : []),
       {
         id: "actions",
         header: () => <span className="sr-only">Actions</span>,
@@ -258,7 +325,7 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
         ),
       },
     ],
-    [event]
+    [event, roles, roleNameOf]
   )
 
   const attendanceColumns = useMemo<DataTableColumnDef<EventRegistration>[]>(
@@ -280,16 +347,21 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
         ),
       },
       {
-        // Read-only: anyone marked attended gets the event's length unless hours were set for them.
+        // Editable for anyone marked attended: blank means the event's length. Nobody else has hours.
         id: "hours",
         header: "Hours",
         enableSorting: false,
         enableGlobalFilter: false,
         cell: ({ row }) =>
           row.original.attendance_status === "attended" ? (
-            <span className="tabular-nums">
-              {row.original.hours == null ? eventHours : String(Number(row.original.hours))}
-            </span>
+            <HoursField
+              registrationId={row.original.id}
+              volunteerName={nameOf(row.original)}
+              hours={row.original.hours}
+              eventHours={eventHours}
+              describedBy={hoursHintId}
+              onError={setError}
+            />
           ) : (
             <span className="text-muted-foreground">
               <span aria-hidden>—</span>
@@ -298,7 +370,7 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
           ),
       },
     ],
-    [eventHours, started]
+    [eventHours, hoursHintId, started]
   )
 
   function markMany(selected: EventRegistration[], attendance: AttendanceStatus, clear: () => void) {
@@ -322,10 +394,28 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
   }
 
   const count = event.capacity == null ? String(active.length) : `${active.length}/${event.capacity}`
+  const waitingNote =
+    showQueue && waitingCount > 0
+      ? ` ${waitingCount} ${waitingCount === 1 ? "is" : "are"} waiting in Pending Review.`
+      : ""
   const nobody =
-    event.status === "draft" ? "Volunteers can sign up once the event is published." : "No one has signed up yet."
+    event.status === "draft"
+      ? "Volunteers can sign up once the event is published."
+      : waitingNote
+        ? `No one is registered yet.${waitingNote}`
+        : "No one has signed up yet."
   // Only a published event takes sign-ups; drafts are hidden, cancelled and completed are final.
   const addVolunteer = event.status === "published" && <AddVolunteerButton eventId={event.id} eventTitle={event.title} />
+  const roster = registrations ?? []
+  const sendBlast = (variant: "default" | "outline") => (
+    <SendBlastButton event={event} registrations={roster} emailConfigured={emailConfigured} variant={variant} />
+  )
+  const rosterToolbar = (
+    <>
+      {sendBlast("outline")}
+      {addVolunteer}
+    </>
+  )
 
   return (
     <section
@@ -342,7 +432,9 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
             type="button"
             variant="outline"
             disabled={!registrations || registrations.length === 0}
-            onClick={() => registrations && download(rosterFileName(event.title), rosterCsv(registrations))}
+            onClick={() =>
+              registrations && downloadCsv(rosterFileName(event.title), rosterCsv(registrations, { event, roles }))
+            }
           >
             <DownloadIcon aria-hidden data-icon="inline-start" />
             Export
@@ -358,7 +450,10 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
 
       {registrations ? (
         <>
-          <MetricCard label="Volunteers registered" value={count} className="w-full sm:w-53" />
+          <div className="flex flex-wrap gap-2">
+            <MetricCard label="Volunteers registered" value={count} className="w-full sm:w-53" />
+            {showQueue && <MetricCard label={queue} value={waitingCount} className="w-full sm:w-53" />}
+          </div>
 
           {error && (
             <Alert variant="destructive">
@@ -366,14 +461,22 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
             </Alert>
           )}
 
-          <Tabs defaultValue="volunteers" className="gap-4">
-            <TabsList variant="line">
+          <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
+            <TabsList variant="line" className="max-w-full overflow-x-auto">
               <TabsTrigger value="volunteers">Volunteers</TabsTrigger>
+              {showQueue && (
+                // Figma "number-status": how many are left to review, spoken in words instead.
+                <TabsTrigger value="pending" aria-label={`Pending Review (${waitingCount} waiting)`}>
+                  Pending Review
+                  <CountBadge count={waitingCount} selected={tab === "pending"} />
+                </TabsTrigger>
+              )}
               <TabsTrigger value="attendance">Attendance</TabsTrigger>
+              <TabsTrigger value="blasts">Blasts</TabsTrigger>
             </TabsList>
 
             <TabsContent value="volunteers">
-              {registrations.length === 0 ? (
+              {registrations.every((r) => r.status === "pending") ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-body-sm text-muted-foreground">{nobody}</p>
                   {addVolunteer}
@@ -393,7 +496,7 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
                       onChange={setSignUpFilter}
                     />
                   }
-                  toolbar={addVolunteer || undefined}
+                  toolbar={rosterToolbar}
                   onRowClick={setDetails}
                   rowSelection={{
                     getRowId: (r) => r.id,
@@ -403,7 +506,7 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => download(rosterFileName(event.title), rosterCsv(selected))}
+                        onClick={() => downloadCsv(rosterFileName(event.title), rosterCsv(selected, { event, roles }))}
                       >
                         <DownloadIcon aria-hidden data-icon="inline-start" />
                         Export selected
@@ -414,6 +517,18 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
               )}
             </TabsContent>
 
+            {showQueue && (
+              <TabsContent value="pending">
+                <PendingReviewTab
+                  event={event}
+                  registrations={registrations}
+                  roles={roles}
+                  toolbar={rosterToolbar}
+                  onError={setError}
+                />
+              </TabsContent>
+            )}
+
             <TabsContent value="attendance" className="flex flex-col gap-4">
               {active.length === 0 ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -422,7 +537,19 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
                 </div>
               ) : (
                 <>
-                  {!started && (
+                  {started ? (
+                    <div className="flex flex-col gap-1">
+                      <p className="text-body-sm">
+                        <span className="font-medium tabular-nums">{formatHours(creditedTotal)}</span> volunteer{" "}
+                        {creditedTotal === 1 ? "hour" : "hours"} credited
+                      </p>
+                      <p id={hoursHintId} className="text-caption-sm text-muted-foreground">
+                        Everyone marked attended gets the event&apos;s length ({formatHours(eventHours)}{" "}
+                        {eventHours === 1 ? "hour" : "hours"}) unless you change their hours. Leave a field blank to go
+                        back to it.
+                      </p>
+                    </div>
+                  ) : (
                     <p className="text-body-sm text-muted-foreground">Attendance can be recorded once the event starts.</p>
                   )}
                   <DataTable
@@ -439,7 +566,7 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
                         onChange={setAttendanceFilter}
                       />
                     }
-                    toolbar={addVolunteer || undefined}
+                    toolbar={rosterToolbar}
                     rowSelection={
                       started
                         ? {
@@ -476,9 +603,20 @@ export function EventOverviewCard({ event, registrations, started, now }: EventO
                 </>
               )}
             </TabsContent>
+
+            <TabsContent value="blasts">
+              <BlastsTab event={event} blasts={blasts} sendButton={sendBlast("default")} />
+            </TabsContent>
           </Tabs>
 
-          {details && <RegistrationDetailsDialog registration={details} onClose={() => setDetails(null)} />}
+          {details && (
+            <RegistrationDetailsDialog
+              registration={details}
+              onClose={() => setDetails(null)}
+              requiresApproval={event.requires_approval}
+              roleName={roles.length > 0 ? roleNameOf(details) : undefined}
+            />
+          )}
           {cancelling && <CancelSignUpDialog registration={cancelling} onClose={() => setCancelling(null)} />}
         </>
       ) : (

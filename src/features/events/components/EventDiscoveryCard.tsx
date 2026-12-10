@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 import { formatEventDay } from "../utils/formatEvent"
 import { formatCompactTimeRange } from "../utils/formatStaffEvent"
-import { isEventOver } from "../utils/volunteerEvents"
+import { eventCoverUrl, isEventOver } from "../utils/volunteerEvents"
 import { EventStatusChip, eventChip } from "./EventStatusChip"
 import { EventThumbnail } from "./EventThumbnail"
 
@@ -21,6 +21,10 @@ interface EventDiscoveryCardProps {
   attended?: boolean
   /** The volunteer cancelled their own registration (Your Registered Events, Cancelled). */
   withdrawn?: boolean
+  /** Their sign-up waits for staff (in review, or on the waitlist). */
+  pending?: boolean
+  /** Staff turned their sign-up down. */
+  rejected?: boolean
 }
 
 /**
@@ -36,8 +40,10 @@ export function EventDiscoveryCard({
   registered = false,
   attended = false,
   withdrawn = false,
+  pending = false,
+  rejected = false,
 }: EventDiscoveryCardProps) {
-  const chip = eventChip(event, now, { eligible, registered, attended, withdrawn })
+  const chip = eventChip(event, now, { eligible, registered, attended, withdrawn, pending, rejected })
   const over = isEventOver(event, now)
 
   return (
@@ -57,13 +63,24 @@ export function EventDiscoveryCard({
         <span className={cn("text-foreground", over && "text-muted-foreground")}>{formatEventDay(event)}</span>{" "}
         {formatCompactTimeRange(event)}
       </p>
-      <EventThumbnail className={cn("row-start-2 sm:row-span-2 sm:row-start-1 sm:size-32", over && "opacity-60")} />
+      <EventThumbnail
+        src={eventCoverUrl(event)}
+        className={cn("row-start-2 sm:row-span-2 sm:row-start-1 sm:size-32", over && "opacity-60")}
+      />
       <div className="col-start-2 row-start-2 flex min-w-0 flex-col gap-2">
-        <h3 className={cn("text-header-sm", over && "text-muted-foreground")}>
-          <Link href={`/events/${event.id}`} className="outline-none after:absolute after:inset-0">
-            {event.title}
-          </Link>
-        </h3>
+        <div className="flex min-w-0 flex-col">
+          <h3 className={cn("text-header-sm", over && "text-muted-foreground")}>
+            <Link href={`/events/${event.id}`} className="outline-none after:absolute after:inset-0">
+              {event.title}
+            </Link>
+          </h3>
+          {/* Figma's registered cards name the host under the title ("Literary Lovers Society"). */}
+          {event.host_name && (
+            <p className={cn("truncate text-body-sm text-muted-foreground", over && "text-tertiary-foreground")}>
+              {event.host_name}
+            </p>
+          )}
+        </div>
         <LocationPill location={event.location} className={cn(over && "bg-transparent text-muted-foreground")} />
         <div className="flex flex-wrap items-center justify-end gap-2">
           {event.category && <StatusChip className="mr-auto">{event.category}</StatusChip>}

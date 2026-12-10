@@ -1,6 +1,7 @@
 // Which events the volunteer Events page lists, and in what order. Pure, so it
 // can be tested and shared by the server page and client components.
 import type { Event } from "@/lib/adapters/types"
+import { publicFileUrl } from "@/lib/storage"
 
 import { deriveEventState } from "./eventState"
 
@@ -46,4 +47,19 @@ export function calendarEvents(events: Event[], now: number, registeredEventIds:
     }
     return true
   })
+}
+
+/** The event's cover image (public bucket event-covers), or null for the placeholder tile. */
+export function eventCoverUrl(event: Pick<Event, "cover_image_path">): string | null {
+  return publicFileUrl("event-covers", event.cover_image_path)
+}
+
+/**
+ * True when signing up is still possible for a volunteer: registration is
+ * open, or the event is full but keeps a waitlist (the sign-up then waits for
+ * staff; the database decides, see route_registration).
+ */
+export function canSignUp(event: Event, now: number): boolean {
+  const { registration } = deriveEventState(event, now)
+  return registration === "open" || (registration === "full" && event.waitlist_enabled)
 }

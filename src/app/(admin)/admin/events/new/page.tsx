@@ -3,15 +3,18 @@ import { Suspense } from "react"
 import { Breadcrumbs } from "@/components/common/data-display"
 import { LoadingState } from "@/components/common/states"
 import { requireRole } from "@/features/auth"
-import { EventForm, getEventCategories } from "@/features/events"
+import { EventForm, getEventCategories, getRegistrationQuestions } from "@/features/events"
 
 async function NewEvent() {
   // Pages render alongside the layout, so the layout's check doesn't gate this fetch.
   await requireRole(["admin", "manager"])
 
-  // Suggestions only; the form works without them.
-  const categories = await getEventCategories()
-  return <EventForm categories={categories.ok ? categories.data : []} />
+  // Suggestions and the organization's own questions, shown read-only; the form works without them.
+  const [categories, questions] = await Promise.all([getEventCategories(), getRegistrationQuestions()])
+  if (!questions.ok) console.error("Failed to load registration questions", questions.error)
+  return (
+    <EventForm categories={categories.ok ? categories.data : []} questions={questions.ok ? questions.data : undefined} />
+  )
 }
 
 // Figma `1284:73644` names the page in the top bar and has no heading in the content: the
