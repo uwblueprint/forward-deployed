@@ -43,7 +43,7 @@ export function ApplicationDetail({
   const showApplicants = applicants !== undefined && now !== undefined
 
   return (
-    <div className={showApplicants ? "grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]" : undefined}>
+    <div className={showApplicants ? "grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]" : undefined}>
       <div className="flex min-w-0 flex-col gap-6">
         <PageHeader
           breadcrumbs={[
