@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { isGoogleSignInAvailable } from "../utils/googleAvailability";
 
 const GOOGLE_ERROR = "Couldn't start Google sign-in. Try again.";
+const GOOGLE_OFF = "Google sign-in isn't set up here. Use your email instead.";
 
 export function GoogleAuthButton({ next }: { next?: string }) {
   const [pending, setPending] = useState(false);
@@ -15,6 +17,12 @@ export function GoogleAuthButton({ next }: { next?: string }) {
     setError(null);
 
     try {
+      if (!(await isGoogleSignInAvailable())) {
+        setError(GOOGLE_OFF);
+        setPending(false);
+        return;
+      }
+
       const supabase = createBrowserSupabaseClient();
       const callbackUrl = `${window.location.origin}/auth/callback`;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
