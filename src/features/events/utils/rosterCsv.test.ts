@@ -24,6 +24,11 @@ describe("registrationStatusLabel", () => {
     expect(registrationStatusLabel(registration({ attendance_status: "no_show" }))).toBe("No Show")
     expect(registrationStatusLabel(registration({ status: "cancelled", attendance_status: "attended" }))).toBe("Cancelled")
   })
+
+  it("names sign-ups waiting for review and rejected ones", () => {
+    expect(registrationStatusLabel(registration({ status: "pending" }))).toBe("Pending review")
+    expect(registrationStatusLabel(registration({ status: "rejected" }))).toBe("Rejected")
+  })
 })
 
 describe("rosterCsv", () => {

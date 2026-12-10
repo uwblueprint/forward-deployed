@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { CustomField } from "@/lib/customFieldAnswers"
 
+import { toast } from "@/components/ui/toast"
+
 import { cancelRegistrationAction, registerForEventAction } from "../api/actions"
 import type { EventDetails } from "../api/eventDetails"
 import { EventDetail } from "./EventDetail"
@@ -20,6 +22,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mockRefresh, replace: vi.fn(), push: vi.fn(), back: vi.fn() }),
 }))
 
+vi.mock("@/components/ui/toast", () => {
+  const toast = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() })
+  return { toast }
+})
+const mockToast = vi.mocked(toast)
+
 const mockRegister = vi.mocked(registerForEventAction)
 const mockCancel = vi.mocked(cancelRegistrationAction)
 
@@ -28,9 +36,11 @@ function question(overrides: Partial<CustomField>): CustomField {
     id: "q1",
     organization_id: "org-1",
     entity_type: "registration",
+    event_id: null,
     field_name: "Why do you want to join?",
     field_type: "textarea",
     required: true,
+    description: null,
     options: [],
     position: 0,
     created_at: "2026-01-01T00:00:00.000Z",
@@ -58,11 +68,14 @@ function renderDetail(overrides: Partial<EventDetails> = {}) {
 }
 
 const registerButton = () => screen.getByRole("button", { name: /^Register/ })
+const submitButton = () => screen.getByRole("button", { name: /^Submit/ })
 
 beforeEach(() => {
   mockRegister.mockReset()
   mockCancel.mockReset()
   mockRefresh.mockReset()
+  mockToast.mockReset()
+  mockToast.success.mockReset()
 })
 
 describe("EventDetail", () => {
@@ -86,10 +99,21 @@ describe("EventDetail", () => {
     await user.click(registerButton())
 
     expect(mockRegister).toHaveBeenCalledWith(testEvent().id, {})
-    expect(await screen.findByText("You're registered! We'll see you there.")).toBeInTheDocument()
+    // Step 3 (Figma "Registration complete"): the banner, the chip, cancel, and a toast.
+    expect(await screen.findByText("Your spot is secured!")).toBeInTheDocument()
     expect(screen.getByText("Registered")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Cancel registration" })).toBeInTheDocument()
+    expect(mockToast.success).toHaveBeenCalledWith("Submission success!", {
+      description: "You're registered for Community Food Pantry Sort.",
+    })
     expect(mockRefresh).toHaveBeenCalled()
+  })
+
+  it("shows the secured banner to a volunteer who is already registered", () => {
+    renderDetail({ registration: { id: "reg-1", status: "registered" } })
+
+    expect(screen.getByText("Your spot is secured!")).toBeInTheDocument()
+    expect(screen.getByText("Registered")).toBeInTheDocument()
   })
 
   it("shows the custom questions before registering and submits the answers", async () => {
@@ -107,7 +131,8 @@ describe("EventDetail", () => {
     await user.type(screen.getByLabelText(/Why do you want to join\?/), "To help out")
     await user.click(screen.getByRole("combobox", { name: /Shirt size/ }))
     await user.click(await screen.findByRole("option", { name: "M" }))
-    await user.click(registerButton())
+    expect(screen.queryByRole("button", { name: /^Register/ })).not.toBeInTheDocument()
+    await user.click(submitButton())
 
     expect(mockRegister).toHaveBeenCalledWith(testEvent().id, { q1: "To help out", q2: "M" })
     expect(await screen.findByText("Registered")).toBeInTheDocument()
@@ -118,7 +143,7 @@ describe("EventDetail", () => {
     renderDetail({ questions })
 
     await user.click(registerButton())
-    await user.click(registerButton())
+    await user.click(submitButton())
 
     expect(mockRegister).not.toHaveBeenCalled()
     expect(screen.getByText("Why do you want to join? is required")).toBeInTheDocument()
@@ -161,7 +186,7 @@ describe("EventDetail", () => {
 
   it("announces feedback through a live region that's always mounted", async () => {
     const user = userEvent.setup()
-    mockRegister.mockResolvedValue({ ok: true, data: { id: "reg-1" } })
+    mockRegister.mockResolvedValue({ ok: false, error: { type: "full" } })
     const { container } = renderDetail()
 
     const live = container.querySelector('[aria-live="polite"]')
@@ -170,9 +195,9 @@ describe("EventDetail", () => {
 
     await user.click(registerButton())
 
-    expect(await screen.findByText("You're registered! We'll see you there.")).toBeInTheDocument()
+    expect(await screen.findByText("Sorry, this event just filled up.")).toBeInTheDocument()
     expect(container.querySelector('[aria-live="polite"]')).toBe(live)
-    expect(live).toHaveTextContent("You're registered! We'll see you there.")
+    expect(live).toHaveTextContent("Sorry, this event just filled up.")
   })
 
   it("re-registers after a cancellation without asking the questions again", async () => {
@@ -187,16 +212,59 @@ describe("EventDetail", () => {
     expect(await screen.findByRole("button", { name: "Cancel registration" })).toBeInTheDocument()
   })
 
-  it.each([
-    ["cancelled", "Cancelled", "This event was cancelled."],
-    ["completed", "Completed", "This event has ended."],
-  ] as const)("shows a %s event's state with no register or cancel actions", (status, chip, notice) => {
-    renderDetail({ event: testEvent({ status }), registration: { id: "reg-1", status: "registered" } })
+  it("shows a cancelled event's state with no register or cancel actions", () => {
+    renderDetail({ event: testEvent({ status: "cancelled" }), registration: { id: "reg-1", status: "registered" } })
 
-    expect(screen.getByText(chip)).toBeInTheDocument()
-    expect(screen.getByText(notice)).toBeInTheDocument()
+    expect(screen.getByText("Cancelled")).toBeInTheDocument()
+    expect(screen.getByText("This event was cancelled.")).toBeInTheDocument()
     expect(screen.queryByText("Registered")).not.toBeInTheDocument()
+    expect(screen.queryByText("Your spot is secured!")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Register|Cancel registration/ })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["a staff-completed", { status: "completed" as const }],
+    ["an ended", { starts_at: "2026-11-01T22:00:00.000Z", ends_at: "2026-11-02T00:00:00.000Z" }],
+  ])("shows %s event as completed, with no register or cancel actions", (_kind, overrides) => {
+    renderDetail({ event: testEvent(overrides), registration: { id: "reg-1", status: "registered" } })
+
+    expect(screen.getByText("Completed")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "This event is completed" })).toBeDisabled()
+    expect(screen.queryByText("Your spot is secured!")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Register|Cancel registration/ })).not.toBeInTheDocument()
+  })
+
+  it("says Attended on a completed event the volunteer attended", () => {
+    renderDetail({
+      event: testEvent({ status: "completed" }),
+      registration: { id: "reg-1", status: "registered", attendance_status: "attended" },
+    })
+
+    expect(screen.getByText("Attended")).toBeInTheDocument()
+    expect(screen.queryByText("Completed")).not.toBeInTheDocument()
+  })
+
+  it("says a full event is fully registered", () => {
+    renderDetail({ event: testEvent({ capacity: 7 }) })
+
+    expect(screen.getByText("Event is fully registered")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Event full" })).toBeDisabled()
+  })
+
+  it("offers Read more on a long description and toggles it", async () => {
+    const user = userEvent.setup()
+    renderDetail({ event: testEvent({ description: "Sort and pack donated groceries. ".repeat(8).trim() }) })
+
+    const toggle = screen.getByRole("button", { name: "Read more" })
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    await user.click(toggle)
+    expect(screen.getByRole("button", { name: "Read less" })).toHaveAttribute("aria-expanded", "true")
+  })
+
+  it("has no Read more on a short description", () => {
+    renderDetail()
+
+    expect(screen.queryByRole("button", { name: "Read more" })).not.toBeInTheDocument()
   })
 
   it("explains a full event and refreshes the counts", async () => {
@@ -231,7 +299,7 @@ describe("EventDetail", () => {
 
     await user.click(registerButton())
     await user.type(screen.getByLabelText(/Why do you want to join\?/), "Because")
-    await user.click(registerButton())
+    await user.click(submitButton())
 
     expect(await screen.findByText("Why do you want to join? has an invalid value")).toBeInTheDocument()
     expect(screen.getByText("Check your answers and try again.")).toBeInTheDocument()
@@ -251,8 +319,12 @@ describe("EventDetail", () => {
     await user.click(within(dialog).getByRole("button", { name: "Cancel registration" }))
 
     expect(mockCancel).toHaveBeenCalledWith("reg-1")
-    expect(await screen.findByText("Your registration was cancelled.")).toBeInTheDocument()
-    expect(registerButton()).toBeEnabled()
+    expect(await screen.findByRole("button", { name: /^Register/ })).toBeEnabled()
+    expect(mockToast).toHaveBeenCalledWith({
+      title: "Registration cancelled",
+      description: "You gave up your spot at Community Food Pantry Sort.",
+    })
+    expect(screen.queryByText("Your spot is secured!")).not.toBeInTheDocument()
   })
 
   it("keeps the registration when the volunteer backs out of the confirmation", async () => {

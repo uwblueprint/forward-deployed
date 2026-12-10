@@ -26,16 +26,24 @@ async function VolunteerAccount() {
 // Server component: route-level auth checks belong here, not inside VolunteerShell.
 // Loading, error, and not-found UI for every volunteer page lives beside this file
 // (loading.tsx, error.tsx, not-found.tsx) and renders inside the shell.
+// `settings` is the @settings slot: /profile opened from inside the app renders
+// there as the Figma Settings modal, over the current page (an intercepted
+// route). A direct visit or refresh renders the standalone profile page instead.
 export default function VolunteerLayout({
   children,
+  settings,
 }: {
   children: React.ReactNode;
+  settings: React.ReactNode;
 }) {
   return (
     // loading.tsx sits inside this layout, so it cannot cover the auth check itself.
     <Suspense fallback={<LoadingState />}>
       <RequireRole>
-        <VolunteerShell account={<VolunteerAccount />}>{children}</VolunteerShell>
+        <VolunteerShell account={<VolunteerAccount />}>
+          {children}
+          {settings}
+        </VolunteerShell>
       </RequireRole>
     </Suspense>
   );

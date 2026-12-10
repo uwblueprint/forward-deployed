@@ -64,11 +64,13 @@ export interface MyEvents {
   upcoming: Event[]
   completed: Event[]
   cancelled: Event[]
+  /** Events in upcoming or completed where staff marked the caller attended. */
+  attended: string[]
 }
 
 // registration_count is a computed column, so it has to be asked for by name
 // (see src/lib/adapters/supabase/index.ts).
-const EVENT_COLUMNS = "*, registration_count"
+const EVENT_COLUMNS = "*, registration_count, pending_count"
 
 function isAvailable(event: Event, now: number): boolean {
   return deriveEventState(event, now).registration === "open"
@@ -180,7 +182,8 @@ export async function getEvents(filters: StaffEventFilters = {}): Promise<EventQ
  * Bucketing: the volunteer's own cancellation always wins ("cancelled"),
  * then the event's own status - an event the organizer cancelled also
  * counts as "cancelled" even if the volunteer never cancelled their spot.
- * Everything else still published is "upcoming."
+ * Every other held spot ("registered") is "completed" once staff complete the
+ * event and "upcoming" before that; `attended` lists the ones staff marked attended.
  */
 export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
   const { supabase, user } = await getSession()
@@ -204,17 +207,17 @@ export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
 
   const { data: registrations, error: registrationsError } = await supabase
     .from("registrations")
-    .select("status, event_id")
+    .select("status, event_id, attendance_status")
     .eq("volunteer_id", volunteer.id)
 
   if (registrationsError) {
     return { ok: false, error: backendError("events/events", registrationsError) }
   }
   if (!registrations || registrations.length === 0) {
-    return { ok: true, data: { upcoming: [], completed: [], cancelled: [] } }
+    return { ok: true, data: { upcoming: [], completed: [], cancelled: [], attended: [] } }
   }
 
-  const registrationByEventId = new Map(registrations.map((r) => [r.event_id, r.status]))
+  const registrationByEventId = new Map(registrations.map((r) => [r.event_id, r]))
 
   const { data: events, error: eventsError } = await supabase
     .from("events")
@@ -226,12 +229,17 @@ export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
     return { ok: false, error: backendError("events/events", eventsError) }
   }
 
-  const result: MyEvents = { upcoming: [], completed: [], cancelled: [] }
+  const result: MyEvents = { upcoming: [], completed: [], cancelled: [], attended: [] }
   for (const event of events ?? []) {
-    const registrationStatus = registrationByEventId.get(event.id)
-    if (registrationStatus === "cancelled" || event.status === "cancelled") {
+    const registration = registrationByEventId.get(event.id)
+    if (registration?.status === "cancelled" || event.status === "cancelled") {
       result.cancelled.push(event)
-    } else if (event.status === "completed") {
+      continue
+    }
+    // Only a held spot counts; any other status is not a registration the volunteer can rely on.
+    if (registration?.status !== "registered") continue
+    if (registration.attendance_status === "attended") result.attended.push(event.id)
+    if (event.status === "completed") {
       result.completed.push(event)
     } else {
       result.upcoming.push(event)

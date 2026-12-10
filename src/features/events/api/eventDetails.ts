@@ -25,6 +25,8 @@ export type EventDetailsResult<T> = Result<T, EventDetailsError>
 export interface MyRegistration {
   id: string
   status: Enums<"registration_status">
+  /** "attended" or "no_show" once staff record it; absent right after registering. */
+  attendance_status?: string | null
 }
 
 export interface EventDetails {
@@ -41,7 +43,7 @@ export interface EventDetails {
 
 // registration_count is a computed column, so it has to be asked for by name
 // (same as events.ts).
-const EVENT_COLUMNS = "*, registration_count"
+const EVENT_COLUMNS = "*, registration_count, pending_count"
 
 async function myVolunteer(supabase: SupabaseClient<Database>, userId: string) {
   return supabase.from("volunteers").select("id, status").eq("user_id", userId).maybeSingle()
@@ -110,7 +112,7 @@ export async function getEventDetails(eventId: string): Promise<EventDetailsResu
   if (volunteer) {
     const { data, error } = await supabase
       .from("registrations")
-      .select("id, status")
+      .select("id, status, attendance_status")
       .eq("event_id", eventId)
       .eq("volunteer_id", volunteer.id)
       .maybeSingle()

@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation"
 
 import { ErrorState } from "@/components/common/states"
-import { EventDetail, getEventDetailsAction } from "@/features/events"
+import { ModalBody } from "@/components/ui/dialog"
+import { EventDetail, EventModalHeader, getEventDetailsAction } from "@/features/events"
 
 const ERRORS = {
   "not-found": { title: "Event not found", message: "This event doesn't exist or is no longer available." },
@@ -30,10 +31,14 @@ export async function EventDetailContent({
   if (!result.ok && result.error.type === "not-found" && variant === "page") notFound()
   if (!result.ok) {
     const { title, message } = ERRORS[result.error.type]
+    const error = <ErrorState title={title} description={message} />
+    if (variant === "page") return <div className="p-6">{error}</div>
+    // The dialog keeps its heading and close button.
     return (
-      <div className="p-6">
-        <ErrorState title={title} description={message} />
-      </div>
+      <>
+        <EventModalHeader title={title} />
+        <ModalBody>{error}</ModalBody>
+      </>
     )
   }
 
@@ -41,5 +46,5 @@ export async function EventDetailContent({
   // request-bound query gives one "now" that the client then reuses.
   // eslint-disable-next-line react-hooks/purity -- see above
   const now = Date.now()
-  return <EventDetail {...result.data} now={now} headingLevel={variant === "page" ? 1 : 2} />
+  return <EventDetail {...result.data} now={now} variant={variant} />
 }

@@ -7,7 +7,7 @@ import { getEventDetails, getMyVolunteerStatus } from "./eventDetails"
 import type { EventDetails, EventDetailsResult, VolunteerStatusResult } from "./eventDetails"
 import { changeEventStatus } from "./eventLifecycle"
 import type { EventTransitionResult } from "./eventLifecycle"
-import { getEventRegistrations, setAttendance } from "./eventRegistrations"
+import { getEventRegistrations, setAttendance, setAttendanceBulk } from "./eventRegistrations"
 import type {
   AttendanceStatus,
   EventRegistration,
@@ -20,6 +20,8 @@ import { createEvent, updateEvent } from "./manageEvents"
 import type { EventMutationResult } from "./manageEvents"
 import { cancelRegistration, registerForEvent } from "./registrations"
 import type { EventCancellationResult, EventRegistrationResult } from "./registrations"
+import { addVolunteerToEvent, getVolunteersToAdd } from "./staffRegistrations"
+import type { AddVolunteerOptions, AddVolunteerResult } from "./staffRegistrations"
 import { getVolunteerHome, type VolunteerHome, type VolunteerHomeResult } from "./volunteerHome"
 
 /**
@@ -94,4 +96,24 @@ export async function setAttendanceAction(
 
 export async function getVolunteerHomeAction(): Promise<VolunteerHomeResult<VolunteerHome>> {
   return getVolunteerHome()
+}
+
+export async function setAttendanceBulkAction(
+  eventId: string,
+  registrationIds: string[],
+  attendance: AttendanceStatus
+): Promise<EventRegistrationsResult<{ updated: number }>> {
+  return setAttendanceBulk(eventId, registrationIds, attendance)
+}
+
+export async function getVolunteersToAddAction(eventId: string): Promise<AddVolunteerResult<AddVolunteerOptions>> {
+  return getVolunteersToAdd(eventId)
+}
+
+export async function addVolunteerToEventAction(
+  eventId: string,
+  volunteerId: string,
+  responses: unknown = {}
+): Promise<AddVolunteerResult<{ id: string }>> {
+  return addVolunteerToEvent(eventId, volunteerId, responses)
 }

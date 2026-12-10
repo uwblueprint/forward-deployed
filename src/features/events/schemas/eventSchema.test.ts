@@ -5,6 +5,7 @@ import { eventSchema, eventUpdateSchema } from "./eventSchema"
 
 const valid = {
   title: "Saturday sorting shift",
+  location: "Eastside Community Hub",
   starts_at: "2026-12-05T14:00:00.000Z",
   ends_at: "2026-12-05T17:00:00.000Z",
 }
@@ -20,7 +21,6 @@ describe("eventSchema", () => {
       ...valid,
       description: null,
       category: null,
-      location: null,
       requirements: null,
       capacity: null,
       registration_deadline: null,
@@ -28,13 +28,18 @@ describe("eventSchema", () => {
   })
 
   it("trims text and stores blank optional text as null", () => {
-    const parsed = eventSchema.parse({ ...valid, title: "  Cleanup  ", location: "   " })
+    const parsed = eventSchema.parse({ ...valid, title: "  Cleanup  ", description: "   " })
     expect(parsed.title).toBe("Cleanup")
-    expect(parsed.location).toBeNull()
+    expect(parsed.description).toBeNull()
   })
 
   it("requires a title", () => {
     expect(fieldErrors({ ...valid, title: "   " })).toHaveProperty("title")
+  })
+
+  it("requires a location", () => {
+    expect(fieldErrors({ ...valid, location: "   " })).toEqual({ location: ["Enter a location"] })
+    expect(fieldErrors({ ...valid, location: undefined })).toHaveProperty("location")
   })
 
   it("requires the end to be after the start", () => {

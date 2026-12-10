@@ -178,7 +178,7 @@ describe("getMyEvents", () => {
 
     await expect(getMyEvents()).resolves.toEqual({
       ok: true,
-      data: { upcoming: [], completed: [], cancelled: [] },
+      data: { upcoming: [], completed: [], cancelled: [], attended: [] },
     })
   })
 
@@ -249,5 +249,34 @@ describe("getMyEvents", () => {
     if (result.ok) {
       expect(result.data.upcoming).toHaveLength(1)
     }
+  })
+
+  it("lists the events the volunteer attended", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1" }, error: null })
+    mockRegistrationsEq.mockResolvedValue({
+      data: [{ status: "registered", event_id: "event-1", attendance_status: "attended" }],
+      error: null,
+    })
+    mockEventsQuery.resolved = { data: [event({ status: "completed" })], error: null }
+
+    const result = await getMyEvents()
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.completed).toHaveLength(1)
+      expect(result.data.attended).toEqual(["event-1"])
+    }
+  })
+
+  it("leaves out a registration that isn't confirmed", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1" }, error: null })
+    mockRegistrationsEq.mockResolvedValue({ data: [{ status: "pending", event_id: "event-1" }], error: null })
+    mockEventsQuery.resolved = { data: [event({ status: "published" })], error: null }
+
+    const result = await getMyEvents()
+
+    expect(result).toEqual({ ok: true, data: { upcoming: [], completed: [], cancelled: [], attended: [] } })
   })
 })

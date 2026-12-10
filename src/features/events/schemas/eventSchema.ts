@@ -13,13 +13,15 @@ const timestamp = z.iso.datetime({ offset: true })
 
 /**
  * The event fields staff can set. Status is left out: lifecycle transitions
- * have their own rules (FOR-80), so new events start as drafts.
+ * have their own rules (FOR-80), so new events start as drafts. Location is
+ * required, as in the Figma create form; the column stays nullable, so older
+ * events without one still read as "Location to be announced".
  */
 export const eventFieldsSchema = z.object({
   title: z.string().trim().min(1, "Enter a title").max(200),
   description: optionalText(5000),
   category: optionalText(100),
-  location: optionalText(500),
+  location: z.string().trim().min(1, "Enter a location").max(500),
   requirements: optionalText(2000),
   starts_at: timestamp,
   ends_at: timestamp,

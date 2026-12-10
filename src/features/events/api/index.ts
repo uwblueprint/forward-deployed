@@ -1,4 +1,5 @@
 export {
+  addVolunteerToEventAction,
   cancelRegistrationAction,
   changeEventStatusAction,
   createEventAction,
@@ -9,8 +10,10 @@ export {
   getMyVolunteerStatusAction,
   getOpportunitiesAction,
   getVolunteerHomeAction,
+  getVolunteersToAddAction,
   registerForEventAction,
   setAttendanceAction,
+  setAttendanceBulkAction,
   updateEventAction,
 } from "./actions"
 export type {
@@ -43,3 +46,4 @@ export { getEventCategories, getStaffEvent } from "./staffEvent"
 export type { StaffEventError, StaffEventResult } from "./staffEvent"
 export type { EventCancellationError, EventCancellationResult, EventRegistrationError, EventRegistrationResult } from "./registrations"
 export type { VolunteerHome, VolunteerHomeError, VolunteerHomeResult } from "./volunteerHome"
+export type { AddVolunteerError, AddVolunteerOptions, AddVolunteerResult, VolunteerOption } from "./staffRegistrations"

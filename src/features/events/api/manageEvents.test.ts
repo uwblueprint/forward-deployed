@@ -23,6 +23,7 @@ import { createEvent, updateEvent } from "./manageEvents"
 const ORG = "org-1"
 const valid = {
   title: "Saturday sorting shift",
+  location: "Eastside Community Hub",
   starts_at: "2026-12-05T14:00:00.000Z",
   ends_at: "2026-12-05T17:00:00.000Z",
   capacity: 20,
@@ -63,7 +64,6 @@ describe("createEvent", () => {
       ...valid,
       description: null,
       category: null,
-      location: null,
       requirements: null,
       registration_deadline: null,
       organization_id: ORG,

@@ -52,7 +52,7 @@ describe("getStaffEvent", () => {
 
     expect(await getStaffEvent(draft.id)).toEqual({ ok: true, data: draft })
     const [query] = db.find("events.select")
-    expect(argsOf(query, "select")).toEqual(["*, registration_count"])
+    expect(argsOf(query, "select")).toEqual(["*, registration_count, pending_count"])
     expect(argsOf(query, "eq")).toEqual(["id", draft.id])
   })
 

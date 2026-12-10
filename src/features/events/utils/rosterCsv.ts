@@ -9,6 +9,8 @@ const dateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: EVENT_TIME_ZONE 
 /** What the roster and its export call a sign-up's state. */
 export function registrationStatusLabel(registration: Pick<EventRegistration, "status" | "attendance_status">): string {
   if (registration.status === "cancelled") return "Cancelled"
+  if (registration.status === "pending") return "Pending review"
+  if (registration.status === "rejected") return "Rejected"
   if (registration.attendance_status === "attended") return "Attended"
   if (registration.attendance_status === "no_show") return "No Show"
   return "Registered"

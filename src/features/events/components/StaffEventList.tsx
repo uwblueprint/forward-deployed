@@ -8,7 +8,7 @@ import { DataTable, type DataTableColumnDef } from "@/components/common/data-tab
 import type { Event } from "@/lib/adapters/types"
 import { formatDate } from "@/lib/format"
 
-import { formatEventTimeRange } from "../utils/formatEvent"
+import { formatCompactTimeRange } from "../utils/formatStaffEvent"
 import { StaffEventStatusChip, staffEventStatus } from "./StaffEventStatusChip"
 
 export type StaffEventListProps = {
@@ -42,7 +42,7 @@ function columnsFor(now: number): DataTableColumnDef<Event>[] {
       cell: ({ row }) => (
         <span className="flex flex-col">
           {formatDate(row.original.starts_at)}
-          <span className="text-caption-md text-muted-foreground">{formatEventTimeRange(row.original)}</span>
+          <span className="text-caption-md text-muted-foreground">{formatCompactTimeRange(row.original)}</span>
         </span>
       ),
     },

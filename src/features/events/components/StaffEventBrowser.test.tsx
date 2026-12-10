@@ -66,7 +66,27 @@ describe("StaffEventBrowser", () => {
 
     await user.clear(search)
     await user.type(search, "zzz")
-    expect(screen.getByText("No events match “zzz”.")).toBeInTheDocument()
+    expect(screen.getByText("No events match “zzz”")).toBeInTheDocument()
+    expect(screen.getByText("Try another title, place or category.")).toBeInTheDocument()
+  })
+
+  it("opens on the tab the address asks for and keeps the address in step", async () => {
+    const user = userEvent.setup()
+    window.history.replaceState(null, "", "/admin/events?view=past")
+    render(<StaffEventBrowser events={events} now={NOW} initialTab="past" />)
+    expect(screen.getByRole("tab", { name: "Past Events" })).toHaveAttribute("aria-selected", "true")
+    expect(screen.getByRole("article", { name: "Fall Cleanup" })).toBeInTheDocument()
+
+    await user.click(screen.getByRole("tab", { name: "Upcoming Events" }))
+    expect(new URL(window.location.href).searchParams.get("view")).toBe("upcoming")
+    expect(screen.getByRole("article", { name: "Pantry Sort" })).toBeInTheDocument()
+  })
+
+  it("says when a tab has no events", async () => {
+    const user = userEvent.setup()
+    render(<StaffEventBrowser events={[events[0]]} now={NOW} />)
+    await user.click(screen.getByRole("tab", { name: "Past Events" }))
+    expect(screen.getByText("No past events")).toBeInTheDocument()
   })
 
   it("switches to the list view", async () => {

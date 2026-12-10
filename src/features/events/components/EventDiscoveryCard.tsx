@@ -1,11 +1,12 @@
 import Link from "next/link"
-import { MapPinIcon } from "lucide-react"
+
+import { LocationPill, StatusChip } from "@/components/common/data-display"
+import type { Event } from "@/lib/adapters/types"
 import { cn } from "@/lib/utils"
 
-import type { Event } from "@/lib/adapters/types"
-
-import { deriveEventState } from "../utils/eventState"
-import { formatEventDay, formatEventTimeRange } from "../utils/formatEvent"
+import { formatEventDay } from "../utils/formatEvent"
+import { formatCompactTimeRange } from "../utils/formatStaffEvent"
+import { isEventOver } from "../utils/volunteerEvents"
 import { EventStatusChip, eventChip } from "./EventStatusChip"
 import { EventThumbnail } from "./EventThumbnail"
 
@@ -14,41 +15,61 @@ interface EventDiscoveryCardProps {
   /** False for a pending/rejected volunteer or one with no profile: they can browse but not register. */
   eligible: boolean
   now: number
+  /** The volunteer holds a spot at this event. */
+  registered?: boolean
+  /** Staff marked the volunteer attended. */
+  attended?: boolean
+  /** The volunteer cancelled their own registration (Your Registered Events, Cancelled). */
+  withdrawn?: boolean
 }
 
-/** Figma "Event-discovery-card". Links to /events/[id], which opens as a modal over the list. */
-export function EventDiscoveryCard({ event, eligible, now }: EventDiscoveryCardProps) {
-  const { registration } = deriveEventState(event, now)
-  const chip = eventChip(event, registration, { eligible })
-  const dimmed = registration !== "open"
+/**
+ * Figma "Event-discovery-card" (Event open / Event completed, Desktop and Mobile).
+ * The title links to /events/[id], which opens as a modal over the list; the link
+ * covers the card, and the map button sits above it. On a phone the date line runs
+ * across the top and the card is edge to edge; from sm up the image sits on the left.
+ */
+export function EventDiscoveryCard({
+  event,
+  eligible,
+  now,
+  registered = false,
+  attended = false,
+  withdrawn = false,
+}: EventDiscoveryCardProps) {
+  const chip = eventChip(event, now, { eligible, registered, attended, withdrawn })
+  const over = isEventOver(event, now)
 
   return (
-    <Link
-      href={`/events/${event.id}`}
+    <article
+      data-over={over || undefined}
       className={cn(
-        "group flex gap-4 rounded-xl border bg-card p-3 text-card-foreground transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50",
-        dimmed && "bg-muted/40"
+        "relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 bg-card p-4 text-card-foreground transition-colors hover:bg-accent has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50 sm:rounded-xl sm:border",
+        over && "bg-muted hover:bg-muted"
       )}
     >
-      <EventThumbnail className="hidden sm:flex" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-caption-md text-muted-foreground">
-          <span className="text-foreground">{formatEventDay(event)}</span> {formatEventTimeRange(event)}
-        </p>
-        <h3 className={cn("truncate text-header-sm", dimmed && "text-muted-foreground")}>{event.title}</h3>
-        <p className="flex min-w-0 items-center gap-2 rounded-lg bg-muted px-2 text-caption-md text-muted-foreground">
-          <MapPinIcon aria-hidden className="size-4 shrink-0" />
-          <span className="truncate">{event.location ?? "Location to be announced"}</span>
-        </p>
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          {event.category ? (
-            <span className="text-caption-sm text-muted-foreground">{event.category}</span>
-          ) : (
-            <span />
-          )}
-          <EventStatusChip chip={chip} />
+      <p
+        className={cn(
+          "col-span-2 text-body-sm text-muted-foreground sm:col-span-1 sm:col-start-2",
+          over && "text-tertiary-foreground"
+        )}
+      >
+        <span className={cn("text-foreground", over && "text-muted-foreground")}>{formatEventDay(event)}</span>{" "}
+        {formatCompactTimeRange(event)}
+      </p>
+      <EventThumbnail className={cn("row-start-2 sm:row-span-2 sm:row-start-1 sm:size-32", over && "opacity-60")} />
+      <div className="col-start-2 row-start-2 flex min-w-0 flex-col gap-2">
+        <h3 className={cn("text-header-sm", over && "text-muted-foreground")}>
+          <Link href={`/events/${event.id}`} className="outline-none after:absolute after:inset-0">
+            {event.title}
+          </Link>
+        </h3>
+        <LocationPill location={event.location} className={cn(over && "bg-transparent text-muted-foreground")} />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {event.category && <StatusChip className="mr-auto">{event.category}</StatusChip>}
+          <EventStatusChip chip={chip} bare={chip.kind === "completed"} />
         </div>
       </div>
-    </Link>
+    </article>
   )
 }

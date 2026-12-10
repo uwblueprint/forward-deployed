@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
-import { testEvent } from "./testEvent"
+import { NOW, testEvent } from "./testEvent"
 import { DiscoverEventCard, ImpactCard, RegisteredEventList } from "./VolunteerHome"
 
 describe("RegisteredEventList", () => {
@@ -34,17 +34,25 @@ describe("ImpactCard", () => {
 
     expect(screen.getByText("Volunteer hours").nextElementSibling).toHaveTextContent("2.3")
     expect(screen.getByText("Events completed").nextElementSibling).toHaveTextContent("3")
-    expect(screen.getByRole("link", { name: "Profile settings" })).toHaveAttribute("href", "/profile")
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/profile")
   })
 })
 
 describe("DiscoverEventCard", () => {
   it("shows the spots left, and no chip without a capacity", () => {
-    const { rerender } = render(<DiscoverEventCard event={testEvent({ id: "e1", capacity: 10, registration_count: 9 })} />)
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/events/e1")
-    expect(screen.getByText("1 Spot")).toBeInTheDocument()
+    const { rerender } = render(
+      <DiscoverEventCard event={testEvent({ id: "e1", capacity: 10, registration_count: 9 })} now={NOW} />
+    )
+    expect(screen.getByRole("link", { name: "Community Food Pantry Sort" })).toHaveAttribute("href", "/events/e1")
+    expect(screen.getByText("1 spot")).toBeInTheDocument()
 
-    rerender(<DiscoverEventCard event={testEvent({ id: "e1", capacity: null })} />)
-    expect(screen.queryByText(/Spot/)).not.toBeInTheDocument()
+    rerender(<DiscoverEventCard event={testEvent({ id: "e1", capacity: null })} now={NOW} />)
+    expect(screen.queryByText(/spot/i)).not.toBeInTheDocument()
+  })
+
+  it("shows no spots chip on a full event", () => {
+    render(<DiscoverEventCard event={testEvent({ capacity: 7 })} now={NOW} />)
+
+    expect(screen.queryByText(/spot/i)).not.toBeInTheDocument()
   })
 })

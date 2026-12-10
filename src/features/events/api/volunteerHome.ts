@@ -23,7 +23,7 @@ export interface VolunteerHome {
 }
 
 // registration_count is a computed column, so it has to be asked for by name.
-const EVENT_COLUMNS = "*, registration_count"
+const EVENT_COLUMNS = "*, registration_count, pending_count"
 const HOUR_MS = 60 * 60 * 1000
 // Open events read for the Discover row. Full ones are dropped afterwards, so read a few extra.
 const DISCOVER_FETCH = 24

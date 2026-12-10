@@ -1,8 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { mockGetUser, mockGetUserRole, mockEventMaybeSingle, mockRegistrations, mockRead, mockUpdate, updateCalls, calls } = vi.hoisted(() => ({
+const {
+  mockGetUser,
+  mockGetUserRole,
+  mockEventMaybeSingle,
+  mockRegistrations,
+  mockRead,
+  mockUpdate,
+  mockBulkUpdate,
+  mockFields,
+  updateCalls,
+  calls,
+} = vi.hoisted(() => ({
   mockRead: vi.fn(),
   mockUpdate: vi.fn(),
+  mockBulkUpdate: vi.fn(),
+  mockFields: vi.fn(),
   updateCalls: [] as [string, unknown[]][],
   mockGetUser: vi.fn(),
   mockGetUserRole: vi.fn(),
@@ -28,13 +41,16 @@ function registrationsQuery() {
   query.update = (...args: unknown[]) => {
     updateCalls.push(["update", args])
     const chain: Record<string, unknown> = {}
-    for (const method of ["eq", "select"]) {
+    for (const method of ["eq", "in", "select"]) {
       chain[method] = (...a: unknown[]) => {
         updateCalls.push([method, a])
         return chain
       }
     }
     chain.maybeSingle = mockUpdate
+    // The bulk update awaits the chain itself.
+    chain.then = (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+      Promise.resolve(mockBulkUpdate()).then(resolve, reject)
     return chain
   }
   return query
@@ -46,6 +62,7 @@ vi.mock("@/lib/supabase/server", () => ({
     from: (table: string) => {
       if (table === "events") return { select: () => ({ eq: () => ({ maybeSingle: mockEventMaybeSingle }) }) }
       if (table === "registrations") return registrationsQuery()
+      if (table === "custom_fields") return { select: () => ({ eq: () => ({ order: () => ({ order: mockFields }) }) }) }
       throw new Error(`unexpected table: ${table}`)
     },
   })),
@@ -53,7 +70,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/features/auth", () => ({ getUserRole: mockGetUserRole }))
 
-import { getEventRegistrations, setAttendance } from "./eventRegistrations"
+import { getEventRegistrations, setAttendance, setAttendanceBulk } from "./eventRegistrations"
 
 const EVENT_ID = "40000000-0000-4000-8000-0000000000a1"
 const rows = [
@@ -62,7 +79,9 @@ const rows = [
     event_id: EVENT_ID,
     status: "registered",
     attendance_status: null,
+    hours: null,
     custom_responses: {},
+    questions: [],
     created_at: "2026-11-01T00:00:00+00:00",
     updated_at: "2026-11-01T00:00:00+00:00",
     volunteer: { id: "v1", status: "approved", user: { first_name: "Maya", last_name: "Chen", email: "maya@example.com" } },
@@ -86,12 +105,28 @@ describe("getEventRegistrations", () => {
       [
         "select",
         [
-          "id, event_id, status, attendance_status, custom_responses, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))",
+          "id, event_id, status, attendance_status, hours, custom_responses, questions, created_at, updated_at, volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))",
         ],
       ],
       ["eq", ["event_id", EVENT_ID]],
       ["order", ["created_at"]],
     ])
+  })
+
+  it("labels answers saved before question snapshots with the current questions", async () => {
+    const current = [{ id: "q1", field_name: "Dietary needs", field_type: "text", options: [], required: false }]
+    const old = { ...rows[0], id: "r2", custom_responses: { q1: "Vegetarian" } }
+    mockRegistrations.mockResolvedValue({ data: [rows[0], old], error: null })
+    mockFields.mockResolvedValue({ data: current, error: null })
+    await expect(getEventRegistrations(EVENT_ID)).resolves.toEqual({
+      ok: true,
+      data: [rows[0], { ...old, questions: current }],
+    })
+  })
+
+  it("doesn't read the questions when every sign-up has its snapshot", async () => {
+    await getEventRegistrations(EVENT_ID)
+    expect(mockFields).not.toHaveBeenCalled()
   })
 
   it("filters by status when asked", async () => {
@@ -172,10 +207,11 @@ describe("setAttendance", () => {
     ])
   })
 
-  it("lets managers correct attendance to no-show", async () => {
+  it("lets managers correct attendance to no-show, dropping any hours set earlier", async () => {
     mockGetUserRole.mockResolvedValue("manager")
     mockUpdate.mockResolvedValue({ data: { ...rows[0], attendance_status: "no_show" }, error: null })
     expect((await setAttendance(REGISTRATION_ID, "no_show")).ok).toBe(true)
+    expect(updateCalls[0]).toEqual(["update", [{ attendance_status: "no_show", hours: null }]])
   })
 
   it.each([["volunteer"], [null]])("forbids a %s caller without writing", async (role) => {
@@ -253,5 +289,73 @@ describe("setAttendance", () => {
     await expect(setAttendance(REGISTRATION_ID, "attended")).resolves.toEqual({ ok: false, error: { type: "forbidden" } })
     mockUpdate.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom" } })
     await expect(setAttendance(REGISTRATION_ID, "attended")).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
+  })
+})
+
+describe("setAttendanceBulk", () => {
+  const IDS = ["50000000-0000-4000-8000-0000000000a1", "50000000-0000-4000-8000-0000000000a2"]
+
+  beforeEach(() => {
+    mockEventMaybeSingle.mockResolvedValue({ data: { id: EVENT_ID, starts_at: "2020-01-01T09:00:00+00:00" }, error: null })
+    mockBulkUpdate.mockResolvedValue({ data: [{ id: IDS[0] }, { id: IDS[1] }], error: null })
+  })
+
+  it("marks registered sign-ups of the event and says how many changed", async () => {
+    await expect(setAttendanceBulk(EVENT_ID, IDS, "attended")).resolves.toEqual({ ok: true, data: { updated: 2 } })
+    expect(updateCalls).toEqual([
+      ["update", [{ attendance_status: "attended" }]],
+      ["eq", ["event_id", EVENT_ID]],
+      ["eq", ["status", "registered"]],
+      ["in", ["id", IDS]],
+      ["select", ["id"]],
+    ])
+  })
+
+  it("drops hours for no-shows and reports skipped (cancelled) sign-ups through the count", async () => {
+    mockBulkUpdate.mockResolvedValue({ data: [{ id: IDS[0] }], error: null })
+    await expect(setAttendanceBulk(EVENT_ID, IDS, "no_show")).resolves.toEqual({ ok: true, data: { updated: 1 } })
+    expect(updateCalls[0]).toEqual(["update", [{ attendance_status: "no_show", hours: null }]])
+  })
+
+  it("validates before reading anything", async () => {
+    for (const [eventId, ids, attendance] of [
+      ["nope", IDS, "attended"],
+      [EVENT_ID, [], "attended"],
+      [EVENT_ID, ["nope"], "attended"],
+      [EVENT_ID, IDS, null],
+    ] as const) {
+      const result = await setAttendanceBulk(eventId, ids as string[], attendance as never)
+      expect(result).toMatchObject({ ok: false, error: { type: "validation" } })
+    }
+    expect(mockGetUser).not.toHaveBeenCalled()
+  })
+
+  it.each([["volunteer"], [null]])("forbids a %s caller without writing", async (role) => {
+    mockGetUserRole.mockResolvedValue(role)
+    await expect(setAttendanceBulk(EVENT_ID, IDS, "attended")).resolves.toEqual({ ok: false, error: { type: "forbidden" } })
+    expect(updateCalls).toEqual([])
+  })
+
+  it("reports a missing event as not found and refuses one that hasn't started", async () => {
+    mockEventMaybeSingle.mockResolvedValueOnce({ data: null, error: null })
+    await expect(setAttendanceBulk(EVENT_ID, IDS, "attended")).resolves.toEqual({ ok: false, error: { type: "not-found" } })
+    mockEventMaybeSingle.mockResolvedValueOnce({ data: { id: EVENT_ID, starts_at: "2099-01-01T09:00:00+00:00" }, error: null })
+    await expect(setAttendanceBulk(EVENT_ID, IDS, "attended")).resolves.toEqual({
+      ok: false,
+      error: { type: "attendance-not-allowed", reason: "event-not-started" },
+    })
+    expect(updateCalls).toEqual([])
+  })
+
+  it("maps database refusals", async () => {
+    mockBulkUpdate.mockResolvedValue({ data: null, error: { code: "42501", message: "denied" } })
+    await expect(setAttendanceBulk(EVENT_ID, IDS, "attended")).resolves.toEqual({ ok: false, error: { type: "forbidden" } })
+    mockBulkUpdate.mockResolvedValue({ data: null, error: { code: "55000", message: "not started" } })
+    await expect(setAttendanceBulk(EVENT_ID, IDS, "attended")).resolves.toEqual({
+      ok: false,
+      error: { type: "attendance-not-allowed", reason: "event-not-started" },
+    })
+    mockBulkUpdate.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom" } })
+    expect(await setAttendanceBulk(EVENT_ID, IDS, "attended")).toMatchObject({ ok: false, error: { type: "backend" } })
   })
 })
