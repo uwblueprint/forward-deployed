@@ -1,29 +1,30 @@
 "use client"
 
 import type { ReactNode } from "react"
-import {
-  ChartColumnIcon,
-  FileTextIcon,
-  LayoutDashboardIcon,
-  PartyPopperIcon,
-  PlusIcon,
-  SettingsIcon,
-  UsersIcon,
-} from "lucide-react"
+import { ChartColumnIcon, HeartHandshakeIcon, HouseIcon, PlusIcon, SettingsIcon, UsersIcon } from "lucide-react"
 
 import { AppShell, type NavItem } from "./AppShell"
 
-export type AdminNavItem = NavItem & {
+export type AdminNavItem = Omit<NavItem, "children"> & {
   // Shown only when the shell's `isAdmin` is true, e.g. settings managers can't open.
   adminOnly?: boolean
+  children?: AdminNavItem[]
 }
 
-// Mirrors the Figma "AppSidebar / Inset" component (Design System [ShadCN], Sidebar page).
+// The newest staff frames (Volunteer CRM, 1622:47458; Design System "Sidebar"): "Pages",
+// with Volunteers holding "All Volunteers" and "Applications". The top bar says "Home".
 export const DEFAULT_ADMIN_NAV_ITEMS: AdminNavItem[] = [
-  { label: "Homepage", href: "/admin/dashboard", icon: LayoutDashboardIcon },
-  { label: "Volunteers", href: "/admin/volunteers", icon: UsersIcon },
-  { label: "Applications", href: "/admin/applications", icon: FileTextIcon },
-  { label: "Events", href: "/admin/events", icon: PartyPopperIcon },
+  { label: "Homepage", title: "Home", href: "/admin/dashboard", icon: HouseIcon },
+  {
+    label: "Volunteers",
+    href: "/admin/volunteers",
+    icon: UsersIcon,
+    children: [
+      { label: "All Volunteers", href: "/admin/volunteers/directory" },
+      { label: "Applications", href: "/admin/applications" },
+    ],
+  },
+  { label: "Events", href: "/admin/events", icon: HeartHandshakeIcon },
   { label: "Reporting & Analytics", href: "/admin/analytics", icon: ChartColumnIcon },
 ]
 
@@ -51,14 +52,18 @@ export function AdminShell({
   ...props
 }: AdminShellProps) {
   const visible = (item: AdminNavItem) => isAdmin || !item.adminOnly
+  const shown = (items: AdminNavItem[]): NavItem[] =>
+    items.filter(visible).map((item) => (item.children ? { ...item, children: shown(item.children) } : item))
+  const all = [...navItems, ...utilityNavItems].flatMap((item) => [item, ...(item.children ?? [])])
+
   return (
     <AppShell
       navLabel="Admin"
-      navItems={navItems.filter(visible)}
-      utilityNavItems={utilityNavItems.filter(visible)}
-      titleOnlyItems={[...navItems, ...utilityNavItems].filter((item) => !visible(item))}
+      navGroupLabel="Pages"
+      navItems={shown(navItems)}
+      utilityNavItems={shown(utilityNavItems)}
+      titleOnlyItems={all.filter((item) => !visible(item))}
       primaryAction={{ label: "Create Event", href: "/admin/events/new", icon: PlusIcon }}
-      collapsible="icon"
       {...props}
     />
   )

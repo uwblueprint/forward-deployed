@@ -1,21 +1,27 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { CalendarCheckIcon, HouseIcon, PartyPopperIcon, UserIcon } from "lucide-react"
+import { HeartHandshakeIcon, HouseIcon, SettingsIcon } from "lucide-react"
 
 import { AppShell, type NavItem } from "./AppShell"
 
-// Figma "AppSidebar" Volunteer variant (FD-Designs, Volunteer Dashboard hi-fi screens).
-export const DEFAULT_VOLUNTEER_NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: HouseIcon },
-  { label: "Events", href: "/events", icon: PartyPopperIcon },
-  { label: "My events", href: "/my-events", icon: CalendarCheckIcon },
-]
+/**
+ * The volunteer sidebar, in one place to edit. Newest Volunteer Dashboard frames
+ * ("Sidebar" 1366:48681): "Pages" → Homepage, Events; Settings pinned at the bottom.
+ * `title` is what the top bar says on that page when it differs from the link.
+ */
+export const VOLUNTEER_NAV: { groupLabel: string; items: NavItem[]; utility: NavItem[] } = {
+  groupLabel: "Pages",
+  items: [
+    { label: "Homepage", title: "Home", href: "/dashboard", icon: HouseIcon },
+    { label: "Events", href: "/events", icon: HeartHandshakeIcon },
+  ],
+  // Opens as a modal over the current page; a direct visit shows the full page.
+  utility: [{ label: "Settings", href: "/profile", icon: SettingsIcon }],
+}
 
-// Sits where the Figma variant pins its utility link, above the account menu.
-export const DEFAULT_VOLUNTEER_UTILITY_NAV_ITEMS: NavItem[] = [
-  { label: "Profile", href: "/profile", icon: UserIcon },
-]
+export const DEFAULT_VOLUNTEER_NAV_ITEMS = VOLUNTEER_NAV.items
+export const DEFAULT_VOLUNTEER_UTILITY_NAV_ITEMS = VOLUNTEER_NAV.utility
 
 type VolunteerShellProps = {
   children: ReactNode
@@ -26,21 +32,18 @@ type VolunteerShellProps = {
   title?: string
 }
 
-// Same shell as the admin area, with the Volunteer variant's behaviour: the desktop
-// sidebar hides (offcanvas) instead of collapsing to icons, and the phone header
-// keeps the page title on the left with the menu button on the right.
+// Same shell as the staff area, without the Create Event button.
 export function VolunteerShell({
-  navItems = DEFAULT_VOLUNTEER_NAV_ITEMS,
-  utilityNavItems = DEFAULT_VOLUNTEER_UTILITY_NAV_ITEMS,
+  navItems = VOLUNTEER_NAV.items,
+  utilityNavItems = VOLUNTEER_NAV.utility,
   ...props
 }: VolunteerShellProps) {
   return (
     <AppShell
       navLabel="Volunteer"
+      navGroupLabel={VOLUNTEER_NAV.groupLabel}
       navItems={navItems}
       utilityNavItems={utilityNavItems}
-      collapsible="offcanvas"
-      mobileMenuSide="end"
       {...props}
     />
   )

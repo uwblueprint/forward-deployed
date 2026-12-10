@@ -60,6 +60,17 @@ describe("FormField", () => {
     expect(screen.getByLabelText("Email")).toBeDisabled();
   });
 
+  it("can keep the error for screen readers only", () => {
+    render(
+      <FormField label="Email" name="email" type="email" error="Enter a valid email address." hideErrorText />,
+    );
+
+    const input = screen.getByLabelText("Email");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription("Enter a valid email address.");
+    expect(screen.getByText("Enter a valid email address.")).toHaveClass("sr-only");
+  });
+
   it("keeps the input's native size attribute out of the field size option", () => {
     render(<FormField label="Code" name="code" size="sm" />);
 

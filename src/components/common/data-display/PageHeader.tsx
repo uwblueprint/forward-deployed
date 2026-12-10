@@ -1,4 +1,4 @@
-import { Breadcrumbs, type BreadcrumbItem } from "./Breadcrumbs"
+import { Breadcrumbs, type BreadcrumbItem, type BreadcrumbPlacement } from "./Breadcrumbs"
 
 export type PageHeaderProps = {
   title: React.ReactNode
@@ -6,6 +6,11 @@ export type PageHeaderProps = {
   badge?: React.ReactNode
   description?: React.ReactNode
   breadcrumbs?: BreadcrumbItem[]
+  /**
+   * "top-bar" moves the breadcrumbs into the shell's top bar, where the newest Figma
+   * frames draw them ("‹ Events / Manage Event"). Defaults to "page" (above the title).
+   */
+  breadcrumbsPlacement?: BreadcrumbPlacement
   /** Buttons on the right of the title row. */
   actions?: React.ReactNode
   /** Shown before the title, e.g. an avatar. */
@@ -13,10 +18,18 @@ export type PageHeaderProps = {
 }
 
 /** A page's breadcrumb, title and actions (Figma "Volunteer CRM" page headers). */
-export function PageHeader({ title, badge, description, breadcrumbs, actions, leading }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  badge,
+  description,
+  breadcrumbs,
+  breadcrumbsPlacement = "page",
+  actions,
+  leading,
+}: PageHeaderProps) {
   return (
     <header className="flex flex-col gap-4">
-      {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
+      {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} placement={breadcrumbsPlacement} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {leading}

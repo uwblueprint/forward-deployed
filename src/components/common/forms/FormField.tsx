@@ -13,6 +13,11 @@ type FormFieldProps = React.ComponentProps<typeof Input> & {
   requiredMark?: boolean;
   /** Keeps the label for screen readers but hides it (placeholder-only designs). */
   hideLabel?: boolean;
+  /**
+   * Keeps the error for screen readers but hides the line under the field, for designs
+   * whose invalid state only recolours the label and border (e.g. auth "Invalid Email").
+   */
+  hideErrorText?: boolean;
 };
 
 /**
@@ -28,6 +33,7 @@ function FormField({
   description,
   requiredMark,
   hideLabel,
+  hideErrorText,
   size = "lg",
   disabled,
   className,
@@ -80,7 +86,7 @@ function FormField({
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-body-sm text-danger">
+        <p id={errorId} className={cn("text-body-sm text-danger", hideErrorText && "sr-only")}>
           {error}
         </p>
       )}

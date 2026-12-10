@@ -1,15 +1,17 @@
-import { CircleCheckIcon, CircleXIcon, InboxIcon } from "lucide-react"
-
 import type { Enums } from "@/lib/supabase/database.types"
 
 import { StatusChip, type StatusChipProps } from "./StatusChip"
 
 type Status = Enums<"volunteer_status">
 
-const STATUS: Record<Status, Pick<StatusChipProps, "tone" | "icon"> & { label: string }> = {
-  pending: { label: "Pending", tone: "info", icon: InboxIcon },
-  approved: { label: "Approved", tone: "success", icon: CircleCheckIcon },
-  rejected: { label: "Rejected", tone: "danger", icon: CircleXIcon },
+// Figma "Volunteer CRM" volunteer chips read "Active" for an approved volunteer and
+// carry no icon. Pending and rejected people have no volunteer chip in Figma, so
+// they keep their own words. Applications have their own chip (crm's
+// ApplicationStatusBadge: "New", "Approved", "Rejected").
+const STATUS: Record<Status, Pick<StatusChipProps, "tone"> & { label: string }> = {
+  pending: { label: "Pending", tone: "info" },
+  approved: { label: "Active", tone: "success" },
+  rejected: { label: "Rejected", tone: "danger" },
 }
 
 export const VOLUNTEER_STATUS_LABEL: Record<Status, string> = {
@@ -18,11 +20,11 @@ export const VOLUNTEER_STATUS_LABEL: Record<Status, string> = {
   rejected: STATUS.rejected.label,
 }
 
-/** A volunteer's or an application's status; both use the same three values. */
+/** A volunteer's status, in words; the tone only reinforces it. */
 export function VolunteerStatusChip({ status, className }: { status: Status; className?: string }) {
-  const { label, tone, icon } = STATUS[status]
+  const { label, tone } = STATUS[status]
   return (
-    <StatusChip tone={tone} icon={icon} className={className}>
+    <StatusChip tone={tone} className={className}>
       {label}
     </StatusChip>
   )

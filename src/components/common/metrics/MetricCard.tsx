@@ -27,13 +27,15 @@ export type MetricCardProps = {
  * <MetricCard label="Volunteers" value={12} href="/admin/volunteers"
  *   badge={{ label: "2 Awaiting Review", href: "/admin/applications" }} />
  */
-// Figma card: bg/primary, 1px border/subtle, 8px radius, no shadow (the Cards frame draws none).
-const TILE = "flex flex-col gap-2 rounded-xl border border-border bg-card p-3"
+// Figma "Metric card" (Admin Dashboard, Reporting): 242 wide, 88 tall, bg/primary, 1px
+// border/subtle, 8px radius, slightly-elevated shadow; 12px in from the edge (border included).
+const TILE = "flex flex-col gap-2 rounded-xl border border-border bg-card p-[11px] shadow-slightly-elevated"
 
 export function MetricCard({ label, value, href, badge, className }: MetricCardProps) {
   const content = (
     <>
-      <span className="text-caption-sm text-muted-foreground">{label}</span>
+      {/* With a badge the label row is the chip's 24px. */}
+      <span className={cn("text-caption-sm text-muted-foreground", badge && "min-h-6")}>{label}</span>
       <span className="text-header-lg text-foreground">{value}</span>
     </>
   )

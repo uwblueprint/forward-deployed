@@ -20,9 +20,11 @@ import {
   type SortingState,
 } from "@tanstack/react-table"
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react"
+import { useId, useImperativeHandle } from "react"
 
 import { Pagination } from "@/components/common/pagination"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SearchField } from "@/components/common/forms"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -63,6 +65,16 @@ export type DataTableRowSelection<TData extends RowData> = {
   // Shown on the right of the selection header while rows are selected, e.g. Accept and
   // Reject buttons. Gets the selected rows that match the search, and a way to clear them.
   bulkActions?: (selectedRows: TData[], clearSelection: () => void) => React.ReactNode
+  // Rows that can't be ticked get a disabled checkbox, and select-all skips them.
+  canSelectRow?: (row: TData) => boolean
+}
+
+// Read through `apiRef`, e.g. by an export button outside the table.
+export type DataTableApi<TData extends RowData> = {
+  // Every row that matches the search, in the order shown, across all pages.
+  getShownRows: () => TData[]
+  // The selected rows that match the search.
+  getSelectedRows: () => TData[]
 }
 
 const NO_SORTING: SortingState = []
@@ -88,10 +100,22 @@ type DataTableProps<TData extends RowData> = {
   // Opt in to a checkbox column, select-all and a bulk-actions header. The count under
   // the table then reads "N of M row(s) selected." instead of "Showing …".
   rowSelection?: DataTableRowSelection<TData>
+  // Shown right after the search box, e.g. a Filters menu.
+  filters?: React.ReactNode
+  // Makes the whole row a click target (e.g. to open a flyout). Clicks on a link, button or
+  // checkbox inside the row keep their own behaviour, so give each row one of those too:
+  // the row itself is not focusable.
+  onRowClick?: (row: TData) => void
+  // Offers a "Rows per page" select with these sizes; `pageSize` should be one of them.
+  pageSizeOptions?: number[]
+  apiRef?: React.Ref<DataTableApi<TData>>
 }
 
 // Figma "Data table / Row" selection cell: 48px wide, checkbox centred.
 const SELECT_CELL = "w-12 px-0"
+
+// A click on one of these inside a row belongs to it, not to the row.
+const OWN_CLICK_TARGETS = "a, button, input, select, textarea, label, [role=checkbox], [data-row-select]"
 
 export function DataTable<TData extends RowData>({
   data,
@@ -105,8 +129,14 @@ export function DataTable<TData extends RowData>({
   toolbar,
   itemNoun = "records",
   rowSelection: selection,
+  filters,
+  onRowClick,
+  pageSizeOptions,
+  apiRef,
 }: DataTableProps<TData>) {
+  const pageSizeId = useId()
   const getRowId = selection?.getRowId
+  const canSelectRow = selection?.canSelectRow
   const table = useTable({
     features: dataTableFeatures,
     data,
@@ -120,7 +150,7 @@ export function DataTable<TData extends RowData>({
     },
     // Click cycles asc -> desc only; no "unsorted" third state.
     enableSortingRemoval: false,
-    enableRowSelection: Boolean(selection),
+    enableRowSelection: canSelectRow ? (row) => canSelectRow(row.original) : Boolean(selection),
     ...(getRowId && { getRowId: (row: TData) => getRowId(row) }),
   })
 
@@ -138,6 +168,11 @@ export function DataTable<TData extends RowData>({
   // Only rows that match the search count, so bulk actions never touch hidden rows.
   const selectedRows = selection ? table.getFilteredSelectedRowModel().rows : []
   const selecting = selection !== undefined && selectedRows.length > 0 && !isLoading
+
+  useImperativeHandle(apiRef, () => ({
+    getShownRows: () => table.getPrePaginatedRowModel().rows.map((row) => row.original),
+    getSelectedRows: () => table.getFilteredSelectedRowModel().rows.map((row) => row.original),
+  }))
 
   const allPageSelected = table.getIsAllPageRowsSelected()
   const selectAll = selection && (
@@ -159,19 +194,20 @@ export function DataTable<TData extends RowData>({
 
   return (
     <div className="flex flex-col gap-4">
-      {(searchable || toolbar) && (
+      {(searchable || toolbar || filters) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {searchable ? (
-            <SearchField
-              className="max-w-96"
-              aria-label={searchPlaceholder}
-              placeholder={searchPlaceholder}
-              value={table.state.globalFilter ?? ""}
-              onValueChange={(value) => table.setGlobalFilter(value)}
-            />
-          ) : (
-            <span />
-          )}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {searchable && (
+              <SearchField
+                className="max-w-96"
+                aria-label={searchPlaceholder}
+                placeholder={searchPlaceholder}
+                value={table.state.globalFilter ?? ""}
+                onValueChange={(value) => table.setGlobalFilter(value)}
+              />
+            )}
+            {filters}
+          </div>
           {toolbar && <div className="flex flex-wrap items-center gap-2">{toolbar}</div>}
         </div>
       )}
@@ -268,13 +304,25 @@ export function DataTable<TData extends RowData>({
               rows.map((row) => {
                 const selected = Boolean(selection) && row.getIsSelected()
                 return (
-                  <TableRow key={row.id} data-state={selected ? "selected" : undefined}>
+                  <TableRow
+                    key={row.id}
+                    data-state={selected ? "selected" : undefined}
+                    className={onRowClick ? "cursor-pointer" : undefined}
+                    onClick={
+                      onRowClick &&
+                      ((event) => {
+                        if ((event.target as Element).closest(OWN_CLICK_TARGETS)) return
+                        onRowClick(row.original)
+                      })
+                    }
+                  >
                     {selection && (
-                      <TableCell className={SELECT_CELL}>
+                      <TableCell className={SELECT_CELL} data-row-select="">
                         <div className="flex items-center justify-center">
                           <Checkbox
                             aria-label={`Select ${selection.getRowLabel(row.original)}`}
                             checked={selected}
+                            disabled={!row.getCanSelect()}
                             onCheckedChange={(checked) => row.toggleSelected(checked)}
                           />
                         </div>
@@ -300,6 +348,32 @@ export function DataTable<TData extends RowData>({
           {countText}
         </p>
         <div className="flex flex-wrap items-center justify-end gap-3">
+          {pageSizeOptions && pageSizeOptions.length > 0 && (
+            <div className="flex items-center gap-2">
+              <label htmlFor={pageSizeId} className="text-body-sm text-muted-foreground">
+                Rows per page
+              </label>
+              <Select
+                items={pageSizeOptions.map((size) => ({ value: size, label: String(size) }))}
+                value={currentPageSize}
+                disabled={isLoading}
+                onValueChange={(value) => {
+                  if (typeof value === "number") table.setPageSize(value)
+                }}
+              >
+                <SelectTrigger id={pageSizeId} className="min-w-16">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {pageSizeOptions.map((size) => (
+                    <SelectItem key={size} value={size}>
+                      {size}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <span aria-live="polite" className="text-body-sm font-medium text-foreground tabular-nums">
             Page {pageNumber} of {pageCount}
           </span>

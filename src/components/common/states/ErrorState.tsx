@@ -17,6 +17,8 @@ export type ErrorStateProps = Partial<Pick<StateMessageProps, "title">> &
  *
  * <ErrorState onRetry={retry} />
  * <ErrorState title="Couldn't load your events" action={<Button ...>Go back</Button>} />
+ *
+ * variant="card" is the Figma "Data unavailable" card: a solid "Try again" at the bottom right.
  */
 export function ErrorState({
   title = "Something went wrong",
@@ -24,8 +26,11 @@ export function ErrorState({
   onRetry,
   retryLabel = "Try again",
   action,
+  variant,
+  actionAlign = variant === "card" ? "end" : "start",
   ...props
 }: ErrorStateProps) {
+  const card = variant === "card"
   return (
     <StateMessage
       data-slot="error-state"
@@ -33,12 +38,14 @@ export function ErrorState({
       icon={TriangleAlertIcon}
       title={title}
       description={description}
+      variant={variant}
+      actionAlign={actionAlign}
       action={
         onRetry || action ? (
           <>
             {onRetry && (
-              <Button variant="outline" onClick={onRetry}>
-                <RotateCwIcon />
+              <Button variant={card ? "default" : "outline"} onClick={onRetry}>
+                {!card && <RotateCwIcon />}
                 {retryLabel}
               </Button>
             )}

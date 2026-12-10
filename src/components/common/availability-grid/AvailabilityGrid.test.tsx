@@ -63,4 +63,11 @@ describe("AvailabilityGrid", () => {
     const cells = screen.getAllByRole("button")
     expect(cells.every((cell) => (cell as HTMLButtonElement).disabled)).toBe(true)
   })
+
+  it("says whether each read-only cell is available, not only by colour", () => {
+    render(<AvailabilityGrid value={[{ weekday: "monday", shift: "morning" }]} />)
+
+    expect(screen.getByRole("button", { name: "Monday morning" })).toHaveAccessibleDescription("Available")
+    expect(screen.getByRole("button", { name: "Tuesday morning" })).toHaveAccessibleDescription("Not available")
+  })
 })

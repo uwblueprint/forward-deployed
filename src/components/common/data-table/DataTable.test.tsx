@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { DataTable, type DataTableColumnDef } from "./DataTable"
+import { DataTable, type DataTableApi, type DataTableColumnDef } from "./DataTable"
 
 type SampleRow = { id: string; name: string; count: number }
 
@@ -373,6 +373,76 @@ describe("DataTable", () => {
         String(columns.length + 1)
       )
       expect(screen.getByRole("checkbox", { name: selectAllName })).toHaveAttribute("aria-disabled", "true")
+    })
+  })
+
+  describe("caller extras", () => {
+    it("puts filters beside the search box", () => {
+      render(<DataTable data={rows} columns={columns} filters={<button type="button">Filters</button>} />)
+      expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument()
+    })
+
+    it("opens a row when it is clicked, but not when its own controls are", async () => {
+      const user = userEvent.setup()
+      const onRowClick = vi.fn()
+      render(
+        <DataTable
+          data={rows}
+          columns={columns}
+          onRowClick={onRowClick}
+          rowSelection={{ getRowId: (row) => row.id, getRowLabel: (row) => row.name }}
+        />
+      )
+
+      await user.click(screen.getByRole("cell", { name: "Bob" }))
+      expect(onRowClick).toHaveBeenCalledWith(rows[2])
+
+      await user.click(screen.getByRole("checkbox", { name: "Select Bob" }))
+      expect(onRowClick).toHaveBeenCalledTimes(1)
+    })
+
+    it("can refuse to select some rows, and select-all skips them", async () => {
+      const user = userEvent.setup()
+      render(
+        <DataTable
+          data={rows}
+          columns={columns}
+          rowSelection={{
+            getRowId: (row) => row.id,
+            getRowLabel: (row) => row.name,
+            canSelectRow: (row) => row.name !== "Bob",
+          }}
+        />
+      )
+      expect(screen.getByRole("checkbox", { name: "Select Bob" })).toHaveAttribute("aria-disabled", "true")
+
+      await user.click(screen.getByRole("checkbox", { name: "Select all rows on this page" }))
+      expect(screen.getByText("2 selected")).toBeInTheDocument()
+      expect(screen.getByRole("checkbox", { name: "Select Bob" })).not.toBeChecked()
+    })
+
+    it("offers a rows-per-page choice", async () => {
+      const user = userEvent.setup()
+      const many = Array.from({ length: 15 }, (_, i) => ({ id: String(i), name: `Row ${i}`, count: i }))
+      render(<DataTable data={many} columns={columns} pageSizeOptions={[10, 20]} />)
+      expect(screen.getAllByRole("row")).toHaveLength(11)
+
+      await user.click(screen.getByRole("combobox", { name: "Rows per page" }))
+      await user.click(await screen.findByRole("option", { name: "20" }))
+      expect(screen.getAllByRole("row")).toHaveLength(16)
+      expect(screen.getByText("Page 1 of 1")).toBeInTheDocument()
+    })
+
+    it("hands the shown rows, across pages and in order, to the caller", async () => {
+      const user = userEvent.setup()
+      const api = { current: null as DataTableApi<SampleRow> | null }
+      render(<DataTable data={rows} columns={columns} pageSize={2} apiRef={api} />)
+
+      await user.click(screen.getByRole("button", { name: "Name" }))
+      expect(api.current?.getShownRows().map((row) => row.name)).toEqual(["alice", "Bob", "Charlie"])
+
+      await user.type(screen.getByRole("searchbox"), "b")
+      expect(api.current?.getShownRows().map((row) => row.name)).toEqual(["Bob"])
     })
   })
 

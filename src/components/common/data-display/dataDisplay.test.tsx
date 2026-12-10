@@ -1,7 +1,17 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
-import { Breadcrumbs, DetailList, DetailRow, InitialsAvatar, TagList, VolunteerStatusChip, initialsOf } from "."
+import {
+  ApplicationStatusChip,
+  Breadcrumbs,
+  DetailList,
+  DetailRow,
+  DocumentLink,
+  InitialsAvatar,
+  TagList,
+  VolunteerStatusChip,
+  initialsOf,
+} from "."
 
 describe("initialsOf", () => {
   it.each([
@@ -41,11 +51,32 @@ describe("InitialsAvatar", () => {
 describe("VolunteerStatusChip", () => {
   it.each([
     ["pending", "Pending", "info"],
-    ["approved", "Approved", "success"],
+    ["approved", "Active", "success"],
     ["rejected", "Rejected", "danger"],
   ] as const)("%s reads %s in the %s tone", (status, label, tone) => {
     render(<VolunteerStatusChip status={status} />)
     expect(screen.getByText(label)).toHaveAttribute("data-tone", tone)
+  })
+})
+
+describe("ApplicationStatusChip", () => {
+  it.each([
+    ["pending", "New", "info"],
+    ["approved", "Approved", "success"],
+    ["rejected", "Rejected", "danger"],
+  ] as const)("%s reads %s in the %s tone", (status, label, tone) => {
+    render(<ApplicationStatusChip status={status} />)
+    expect(screen.getByText(label)).toHaveAttribute("data-tone", tone)
+  })
+})
+
+describe("DocumentLink", () => {
+  it("opens the file in a new tab and says so", () => {
+    render(<DocumentLink href="/files/resume" name="View resume" detail="PDF" />)
+    const link = screen.getByRole("link", { name: "View resume, PDF (opens in a new tab)" })
+    expect(link).toHaveAttribute("href", "/files/resume")
+    expect(link).toHaveAttribute("target", "_blank")
+    expect(link).toHaveAttribute("rel", "noreferrer")
   })
 })
 

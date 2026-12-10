@@ -62,7 +62,7 @@ export function AvailabilityGrid({
       <caption className="sr-only">Weekly availability</caption>
       <thead>
         <tr>
-          <th scope="col" className="w-16" />
+          <th scope="col" className="w-20" />
           {WEEKDAYS.map((day) => (
             <th key={day} className="pb-1 text-center text-xs font-normal text-tertiary-foreground capitalize">
               {day.slice(0, 3)}
@@ -85,6 +85,8 @@ export function AvailabilityGrid({
                     role={readOnly ? undefined : "checkbox"}
                     aria-checked={readOnly ? undefined : selected}
                     aria-label={`${capitalize(day)} ${shift}`}
+                    // Read-only cells show availability by colour alone; this says it in words too.
+                    title={readOnly ? (selected ? "Available" : "Not available") : undefined}
                     disabled={readOnly}
                     onClick={() => toggle(day, shift)}
                     className={cn(
