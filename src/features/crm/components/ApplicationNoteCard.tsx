@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useId, useState, useTransition } from "react"
 
-import { Panel } from "@/components/common/data-display"
+import { DetailSection } from "@/components/common/data-display"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -16,7 +16,10 @@ export type ApplicationNoteCardProps = {
   note: string | null
 }
 
-/** The admin-only internal note. Render it only for admins; the database hides notes from everyone else. */
+/**
+ * The admin-only internal note, as a section of the application page. Render
+ * it only for admins; the database hides notes from everyone else.
+ */
 export function ApplicationNoteCard({ applicationId, note }: ApplicationNoteCardProps) {
   const router = useRouter()
   const fieldId = useId()
@@ -39,7 +42,7 @@ export function ApplicationNoteCard({ applicationId, note }: ApplicationNoteCard
   }
 
   return (
-    <Panel
+    <DetailSection
       title="Internal note"
       description="Only admins see this. The volunteer and managers never do."
       action={
@@ -97,6 +100,6 @@ export function ApplicationNoteCard({ applicationId, note }: ApplicationNoteCard
           {note ?? <span className="text-muted-foreground">No note yet.</span>}
         </p>
       )}
-    </Panel>
+    </DetailSection>
   )
 }

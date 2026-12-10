@@ -100,6 +100,81 @@ export async function approveOrRejectApplication(
   return { ok: true, data: { status: parsed.data.decision } }
 }
 
+/** One application to decide in a batch, with the status the reviewer saw. */
+export interface BulkDecisionItem {
+  applicationId: string
+  expectedStatus: Enums<"volunteer_status">
+}
+
+/** How one application in a batch went. */
+export type BulkDecisionOutcome =
+  | { applicationId: string; ok: true }
+  | { applicationId: string; ok: false; error: ApplicationDecisionError }
+
+export type BulkDecisionError =
+  | { type: "validation"; fieldErrors: Record<string, string[]> }
+  | { type: "unauthenticated" }
+
+export type BulkDecisionResult =
+  | { ok: true; data: { status: ApplicationDecision; outcomes: BulkDecisionOutcome[] } }
+  | { ok: false; error: BulkDecisionError }
+
+/** Enough for any page of the queue a reviewer can tick through at once. */
+export const BULK_DECISION_LIMIT = 200
+
+const bulkSchema = z.object({
+  items: z
+    .array(z.object({ applicationId: z.guid(), expectedStatus: z.enum(["pending", "approved", "rejected"]) }))
+    .min(1, "Choose at least one application.")
+    .max(BULK_DECISION_LIMIT, `Choose at most ${BULK_DECISION_LIMIT} applications at a time.`)
+    .refine((items) => new Set(items.map((item) => item.applicationId)).size === items.length, {
+      message: "Each application can only be listed once.",
+    }),
+  decision: z.enum(["approved", "rejected"]),
+  applicantMessage: z.string().max(2000).optional(),
+})
+
+/**
+ * Plain server-side function - not a Server Action.
+ *
+ * Accepts or rejects several applications with one message, for the bulk
+ * Accept / Reject on the review queue. Each application goes through
+ * approveOrRejectApplication on its own, so every rule of a single decision
+ * applies to each one (staff only, never your own, only the latest, only if
+ * it still has the status the reviewer saw). One failing never stops the
+ * rest: the result says how each one went, in the order given. They run one
+ * after another so two decisions about the same volunteer can't race.
+ */
+export async function decideApplications(
+  items: BulkDecisionItem[],
+  decision: ApplicationDecision,
+  applicantMessage?: string
+): Promise<BulkDecisionResult> {
+  const parsed = bulkSchema.safeParse({
+    items,
+    decision,
+    applicantMessage: decision === "rejected" ? applicantMessage : undefined,
+  })
+  if (!parsed.success) {
+    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
+  }
+
+  const { user } = await getSession()
+  if (!user) return { ok: false, error: { type: "unauthenticated" } }
+
+  const outcomes: BulkDecisionOutcome[] = []
+  for (const item of parsed.data.items) {
+    const result = await approveOrRejectApplication(item.applicationId, parsed.data.decision, parsed.data.applicantMessage, {
+      expectedStatus: item.expectedStatus,
+    })
+    outcomes.push(
+      result.ok ? { applicationId: item.applicationId, ok: true } : { applicationId: item.applicationId, ok: false, error: result.error }
+    )
+  }
+
+  return { ok: true, data: { status: parsed.data.decision, outcomes } }
+}
+
 export type ApplicantMessageError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
   | { type: "unauthenticated" }

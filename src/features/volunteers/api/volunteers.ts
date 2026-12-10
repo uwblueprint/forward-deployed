@@ -4,9 +4,10 @@ import { backendError } from "@/lib/server-errors"
 import { getSession } from "@/lib/supabase/session"
 import type { Result } from "@/lib/result"
 
-import { availabilitySchema, personalDetailsSchema } from "../schemas/volunteerSchema"
+import { availabilitySchema, parseDateOfBirth, stepOneSchema } from "../schemas/volunteerSchema"
 
-const profileSchema = personalDetailsSchema.merge(availabilitySchema)
+// Basic Info (phone, location, date of birth) and Availability, as the wizard checked them.
+const profileSchema = stepOneSchema.extend(availabilitySchema.shape)
 
 export type VolunteerOnboardingError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -23,8 +24,8 @@ function validationError(fieldErrors: Record<string, string[]>): VolunteerOnboar
  * Plain server-side function — not a Server Action. Call it from inside a
  * Server Action or Route Handler; do not add "use server" to this file.
  *
- * Writes the wizard's first two steps (Details, Availability) to
- * `public.volunteers` (phone, location) and
+ * Writes the wizard's first two steps (Basic Info, Availability) to
+ * `public.volunteers` (phone, location, date_of_birth) and
  * `public.volunteer_availability` (one row per selected day x shift cell)
  * for the current authenticated user. Re-validates server-side via the same
  * schema the wizard already validated those two steps against - never trust
@@ -75,6 +76,7 @@ export async function submitVolunteerOnboarding(
       user_id: user.id,
       phone: payload.phone,
       location: payload.location,
+      date_of_birth: parseDateOfBirth(payload.dateOfBirth),
     })
     .select("id")
     .single()

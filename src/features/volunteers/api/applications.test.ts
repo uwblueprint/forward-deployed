@@ -117,6 +117,48 @@ describe("submitVolunteerApplication", () => {
     })
   })
 
+  it("saves the resume's original name and size beside its path, never in it", async () => {
+    volunteerWithQuestions([])
+    mockSingle.mockResolvedValue({ data: { id: "application-1" }, error: null })
+
+    const result = await submitVolunteerApplication({}, resumePath, true, { name: " Jane Doe CV.pdf ", size: 2048 })
+
+    expect(result).toEqual({ ok: true, data: { id: "application-1" } })
+    expect(mockInsert).toHaveBeenCalledWith({
+      volunteer_id: "volunteer-1",
+      responses: {},
+      resume_path: resumePath,
+      resume_file_name: "Jane Doe CV.pdf",
+      resume_file_size: 2048,
+    })
+  })
+
+  it("refuses file details that the database would not keep, before touching the session", async () => {
+    for (const [file, message] of [
+      [{ name: "", size: 2048 }, "The resume needs a file name"],
+      [{ name: `${"a".repeat(256)}`, size: 2048 }, "Rename the resume to 255 characters or fewer"],
+      [{ name: "cv.pdf", size: 0 }, "The resume file is empty"],
+      [{ name: "cv.pdf", size: 5 * 1024 * 1024 + 1 }, "Attach a PDF of 5 MB or less"],
+      ["cv.pdf", "Invalid input: expected object, received string"],
+    ] as const) {
+      await expect(submitVolunteerApplication({}, resumePath, true, file)).resolves.toEqual({
+        ok: false,
+        error: { type: "validation", fieldErrors: { resumeFile: [message] } },
+      })
+    }
+    expect(mockGetUser).not.toHaveBeenCalled()
+  })
+
+  it("never takes file details without a resume path", async () => {
+    const result = await submitVolunteerApplication({}, undefined, true, { name: "cv.pdf", size: 2048 })
+
+    expect(result).toEqual({
+      ok: false,
+      error: { type: "validation", fieldErrors: { resumePath: ["Attach your resume as a PDF"] } },
+    })
+    expect(mockInsert).not.toHaveBeenCalled()
+  })
+
   it("returns a validation error keyed by question id when a required question isn't answered", async () => {
     volunteerWithQuestions([question])
 

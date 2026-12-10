@@ -21,7 +21,7 @@ function query(table: string) {
     then: (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) => result().then(resolve, reject),
     maybeSingle: () => result(),
   }
-  for (const method of ["select", "eq", "in", "order", "range"]) {
+  for (const method of ["select", "eq", "in", "order", "range", "limit"]) {
     chain[method] = (...args: unknown[]) => {
       calls.push([table, method, args])
       return chain
@@ -40,7 +40,12 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/features/auth", () => ({ getUserRole: mockGetUserRole }))
 
-import { getApplicationResumeUrl, getApplicationReview, listApplications } from "./applicationReview"
+import {
+  getApplicationResumeUrl,
+  getApplicationReview,
+  getDefaultRejectionMessage,
+  listApplications,
+} from "./applicationReview"
 
 const APP_ID = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
 const OLD_APP_ID = "1f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
@@ -56,7 +61,7 @@ function summaryRow(id: string, volunteer: string, status: string, submitted: st
     submitted_at: submitted,
     reviewed_at: status === "pending" ? null : submitted,
     volunteer_id: volunteer,
-    volunteer: { user: person(volunteer) },
+    volunteer: { user_id: `u-${volunteer.toLowerCase()}`, user: person(volunteer) },
   }
 }
 
@@ -127,8 +132,29 @@ describe("listApplications", () => {
       submittedAt: "2026-11-03T00:00:00Z",
       reviewedAt: null,
       volunteerId: "Ed",
+      isOwn: false,
       applicant: person("Ed"),
     })
+  })
+
+  it("flags the caller's own application, so it can't be ticked for a bulk decision", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "u-ed" } } })
+    queued.applications = [
+      {
+        data: [
+          summaryRow("a-ed", "Ed", "pending", "2026-11-03T00:00:00Z"),
+          summaryRow("a-bo", "Bo", "pending", "2026-11-04T00:00:00Z"),
+        ],
+        error: null,
+      },
+    ]
+
+    const result = await listApplications()
+
+    expect(result.ok && result.data.map((a) => [a.id, a.isOwn])).toEqual([
+      ["a-ed", true],
+      ["a-bo", false],
+    ])
   })
 
   it("orders by time, not by how the timestamp is written", async () => {
@@ -335,6 +361,34 @@ describe("getApplicationReview", () => {
     queued.applications = [{ data: applicationRow(), error: null }, { data: null, error: { message: "boom" } }]
 
     await expect(getApplicationReview(APP_ID)).resolves.toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
+  })
+})
+
+describe("getDefaultRejectionMessage", () => {
+  it("returns the organization's default rejection message", async () => {
+    queued.organizations = [{ data: { default_rejection_message: "Thanks for applying." }, error: null }]
+
+    await expect(getDefaultRejectionMessage()).resolves.toEqual({ ok: true, data: "Thanks for applying." })
+    expect(calls).toContainEqual(["organizations", "select", ["default_rejection_message"]])
+  })
+
+  it("returns null when the organization has none", async () => {
+    queued.organizations = [{ data: { default_rejection_message: null }, error: null }]
+    await expect(getDefaultRejectionMessage()).resolves.toEqual({ ok: true, data: null })
+  })
+
+  it("refuses volunteers before querying", async () => {
+    mockGetUserRole.mockResolvedValue("volunteer")
+    await expect(getDefaultRejectionMessage()).resolves.toEqual({ ok: false, error: { type: "forbidden" } })
+    expect(calls).toEqual([])
+  })
+
+  it("returns database errors as backend errors", async () => {
+    queued.organizations = [{ data: null, error: { message: "boom" } }]
+    await expect(getDefaultRejectionMessage()).resolves.toEqual({
+      ok: false,
+      error: { type: "backend", message: "Something went wrong. Please try again." },
+    })
   })
 })
 

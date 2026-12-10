@@ -1,6 +1,6 @@
 "use server"
 
-import { approveOrRejectApplication, editApplicantMessage } from "./applicationDecisions"
+import { approveOrRejectApplication, decideApplications, editApplicantMessage } from "./applicationDecisions"
 import { saveApplicationNote } from "./applicationNotes"
 import type { ApplicationNoteResult } from "./applicationNotes"
 import type {
@@ -8,6 +8,8 @@ import type {
   ApplicationDecision,
   ApplicationDecisionOptions,
   ApplicationDecisionResult,
+  BulkDecisionItem,
+  BulkDecisionResult,
 } from "./applicationDecisions"
 
 /** Server Action wrappers so the review screen's Client Components can call these. */
@@ -18,6 +20,15 @@ export async function approveOrRejectApplicationAction(
   options?: ApplicationDecisionOptions
 ): Promise<ApplicationDecisionResult> {
   return approveOrRejectApplication(applicationId, decision, applicantMessage, options)
+}
+
+/** Bulk Accept / Reject from the review queue. See decideApplications. */
+export async function decideApplicationsAction(
+  items: BulkDecisionItem[],
+  decision: ApplicationDecision,
+  applicantMessage?: string
+): Promise<BulkDecisionResult> {
+  return decideApplications(items, decision, applicantMessage)
 }
 
 export async function editApplicantMessageAction(

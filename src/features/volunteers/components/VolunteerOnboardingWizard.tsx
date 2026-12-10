@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, FileIcon, Pencil } from "lucide-react"
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, Pencil } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import { AvailabilityGrid } from "@/components/common/availability-grid"
@@ -27,25 +27,29 @@ import {
 import {
   availabilitySchema,
   consentSchema,
-  personalDetailsSchema,
+  formatDateOfBirthInput,
+  parseDateOfBirth,
   resumeSchema,
+  stepOneSchema,
   type Availability,
   type Consent,
+  type DateOfBirth,
   type PersonalDetails,
+  type VolunteerOnboardingStepOne,
 } from "../schemas/volunteerSchema"
 import {
   RESUME_DRAFT_KEY,
   RESUME_NAME_DRAFT_KEY,
   RESUME_SIZE_DRAFT_KEY,
-  formatFileSize,
   type ResumeFileInfo,
   type VolunteerOnboardingDraft,
 } from "../utils/onboardingDraft"
-import { ResumeUpload } from "./ResumeUpload"
+import { ResumeAttachment, ResumeUpload } from "./ResumeUpload"
 
 /**
- * Draft storage key, one per account: the draft holds a phone number and a
- * location, and a shared computer must not show it to whoever signs in next.
+ * Draft storage key, one per account: the draft holds a phone number, a date
+ * of birth and a location, and a shared computer must not show it to whoever
+ * signs in next.
  */
 function draftFormId(userId: string | null): string {
   return `volunteer-onboarding:${userId ?? "signed-out"}`
@@ -55,7 +59,7 @@ function draftFormId(userId: string | null): string {
 const LEGACY_FORM_ID = "volunteer-onboarding"
 
 const INITIAL_STEP_VALUES: unknown[] = [
-  { phone: "", location: "" },
+  { phone: "", location: "", dateOfBirth: "" },
   { availability: [] },
   { resumePath: "" },
   { agreedToTerms: false },
@@ -74,17 +78,11 @@ function errorId(name: string): string {
   return `${name}-error`
 }
 
-/**
- * Shared field-sizing override. The shared Input component defaults to a
- * dense `h-8`/14px-on-desktop size (`md:text-body-sm`) meant for tighter admin
- * tables elsewhere in the app - the frozen design's fields are taller
- * (40px) with 16px text at every width, so this cancels that downshift
- * rather than changing the shared component's default for every caller.
- */
-const FIELD_CLASS = "h-10 rounded-lg border-border-default px-3 py-2 text-base md:text-base"
+/** Onboarding fields use border/default, not the library's subtle edge (Figma comment on 125:1577). */
+const FIELD_CLASS = "border-border-default"
 
-/** Matches the frozen design's 40px-tall Back/Continue buttons (the shared Button defaults to a denser 32px). */
-const NAV_BUTTON_CLASS = "h-10 rounded-md px-4"
+/** The checkbox is about honest answers, so its message says that rather than the schema's "terms". */
+const CONSENT_MESSAGE = "Confirm that your answers are honest and true to continue."
 
 /** Required-field marker, matching the frozen design's text/danger color. */
 function Required() {
@@ -119,17 +117,10 @@ function WarningIcon({ className }: { className?: string }) {
  */
 function SummaryCard({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) {
   return (
-    <div className="flex w-full flex-col gap-4 rounded-lg border border-border-default p-4">
+    <div className="flex w-full flex-col gap-4 rounded-xl border border-border-default p-4">
       <div className="flex items-center justify-between">
         <h3 className="text-header-sm">{title}</h3>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={onEdit}
-          aria-label={`Edit ${title}`}
-          className="h-8 w-8 rounded-lg border-border-default bg-background"
-        >
+        <Button type="button" variant="outline" size="icon" onClick={onEdit} aria-label={`Edit ${title}`}>
           <Pencil className="size-4" />
         </Button>
       </div>
@@ -138,52 +129,85 @@ function SummaryCard({ title, onEdit, children }: { title: string; onEdit: () =>
   )
 }
 
-function SummaryField({ label, value }: { label: string; value: string }) {
+const longDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+
+/**
+ * Review spells the month out ("2 February 1990"), so a date typed month-first
+ * by mistake shows up as the wrong month instead of passing unnoticed.
+ */
+function formatDateOfBirthForReview(value: string | undefined): string {
+  const isoDate = value ? parseDateOfBirth(value) : null
+  return isoDate ? longDate.format(new Date(`${isoDate}T00:00:00Z`)) : (value ?? "")
+}
+
+function SummaryField({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <dt className="text-body-sm text-muted-foreground">{label}</dt>
-      <dd className="text-base text-foreground">{value || "—"}</dd>
+      <dd className="text-body-md break-words text-foreground">{value || "—"}</dd>
     </div>
   )
 }
 
-// The stored file has a generated name, so without the original one (an older
-// draft) this says "Resume" instead of showing that.
-function ResumeAttachmentChip({ file }: { file: ResumeFileInfo | null }) {
+/** Step title and subtitle; every step but Review has a divider under them. */
+function StepHeading({ title, description, divider = true }: { title: string; description: ReactNode; divider?: boolean }) {
   return (
-    <div className="flex w-fit items-center gap-2.5 rounded-md border border-border-default bg-background p-1.5">
-      <div className="flex size-8 items-center justify-center rounded-lg bg-[#eeedec]">
-        <FileIcon className="size-4 text-foreground" />
+    <>
+      <div className="flex flex-col gap-2">
+        <h2 className="text-header-lg">{title}</h2>
+        <p className="text-body-lg text-muted-foreground">{description}</p>
       </div>
-      <div className="flex flex-col text-xs leading-4">
-        <span className="font-medium text-foreground">{file?.name ?? "Resume"}</span>
-        <span className="text-muted-foreground">PDF{file ? ` · ${formatFileSize(file.size)}` : ""}</span>
-      </div>
-    </div>
+      {divider && <hr className="border-border" />}
+    </>
   )
 }
 
 const STEP_LABELS = ["Basic Info", "Availability", "Questions", "Review"]
 
-/** The frozen design's step bar: a full-bleed row, equal-width columns, solid-filled circles for the current/completed step and a light gray circle for steps still ahead. */
+/**
+ * The step bar as drawn on the Review frames (1182:3418): equal columns, a
+ * grey circle with a check for finished steps, a thin line from each step to
+ * the next, and the current step in a lighter rounded tab. The earlier frames
+ * repeat "3" and keep Basic Info current throughout, which reads as a slip.
+ * On a phone only the current step's label shows.
+ */
 function Stepper({ currentStepIndex }: { currentStepIndex: number }) {
   return (
-    <ol className="flex h-16 shrink-0 border-b border-border-default bg-[#eeedec]">
+    <ol aria-label="Application steps" className="flex h-16 shrink-0 items-center border-b border-border-default bg-secondary px-2">
       {STEP_LABELS.map((label, index) => {
-        const done = index <= currentStepIndex
+        const done = index < currentStepIndex
+        const current = index === currentStepIndex
         return (
-          <li key={label} className="flex flex-1 items-center justify-center gap-2">
+          <li
+            key={label}
+            aria-current={current ? "step" : undefined}
+            className={cn("flex h-14 min-w-0 flex-1 items-center rounded-xl", current && "bg-background")}
+          >
+            <span aria-hidden className={cn("h-px flex-1 bg-border max-sm:invisible", index === 0 && "invisible")} />
+            <span className="flex shrink-0 items-center gap-2 px-2">
+              <span
+                aria-hidden
+                className={cn(
+                  "flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-medium",
+                  current ? "bg-primary text-primary-foreground" : "bg-tertiary text-muted-foreground"
+                )}
+              >
+                {done ? <CheckIcon className="size-2.5" /> : index + 1}
+              </span>
+              <span
+                className={cn(
+                  "text-body-sm whitespace-nowrap",
+                  current ? "font-medium text-foreground" : "text-muted-foreground max-sm:sr-only"
+                )}
+              >
+                {label}
+                {done && <span className="sr-only"> (done)</span>}
+              </span>
+            </span>
             <span
-              className={cn(
-                "flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-medium",
-                done ? "bg-primary text-primary-foreground" : "bg-border text-muted-foreground"
-              )}
-            >
-              {index < currentStepIndex ? <CheckIcon className="size-2.5" /> : index + 1}
-            </span>
-            <span className={cn("text-body-sm", done ? "font-medium text-foreground" : "text-muted-foreground")}>
-              {label}
-            </span>
+              aria-hidden
+              className={cn("h-px flex-1 bg-border max-sm:invisible", index === STEP_LABELS.length - 1 && "invisible")}
+            />
           </li>
         )
       })}
@@ -199,8 +223,8 @@ export interface VolunteerOnboardingWizardProps {
   userId?: string | null
   /** Already created in an earlier visit, or null for a brand-new applicant. */
   initialVolunteerId?: string | null
-  /** What the existing profile already says, so nobody retypes it. */
-  initialProfile?: (Partial<PersonalDetails> & Partial<Availability>) | null
+  /** What the existing profile already says, so nobody retypes it. Date of birth as stored, YYYY-MM-DD. */
+  initialProfile?: (Partial<PersonalDetails> & Partial<DateOfBirth> & Partial<Availability>) | null
   /** The caller's organization's application questions. */
   questions?: CustomField[]
   /** A previously saved in-progress draft of the Questions step, if any. */
@@ -237,13 +261,19 @@ export function VolunteerOnboardingWizard({
     totalSteps: 4,
     initialStep: initialVolunteerId ? 2 : 0,
     formId,
-    stepSchemas: [personalDetailsSchema, availabilitySchema, resumeSchema, consentSchema],
+    stepSchemas: [stepOneSchema, availabilitySchema, resumeSchema, consentSchema],
     // Seeds the resume step from a server-loaded draft (resuming on a
     // fresh browser/session, so there's no localStorage draft to restore
     // from) - otherwise the wizard's own step value stays empty even
     // though `resumePath` state and the visible chip already show it.
     initialValues: [
-      initialProfile ? { phone: initialProfile.phone ?? "", location: initialProfile.location ?? "" } : INITIAL_STEP_VALUES[0],
+      initialProfile
+        ? {
+            phone: initialProfile.phone ?? "",
+            location: initialProfile.location ?? "",
+            dateOfBirth: formatDateOfBirthInput(initialProfile.dateOfBirth),
+          }
+        : INITIAL_STEP_VALUES[0],
       initialProfile ? { availability: initialProfile.availability ?? [] } : INITIAL_STEP_VALUES[1],
       initialDraft?.resumePath ? { resumePath: initialDraft.resumePath } : INITIAL_STEP_VALUES[2],
       INITIAL_STEP_VALUES[3],
@@ -279,7 +309,8 @@ export function VolunteerOnboardingWizard({
     updateScrollFades()
   }, [wizard.currentStepIndex, wizard.errors])
 
-  const personalDetails = (wizard.values[0] ?? {}) as Partial<PersonalDetails>
+  // As typed: the date of birth stays DD/MM/YYYY here, and the server stores it as a date.
+  const personalDetails = (wizard.values[0] ?? {}) as Partial<VolunteerOnboardingStepOne>
   const availability = (wizard.values[1] ?? {}) as Partial<Availability>
   const consent = (wizard.values[3] ?? {}) as Partial<Consent>
 
@@ -291,7 +322,7 @@ export function VolunteerOnboardingWizard({
     return fieldError(name) ? errorId(name) : undefined
   }
 
-  function updatePersonalDetails(patch: Partial<PersonalDetails>) {
+  function updatePersonalDetails(patch: Partial<VolunteerOnboardingStepOne>) {
     wizard.setStepValue(0, { ...personalDetails, ...patch })
   }
 
@@ -368,7 +399,9 @@ export function VolunteerOnboardingWizard({
       const submission = await submitVolunteerApplicationAction(
         answers,
         resumePath ?? undefined,
-        consent.agreedToTerms === true
+        consent.agreedToTerms === true,
+        // Name and size only, for staff; the stored file keeps its random name.
+        resumePath && resumeFile ? resumeFile : undefined
       )
       if (!submission.ok) {
         setSubmitError(
@@ -408,6 +441,8 @@ export function VolunteerOnboardingWizard({
       ? "Submit"
       : "Continue"
 
+  const consentError = fieldError("agreedToTerms") ? CONSENT_MESSAGE : undefined
+
   return (
     <form
       onSubmit={(event) => {
@@ -418,7 +453,7 @@ export function VolunteerOnboardingWizard({
     >
       <Stepper currentStepIndex={wizard.currentStepIndex} />
 
-      <div className="flex min-h-0 flex-1 flex-col bg-muted p-6 sm:p-14">
+      <div className="flex min-h-0 flex-1 flex-col bg-canvas p-6 sm:p-14">
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div
             ref={scrollRef}
@@ -426,234 +461,262 @@ export function VolunteerOnboardingWizard({
             className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             <div className="m-auto flex w-full max-w-[502px] flex-col gap-8">
-            {wizard.currentStepIndex === 0 && (
-              <>
-                <div className="flex flex-col gap-2">
-                  <h2 className="text-header-lg">Basic Info</h2>
-                  <p className="text-body-lg text-muted-foreground">
-                    Tell us a bit about yourself and how you&apos;d like to help.
-                  </p>
-                </div>
-                <hr className="border-border-default" />
-                <div className="flex flex-col gap-6">
-                  <div className="grid gap-6 sm:grid-cols-2">
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="firstName" className="gap-0.5 font-normal">First name</Label>
-                      <Input id="firstName" className={FIELD_CLASS} value={displayFirstName} readOnly aria-readonly="true" />
+              {wizard.currentStepIndex === 0 && (
+                <>
+                  <StepHeading
+                    title="Basic Info"
+                    description="Tell us a bit about yourself and how you’d like to help."
+                  />
+                  {/* Figma 1165:15638: names, then Date of birth beside Phone, then Email and Location full width. */}
+                  <div className="flex flex-col gap-6">
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="firstName" className="gap-0.5">First name</Label>
+                        <Input id="firstName" size="lg" className={FIELD_CLASS} value={displayFirstName} readOnly />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="lastName" className="gap-0.5">Last name</Label>
+                        <Input id="lastName" size="lg" className={FIELD_CLASS} value={displayLastName} readOnly />
+                      </div>
+                    </div>
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="dateOfBirth" className="gap-0.5">
+                          Date of birth
+                          <Required />
+                        </Label>
+                        {/* A plain text field, as drawn. The placeholder can't say which part is the day, so the
+                            hint tells screen readers and the error message says it to everyone. */}
+                        <Input
+                          id="dateOfBirth"
+                          autoComplete="bday"
+                          size="lg"
+                          placeholder="02/02/2026"
+                          className={FIELD_CLASS}
+                          value={personalDetails.dateOfBirth ?? ""}
+                          onChange={(event) => updatePersonalDetails({ dateOfBirth: event.target.value })}
+                          aria-required
+                          aria-invalid={Boolean(fieldError("dateOfBirth"))}
+                          aria-describedby={
+                            fieldError("dateOfBirth") ? `${errorId("dateOfBirth")} dateOfBirth-format` : "dateOfBirth-format"
+                          }
+                        />
+                        <span id="dateOfBirth-format" className="sr-only">
+                          Day, month, year, for example 25/12/1990
+                        </span>
+                        <FieldError id={errorId("dateOfBirth")} message={fieldError("dateOfBirth")} />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="phone" className="gap-0.5">
+                          Phone number
+                          <Required />
+                        </Label>
+                        <Input
+                          id="phone"
+                          type="tel"
+                          autoComplete="tel"
+                          size="lg"
+                          placeholder="123-456-789"
+                          className={FIELD_CLASS}
+                          value={personalDetails.phone ?? ""}
+                          onChange={(event) => updatePersonalDetails({ phone: event.target.value })}
+                          aria-required
+                          aria-invalid={Boolean(fieldError("phone"))}
+                          aria-describedby={describedBy("phone")}
+                        />
+                        <FieldError id={errorId("phone")} message={fieldError("phone")} />
+                      </div>
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="lastName" className="gap-0.5 font-normal">Last name</Label>
-                      <Input id="lastName" className={FIELD_CLASS} value={displayLastName} readOnly aria-readonly="true" />
-                    </div>
-                  </div>
-                  <div className="grid gap-6 sm:grid-cols-2">
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="email" className="gap-0.5 font-normal">
+                      <Label htmlFor="email" className="gap-0.5">
                         Email
                         <Required />
                       </Label>
-                      <Input id="email" className={FIELD_CLASS} value={displayEmail} readOnly aria-readonly="true" />
+                      <Input id="email" type="email" size="lg" className={FIELD_CLASS} value={displayEmail} readOnly />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="phone" className="gap-0.5 font-normal">
-                        Phone number
+                      <Label htmlFor="location" className="gap-0.5">
+                        Location
                         <Required />
                       </Label>
                       <Input
-                        id="phone"
-                        type="tel"
-                        placeholder="123-456-789"
+                        id="location"
+                        size="lg"
+                        placeholder="Enter your primary location"
                         className={FIELD_CLASS}
-                        value={personalDetails.phone ?? ""}
-                        onChange={(event) => updatePersonalDetails({ phone: event.target.value })}
-                        aria-invalid={Boolean(fieldError("phone"))}
-                        aria-describedby={describedBy("phone")}
+                        value={personalDetails.location ?? ""}
+                        onChange={(event) => updatePersonalDetails({ location: event.target.value })}
+                        aria-required
+                        aria-invalid={Boolean(fieldError("location"))}
+                        aria-describedby={describedBy("location")}
                       />
-                      <FieldError id={errorId("phone")} message={fieldError("phone")} />
+                      <FieldError id={errorId("location")} message={fieldError("location")} />
                     </div>
                   </div>
+                </>
+              )}
 
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="location" className="gap-0.5 font-normal">
-                      Location
+              {wizard.currentStepIndex === 1 && (
+                <>
+                  <StepHeading title="Availability" description="Let us know when you’re available to help." />
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="inline-flex items-center gap-0.5 text-body-sm">
+                      Weekly availability
                       <Required />
-                    </Label>
-                    <Input
-                      id="location"
-                      placeholder="Enter a city"
-                      className={FIELD_CLASS}
-                      value={personalDetails.location ?? ""}
-                      onChange={(event) => updatePersonalDetails({ location: event.target.value })}
-                      aria-invalid={Boolean(fieldError("location"))}
-                      aria-describedby={describedBy("location")}
+                    </legend>
+                    <p className="text-body-sm text-muted-foreground">Select the slots where you are free on a weekly basis.</p>
+                    <AvailabilityGrid
+                      value={availability.availability ?? []}
+                      onChange={(value) => wizard.setStepValue(1, { availability: value })}
+                      aria-describedby={describedBy("availability")}
+                      legend
                     />
-                    <FieldError id={errorId("location")} message={fieldError("location")} />
-                  </div>
-                </div>
-              </>
-            )}
-
-            {wizard.currentStepIndex === 1 && (
-              <>
-                <div className="flex flex-col gap-2">
-                  <h2 className="text-header-lg">Availability</h2>
-                  <p className="text-body-lg text-muted-foreground">Let us know when you&apos;re available to help.</p>
-                </div>
-                <hr className="border-border-default" />
-                <fieldset className="flex flex-col gap-2">
-                  <legend className="inline-flex items-center gap-0.5 text-body-sm">
-                    Weekly availability
-                    <Required />
-                  </legend>
-                  <p className="text-body-sm text-muted-foreground">Select the slots where you are free on a weekly basis.</p>
-                  <AvailabilityGrid
-                    value={availability.availability ?? []}
-                    onChange={(value) => wizard.setStepValue(1, { availability: value })}
-                    aria-describedby={describedBy("availability")}
-                    legend
-                  />
-                  <FieldError id={errorId("availability")} message={fieldError("availability")} />
-                </fieldset>
-
-                {submitError && (
-                  <p role="alert" className="text-body-sm text-danger">
-                    {submitError}
-                  </p>
-                )}
-              </>
-            )}
-
-            {wizard.currentStepIndex === 2 && volunteerId && (
-              <>
-                <div className="flex flex-col gap-2">
-                  <h2 className="text-header-lg">Questions</h2>
-                  <p className="text-body-lg text-muted-foreground">Answer a few questions so we can get to know you.</p>
-                </div>
-                <hr className="border-border-default" />
-                <div className="flex flex-col gap-6">
-                  <CustomFieldQuestions
-                    questions={questions}
-                    values={questionValues}
-                    errors={questionErrors}
-                    disabled={submitting}
-                    onChange={(id, value) => {
-                      setQuestionValues((current) => ({ ...current, [id]: value }))
-                      // The message was about the old answer.
-                      setQuestionErrors((current) => {
-                        if (!current[id]) return current
-                        const rest = { ...current }
-                        delete rest[id]
-                        return rest
-                      })
-                    }}
-                  />
-
-                  <ResumeUpload
-                    volunteerId={volunteerId}
-                    value={resumePath}
-                    file={resumeFile}
-                    onChange={updateResumePath}
-                    disabled={submitting}
-                    error={fieldError("resumePath")}
-                  />
-                </div>
-              </>
-            )}
-
-            {wizard.currentStepIndex === 3 && (
-              <>
-                <div className="flex flex-col gap-2">
-                  <h2 className="text-header-lg">Review</h2>
-                  <p className="text-body-lg text-muted-foreground">Make sure everything looks right before you submit.</p>
-                </div>
-                <hr className="border-border-default" />
-                <div className="flex flex-col gap-4">
-                  <SummaryCard title="Basic Info" onEdit={() => wizard.goToStep(0)}>
-                    <div className="flex gap-8">
-                      <dl className="flex flex-1 flex-col gap-4">
-                        <SummaryField label="First name" value={displayFirstName} />
-                        <SummaryField label="Email" value={displayEmail} />
-                        <SummaryField label="Location" value={personalDetails.location ?? ""} />
-                      </dl>
-                      <dl className="flex flex-1 flex-col gap-4">
-                        <SummaryField label="Last name" value={displayLastName} />
-                        <SummaryField label="Phone" value={personalDetails.phone ?? ""} />
-                      </dl>
-                    </div>
-                  </SummaryCard>
-
-                  <SummaryCard title="Availability" onEdit={() => wizard.goToStep(1)}>
-                    <AvailabilityGrid value={availability.availability ?? []} selectedClassName="bg-border-default" />
-                  </SummaryCard>
-
-                  <SummaryCard title="Questions" onEdit={() => wizard.goToStep(2)}>
-                    <dl className="flex flex-col gap-4">
-                      {questions.map((question) => {
-                        const value = questionValues[question.id]
-                        const display = Array.isArray(value) ? value.join(", ") : value === true ? "Yes" : value === false ? "No" : (value ?? "")
-                        return <SummaryField key={question.id} label={question.field_name} value={String(display)} />
-                      })}
-                      <div className="flex flex-col gap-1.5">
-                        <dt className="text-body-sm text-muted-foreground">Resume</dt>
-                        <dd>{resumePath ? <ResumeAttachmentChip file={resumeFile} /> : "—"}</dd>
-                      </div>
-                    </dl>
-                  </SummaryCard>
-
-                  <Alert variant="warning" className="items-start">
-                    <WarningIcon className="size-4" />
-                    <AlertTitle>Confirm your answers</AlertTitle>
-                    <AlertDescription>
-                      To prevent misidentification, please check that your responses are accurate.
-                    </AlertDescription>
-                    <label className="col-span-2 mt-2.5 flex w-full items-center gap-2 rounded-[6px] bg-muted p-2 text-body-sm">
-                      <Checkbox
-                        checked={consent.agreedToTerms === true}
-                        onCheckedChange={(checked) => wizard.setStepValue(3, { agreedToTerms: checked === true })}
-                        aria-invalid={Boolean(fieldError("agreedToTerms"))}
-                        aria-describedby={describedBy("agreedToTerms")}
-                        className="size-3.5 rounded-[2px] border-border-default"
-                      />
-                      I confirm that my answers were honest and true.
-                    </label>
-                  </Alert>
-                  <FieldError id={errorId("agreedToTerms")} message={fieldError("agreedToTerms")} />
+                    <FieldError id={errorId("availability")} message={fieldError("availability")} />
+                  </fieldset>
 
                   {submitError && (
                     <p role="alert" className="text-body-sm text-danger">
                       {submitError}
                     </p>
                   )}
-                </div>
-              </>
-            )}
-          </div>
+                </>
+              )}
+
+              {wizard.currentStepIndex === 2 && volunteerId && (
+                <>
+                  {/* Figma's intro is the organisation's own voice ("At Blueprint, we pride ourselves…");
+                      there is no organisation setting for it yet, so this stays neutral. */}
+                  <StepHeading title="Questions" description="Answer a few questions so we can get to know you." />
+                  <div className="flex flex-col gap-4">
+                    <CustomFieldQuestions
+                      questions={questions}
+                      values={questionValues}
+                      errors={questionErrors}
+                      disabled={submitting}
+                      className="gap-4"
+                      textareaPlaceholder="Type your response here."
+                      showRequiredMarkers={false}
+                      controlClassName="rounded-sm border-border-default"
+                      onChange={(id, value) => {
+                        setQuestionValues((current) => ({ ...current, [id]: value }))
+                        // The message was about the old answer.
+                        setQuestionErrors((current) => {
+                          if (!current[id]) return current
+                          const rest = { ...current }
+                          delete rest[id]
+                          return rest
+                        })
+                      }}
+                    />
+
+                    <ResumeUpload
+                      volunteerId={volunteerId}
+                      value={resumePath}
+                      file={resumeFile}
+                      onChange={updateResumePath}
+                      disabled={submitting}
+                      error={fieldError("resumePath")}
+                    />
+                  </div>
+                </>
+              )}
+
+              {wizard.currentStepIndex === 3 && (
+                <>
+                  <StepHeading
+                    title="Review"
+                    description="Make sure everything looks right before you submit."
+                    divider={false}
+                  />
+                  <div className="flex flex-col gap-6">
+                    <SummaryCard title="Basic Info" onEdit={() => wizard.goToStep(0)}>
+                      <dl className="grid grid-cols-2 gap-x-8 gap-y-4">
+                        <SummaryField label="First name" value={displayFirstName} />
+                        <SummaryField label="Last name" value={displayLastName} />
+                        <SummaryField label="Email" value={displayEmail} />
+                        <SummaryField label="Phone" value={personalDetails.phone ?? ""} />
+                        <SummaryField label="Location" value={personalDetails.location ?? ""} />
+                        {/* Not on the Review frames, which predate the field; it fills the cell beside Location. */}
+                        <SummaryField
+                          label="Date of birth"
+                          value={formatDateOfBirthForReview(personalDetails.dateOfBirth)}
+                        />
+                      </dl>
+                    </SummaryCard>
+
+                    <SummaryCard title="Availability" onEdit={() => wizard.goToStep(1)}>
+                      <div className="flex flex-col gap-1.5">
+                        {/* The grid's own caption says this to screen readers. */}
+                        <p aria-hidden className="text-body-sm text-muted-foreground">
+                          Weekly availability
+                        </p>
+                        <AvailabilityGrid value={availability.availability ?? []} selectedClassName="bg-border-default" />
+                      </div>
+                    </SummaryCard>
+
+                    <SummaryCard title="Questions" onEdit={() => wizard.goToStep(2)}>
+                      <dl className="flex flex-col gap-4">
+                        {questions.map((question) => {
+                          const value = questionValues[question.id]
+                          const display = Array.isArray(value) ? value.join(", ") : value === true ? "Yes" : value === false ? "No" : (value ?? "")
+                          return <SummaryField key={question.id} label={question.field_name} value={String(display)} />
+                        })}
+                        <div className="flex flex-col gap-1.5">
+                          <dt className="text-body-sm text-muted-foreground">Resume</dt>
+                          <dd>{resumePath ? <ResumeAttachment file={resumeFile} /> : "—"}</dd>
+                        </div>
+                      </dl>
+                    </SummaryCard>
+
+                    <div className="flex flex-col gap-1.5">
+                      <Alert variant="warning" className="items-start">
+                        <WarningIcon className="size-4" />
+                        <AlertTitle>Confirm your answers</AlertTitle>
+                        <AlertDescription>
+                          To prevent misidentification, please check that your responses are accurate.
+                        </AlertDescription>
+                        <label className="col-span-2 mt-2.5 flex w-full items-center gap-2 rounded-sm bg-secondary p-2 text-body-sm text-foreground">
+                          <Checkbox
+                            checked={consent.agreedToTerms === true}
+                            onCheckedChange={(checked) => wizard.setStepValue(3, { agreedToTerms: checked === true })}
+                            aria-invalid={Boolean(consentError)}
+                            aria-describedby={consentError ? errorId("agreedToTerms") : undefined}
+                          />
+                          I confirm that my answers were honest and true.
+                        </label>
+                      </Alert>
+                      <FieldError id={errorId("agreedToTerms")} message={consentError} />
+                    </div>
+
+                    {submitError && (
+                      <p role="alert" className="text-body-sm text-danger">
+                        {submitError}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
           {/* Masks the hard edge where content scrolls under the fixed header/footer, per the Figma comment on this step - only while there's actually more to scroll to in that direction. */}
           {showTopFade && (
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-muted to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-canvas to-transparent" />
           )}
           {showBottomFade && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-muted to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-canvas to-transparent" />
           )}
         </div>
 
         <div className="flex justify-end gap-2 pt-6">
           {!wizard.isFirstStep && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={wizard.prev}
-              disabled={submitting}
-              className={cn(NAV_BUTTON_CLASS, "border-border-default")}
-            >
-              <ArrowLeftIcon className="size-4" />
+            <Button type="button" variant="outline" size="lg" onClick={wizard.prev} disabled={submitting}>
+              <ArrowLeftIcon />
               Back
             </Button>
           )}
-          <Button type="submit" disabled={submitting} className={NAV_BUTTON_CLASS}>
+          <Button type="submit" size="lg" disabled={submitting}>
             {continueLabel}
-            {!wizard.isLastStep && <ArrowRightIcon className="size-4" />}
+            {!wizard.isLastStep && <ArrowRightIcon />}
           </Button>
         </div>
       </div>

@@ -1,40 +1,69 @@
 import { Suspense } from "react"
 
-import { PageHeader } from "@/components/common/data-display"
+import { Breadcrumbs } from "@/components/common/data-display"
 import { ErrorState, LoadingState } from "@/components/common/states"
+import { Skeleton } from "@/components/ui/skeleton"
 import { requireRole } from "@/features/auth"
+import { ApplicationsOverview, listApplications } from "@/features/crm"
 import { VolunteerList } from "@/features/volunteers"
-import { volunteerRepo, type VolunteerWithUser } from "@/lib/adapters"
 
-async function Volunteers() {
+import { loadDirectory } from "./_lib/directory"
+
+async function Applications() {
   // Pages render alongside the layout, so the layout's check doesn't gate this fetch.
-  // RLS still scopes rows to the admin's organization.
   await requireRole(["admin", "manager"])
 
-  let volunteers: VolunteerWithUser[]
-  try {
-    volunteers = await volunteerRepo.getAllWithUser()
-  } catch (error) {
-    console.error("Failed to load volunteers", error)
-    return (
-      <ErrorState title="Couldn't load volunteers" description="Refresh the page to try again." />
-    )
+  const result = await listApplications()
+  if (!result.ok) {
+    console.error("Failed to load applications", result.error)
+    return <ErrorState title="Couldn't load applications" description="Refresh the page to try again." />
   }
-
-  return <VolunteerList volunteers={volunteers} />
+  return <ApplicationsOverview applications={result.data} />
 }
 
-export default function AdminVolunteersPage() {
+async function Directory() {
+  const directory = await loadDirectory()
+  if (!directory.ok) {
+    return <ErrorState title="Couldn't load volunteers" description="Refresh the page to try again." />
+  }
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        breadcrumbs={[{ label: "Volunteers" }, { label: "Directory" }]}
-        title="Volunteer Directory"
-      />
+    <VolunteerList
+      volunteers={directory.volunteers}
+      answers={directory.answers}
+      canInvite={directory.canInvite}
+      heading="section"
+    />
+  )
+}
 
-      <Suspense fallback={<LoadingState label="Loading volunteers" />}>
-        <Volunteers />
+/**
+ * Figma "Volunteer CRM home": the Applications cards, then the Volunteer
+ * Directory. The directory alone is at /admin/volunteers/directory.
+ */
+export default function VolunteersHomePage() {
+  return (
+    <div className="flex flex-col gap-8">
+      <Breadcrumbs items={[{ label: "Volunteers" }]} placement="top-bar" />
+      {/* Figma has no visible title here; the top bar names the page. */}
+      <h1 className="sr-only">Volunteers</h1>
+
+      <Suspense
+        fallback={
+          <div role="status" className="flex gap-4">
+            <span className="sr-only">Loading applications</span>
+            <Skeleton aria-hidden className="h-24 w-60 rounded-xl bg-tertiary" />
+          </div>
+        }
+      >
+        <Applications />
       </Suspense>
+
+      {/* Figma's faint blue band behind the directory, edge to edge of the page. */}
+      <div className="-mx-4 bg-linear-to-b from-brand/6 to-transparent to-20% px-4 pt-10 md:-mx-6 md:px-6">
+        <Suspense fallback={<LoadingState label="Loading volunteers" />}>
+          <Directory />
+        </Suspense>
+      </div>
     </div>
   )
 }

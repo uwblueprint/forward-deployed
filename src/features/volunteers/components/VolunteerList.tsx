@@ -1,98 +1,205 @@
 "use client"
 
 import Link from "next/link"
-import { ChevronRightIcon } from "lucide-react"
+import { usePathname, useSearchParams } from "next/navigation"
+import { useCallback, useMemo, useRef, useState } from "react"
+import { ChevronRightIcon, DownloadIcon, PlusIcon } from "lucide-react"
 
 import { summarizeAvailability } from "@/components/common/availability-grid"
-import { InitialsAvatar, VOLUNTEER_STATUS_LABEL, VolunteerStatusChip } from "@/components/common/data-display"
-import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
+import { PageHeader, VOLUNTEER_STATUS_LABEL, VolunteerStatusChip } from "@/components/common/data-display"
+import { DataTable, type DataTableApi, type DataTableColumnDef } from "@/components/common/data-table"
+import { Button, buttonVariants } from "@/components/ui/button"
 import type { VolunteerWithUser } from "@/lib/adapters"
-import { formatDate, fullName } from "@/lib/format"
+import { downloadCsv } from "@/lib/download"
+import { formatTableDate, fullName } from "@/lib/format"
+
+import type { VolunteerAnswers } from "../api/volunteerAnswers"
+import { filterOptions, matchesFilters, NO_FILTERS, type VolunteerFilters } from "../utils/volunteerFilters"
+import { volunteersCsv } from "../utils/volunteersCsv"
+import { VolunteerFilterMenu } from "./VolunteerFilterMenu"
+import { VolunteerProfileFlyout } from "./VolunteerProfileFlyout"
 
 export type VolunteerListProps = {
   volunteers: VolunteerWithUser[]
+  /** Each volunteer's latest application answers, for the Filters menu's "Custom fields". */
+  answers?: VolunteerAnswers
+  /** Admins add volunteers by inviting them (Settings > Team); managers can't. */
+  canInvite?: boolean
+  /** "page": the directory is the page, with its own title. "section": it sits under the CRM home. */
+  heading?: "page" | "section"
 }
 
-const nameOf = ({ user }: VolunteerWithUser) => fullName(user)
+const PAGE_SIZES = [10, 20, 50]
 
-// Figma "Volunteer CRM" > Volunteer Directory. Availability and skills stay
-// out of the table but are still searched, so "tutoring" finds who can tutor.
-const HIDDEN_COLUMNS = { availability: false, skills: false }
+// Location, availability and skills stay out of the table but are still
+// searched, so "tutoring" finds who can tutor.
+const HIDDEN_COLUMNS = { location: false, availability: false, skills: false }
 
-const columns: DataTableColumnDef<VolunteerWithUser>[] = [
-  {
-    id: "name",
-    header: "Name",
-    accessorFn: (v) => nameOf(v) || "—",
-    cell: ({ row, getValue }) => (
-      <span className="flex items-center gap-2.5">
-        <InitialsAvatar name={nameOf(row.original)} />
-        <Link href={`/admin/volunteers/${row.original.id}`} className="font-medium underline-offset-4 hover:underline">
-          {getValue<string>()}
-        </Link>
-      </span>
-    ),
-  },
-  {
-    id: "email",
-    header: "Email",
-    accessorFn: (v) => v.user?.email ?? "—",
-    cell: ({ getValue }) => <span className="text-muted-foreground">{getValue<string>()}</span>,
-  },
-  {
-    id: "status",
-    header: "Status",
-    // The label, so searching "approved" finds approved volunteers.
-    accessorFn: (v) => VOLUNTEER_STATUS_LABEL[v.status],
-    cell: ({ row }) => <VolunteerStatusChip status={row.original.status} />,
-  },
-  { id: "location", header: "Location", accessorFn: (v) => v.location ?? "—" },
-  {
-    id: "availability",
-    header: "Availability",
-    enableSorting: false,
-    accessorFn: (v) => summarizeAvailability(v.availability) || "—",
-  },
-  {
-    id: "skills",
-    header: "Skills",
-    enableSorting: false,
-    accessorFn: (v) => v.skills.join(", ") || "—",
-  },
-  {
-    // ISO strings sort chronologically; the cell shows a readable date.
-    // The sign-up date. "Joined" is the approval date, shown on the profile.
-    id: "signedUp",
-    header: "Date",
-    accessorKey: "created_at",
-    cell: ({ getValue }) => formatDate(getValue<string>()),
-  },
-  {
-    id: "open",
-    header: () => <span className="sr-only">Open</span>,
-    enableSorting: false,
-    enableGlobalFilter: false,
-    cell: ({ row }) => (
-      <Link
-        href={`/admin/volunteers/${row.original.id}`}
-        aria-label={`Open ${nameOf(row.original) || "this volunteer"}'s profile`}
-        className="flex justify-end text-muted-foreground hover:text-foreground"
+const nameOf = ({ user }: VolunteerWithUser) => fullName(user) || "Unnamed volunteer"
+
+// Unnamed volunteers (a hidden user row) go last rather than among the U's.
+function byName(a: VolunteerWithUser, b: VolunteerWithUser) {
+  const [first, second] = [fullName(a.user), fullName(b.user)]
+  if (!first || !second) return Number(!first) - Number(!second)
+  return first.localeCompare(second, "en", { sensitivity: "base" })
+}
+
+function buildColumns(open: (volunteer: VolunteerWithUser) => void): DataTableColumnDef<VolunteerWithUser>[] {
+  return [
+    // Figma "Volunteer Directory": Name, Email (the only sort arrow), Status, Date.
+    { id: "name", header: "Name", enableSorting: false, accessorFn: nameOf },
+    { id: "email", header: "Email", accessorFn: (v) => v.user?.email ?? "—" },
+    {
+      id: "status",
+      header: "Status",
+      enableSorting: false,
+      // The label, so searching "active" finds approved volunteers.
+      accessorFn: (v) => VOLUNTEER_STATUS_LABEL[v.status],
+      cell: ({ row }) => <VolunteerStatusChip status={row.original.status} />,
+    },
+    { id: "location", header: "Location", accessorFn: (v) => v.location ?? "" },
+    { id: "availability", header: "Availability", accessorFn: (v) => summarizeAvailability(v.availability) },
+    { id: "skills", header: "Skills", accessorFn: (v) => v.skills.join(", ") },
+    {
+      // The sign-up date. "Joined" is the approval date, shown on the full profile.
+      id: "signedUp",
+      header: "Date",
+      enableSorting: false,
+      enableGlobalFilter: false,
+      accessorKey: "created_at",
+      cell: ({ getValue }) => formatTableDate(getValue<string>()),
+    },
+    {
+      id: "open",
+      header: () => <span className="sr-only">Open</span>,
+      enableSorting: false,
+      enableGlobalFilter: false,
+      cell: ({ row }) => (
+        <div className="flex justify-end">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Open ${nameOf(row.original)}'s profile`}
+            onClick={() => open(row.original)}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <ChevronRightIcon aria-hidden className="size-4" />
+          </Button>
+        </div>
+      ),
+    },
+  ]
+}
+
+/**
+ * Figma "Volunteer CRM" > Volunteer Directory. Clicking a row opens the
+ * volunteer's profile in a flyout; the URL carries ?volunteer=<id>, so a link
+ * (e.g. the "Volunteer accepted!" toast) can open it too.
+ */
+export function VolunteerList({ volunteers, answers, canInvite = false, heading = "page" }: VolunteerListProps) {
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const param = searchParams.get("volunteer")
+  const [openId, setOpenId] = useState(param)
+  // Follow Back/Forward, or a link to this page with another ?volunteer=.
+  const [seenParam, setSeenParam] = useState(param)
+  if (param !== seenParam) {
+    setSeenParam(param)
+    setOpenId(param)
+  }
+
+  const [filters, setFilters] = useState<VolunteerFilters>(NO_FILTERS)
+  const tableApi = useRef<DataTableApi<VolunteerWithUser>>(null)
+  const open = useCallback(
+    (volunteer: VolunteerWithUser) => {
+      setOpenId(volunteer.id)
+      // A history entry, so Back closes the flyout.
+      window.history.pushState(null, "", `${pathname}?volunteer=${volunteer.id}`)
+    },
+    [pathname]
+  )
+  const columns = useMemo(() => buildColumns(open), [open])
+
+  function close() {
+    setOpenId(null)
+    window.history.replaceState(null, "", pathname)
+  }
+
+  // Name has no sort arrow in Figma, so the rows arrive in name order instead.
+  const sorted = useMemo(() => [...volunteers].sort(byName), [volunteers])
+  const options = useMemo(() => filterOptions(volunteers, answers), [volunteers, answers])
+  const visible = useMemo(
+    () => sorted.filter((v) => matchesFilters(v, filters, answers?.byVolunteer[v.id])),
+    [sorted, filters, answers]
+  )
+
+  function exportRows(rows: VolunteerWithUser[]) {
+    downloadCsv("volunteers.csv", volunteersCsv(rows))
+  }
+
+  const actions = (
+    <>
+      <Button
+        variant="outline"
+        size="lg"
+        disabled={visible.length === 0}
+        onClick={() => exportRows(tableApi.current?.getShownRows() ?? visible)}
       >
-        <ChevronRightIcon aria-hidden className="size-4" />
-      </Link>
-    ),
-  },
-]
+        <DownloadIcon aria-hidden />
+        Export
+      </Button>
+      {canInvite && (
+        <Link href="/admin/settings/team" className={buttonVariants({ size: "lg" })}>
+          <PlusIcon aria-hidden />
+          Add volunteer
+        </Link>
+      )}
+    </>
+  )
 
-export function VolunteerList({ volunteers }: VolunteerListProps) {
   return (
-    <DataTable
-      data={volunteers}
-      columns={columns}
-      initialSorting={[{ id: "name", desc: false }]}
-      initialColumnVisibility={HIDDEN_COLUMNS}
-      searchPlaceholder="Search volunteers..."
-      itemNoun="volunteers"
-    />
+    <div className="flex flex-col gap-6">
+      {heading === "page" ? (
+        <PageHeader
+          breadcrumbs={[{ label: "Volunteers", href: "/admin/volunteers" }, { label: "Directory" }]}
+          breadcrumbsPlacement="top-bar"
+          title="Volunteer Directory"
+          actions={actions}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-header-lg">Volunteer Directory</h2>
+          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        </div>
+      )}
+
+      <DataTable
+        apiRef={tableApi}
+        data={visible}
+        columns={columns}
+        initialColumnVisibility={HIDDEN_COLUMNS}
+        searchPlaceholder="Search volunteers..."
+        itemNoun="volunteers"
+        pageSizeOptions={PAGE_SIZES}
+        filters={<VolunteerFilterMenu filters={filters} onChange={setFilters} options={options} />}
+        onRowClick={open}
+        rowSelection={{
+          getRowId: (volunteer) => volunteer.id,
+          getRowLabel: nameOf,
+          bulkActions: (selected) => (
+            <Button size="sm" variant="outline" onClick={() => exportRows(selected)}>
+              <DownloadIcon aria-hidden />
+              Export
+            </Button>
+          ),
+        }}
+      />
+
+      <VolunteerProfileFlyout
+        volunteerId={openId}
+        preview={volunteers.find((v) => v.id === openId)}
+        onClose={close}
+      />
+    </div>
   )
 }

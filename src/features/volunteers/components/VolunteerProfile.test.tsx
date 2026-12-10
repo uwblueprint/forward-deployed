@@ -24,6 +24,7 @@ const details: VolunteerDetails = {
     user_id: "u1",
     organization_id: "o1",
     status: "rejected",
+    date_of_birth: null,
     phone: "555-123-4567",
     location: "Waterloo, ON",
     availability: [
@@ -35,6 +36,9 @@ const details: VolunteerDetails = {
     emergency_contact_phone: "555-987-6543",
     emergency_contact_relationship: "Sibling",
     consent_accepted_at: "2026-10-01T12:00:00Z",
+    avatar_path: null,
+    bio: null,
+    notification_preferences: {},
     created_at: "2026-10-01T12:00:00Z",
     updated_at: "2026-10-01T12:00:00Z",
   },
@@ -45,7 +49,11 @@ const details: VolunteerDetails = {
     applicantMessage: "Not this season",
     submittedAt: "2026-10-02T12:00:00Z",
     reviewedAt: "2026-10-03T12:00:00Z",
-  hasResume: true,
+    hasResume: true,
+    answers: [
+      { questionId: "q1", question: "Why do you want to volunteer with us?", fieldType: "textarea", answer: "To help out" },
+      { questionId: "q2", question: "Do you drive?", fieldType: "checkbox", answer: true },
+    ],
   },
   events: [
     {
@@ -83,18 +91,24 @@ beforeEach(() => {
 })
 
 describe("VolunteerProfile", () => {
-  it("shows the profile, latest application, and event history", () => {
+  it("shows the profile and event history on the Profile tab", () => {
     render(<VolunteerProfile details={details} canRename={false} />)
 
-    expect(screen.getByRole("heading", { name: "Sam Lee" })).toBeInTheDocument()
-    expect(screen.getByText("sam@example.com")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Monday evening" })).toHaveClass("bg-primary")
-    expect(screen.getByRole("button", { name: "Saturday evening" })).toHaveClass("bg-primary")
-    expect(screen.getByRole("button", { name: "Monday morning" })).not.toHaveClass("bg-primary")
+    expect(screen.getByRole("heading", { level: 1, name: "Sam Lee" })).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Profile" })).toHaveAttribute("aria-selected", "true")
+    const row = (label: string) => screen.getByText(label).nextElementSibling?.textContent
+    expect(row("Email")).toBe("sam@example.com")
+    expect(row("Phone")).toBe("555-123-4567")
+    expect(row("Status")).toBe("Rejected")
     expect(screen.getByText("Jamie Lee (Sibling) · 555-987-6543")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Monday evening" })).toHaveAttribute("title", "Available")
+    expect(screen.getByRole("button", { name: "Saturday evening" })).toHaveAttribute("title", "Available")
+    expect(screen.getByRole("button", { name: "Monday morning" })).toHaveAttribute("title", "Not available")
 
-    expect(screen.getByText("Not this season")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open application" })).toHaveAttribute("href", "/admin/applications/a1")
+    // The resume opens through the review page's signed link, in a new tab.
+    const resume = screen.getByRole("link", { name: /View resume/ })
+    expect(resume).toHaveAttribute("href", "/admin/applications/a1/resume")
+    expect(resume).toHaveAttribute("target", "_blank")
 
     expect(screen.getByText("1 event attended · 3.5 hours")).toBeInTheDocument()
     const eventTable = screen.getByRole("table", { name: "" }) // only the event history table has a <table>
@@ -114,7 +128,28 @@ describe("VolunteerProfile", () => {
     ])
   })
 
-  it("handles a volunteer with no application or signups", () => {
+  it("shows the latest application and its answers on the Application tab", async () => {
+    const user = userEvent.setup()
+    render(<VolunteerProfile details={details} canRename={false} />)
+
+    await user.click(screen.getByRole("tab", { name: "Application" }))
+    expect(screen.getByText("Not this season")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Open application" })).toHaveAttribute("href", "/admin/applications/a1")
+    expect(screen.getByText("Why do you want to volunteer with us?").nextElementSibling).toHaveTextContent("To help out")
+    expect(screen.getByText("Do you drive?").nextElementSibling).toHaveTextContent("Yes")
+  })
+
+  it("goes back to the directory, with or without this profile open", () => {
+    render(<VolunteerProfile details={details} canRename={false} />)
+    expect(screen.getByRole("link", { name: "Show in the directory" })).toHaveAttribute(
+      "href",
+      "/admin/volunteers?volunteer=v1"
+    )
+    expect(screen.getByRole("link", { name: "Close profile" })).toHaveAttribute("href", "/admin/volunteers")
+  })
+
+  it("handles a volunteer with no application or signups", async () => {
+    const user = userEvent.setup()
     render(
       <VolunteerProfile
         details={{ ...details, latestApplication: null, events: [], eventsAttended: 0, hours: 0 }}
@@ -122,9 +157,12 @@ describe("VolunteerProfile", () => {
       />
     )
 
-    expect(screen.getByText("No application yet.")).toBeInTheDocument()
+    expect(screen.getByText("No resume yet.")).toBeInTheDocument()
     expect(screen.getByText("No event signups yet.")).toBeInTheDocument()
     expect(screen.getByText("0 events attended · 0 hours")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("tab", { name: "Application" }))
+    expect(screen.getByText("No application yet.")).toBeInTheDocument()
   })
 
   describe("joined date", () => {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -11,6 +11,8 @@ vi.mock("../api/actions", () => ({
   updateMyOnboardingDetailsAction: (...args: unknown[]) => mockUpdateDetails(...args),
 }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh }) }))
+vi.mock("@/components/ui/toast", () => ({ toast: { success: (...args: unknown[]) => mockToastSuccess(...args) } }))
+const mockToastSuccess = vi.fn()
 
 import type { MyProfile } from "../api/myProfile"
 import { MyProfileForm } from "./MyProfileForm"
@@ -41,7 +43,7 @@ describe("MyProfileForm", () => {
     await user.type(screen.getByLabelText("Location"), "Kitchener")
     await user.click(screen.getByRole("button", { name: "Save changes" }))
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved."))
+    await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledWith("Changes saved", expect.anything()))
     expect(mockUpdateName).toHaveBeenCalledWith("user-1", { firstName: "Ada", lastName: "Byron" })
     expect(mockUpdateDetails).toHaveBeenCalledWith({
       phone: "519-555-0101",
@@ -73,7 +75,7 @@ describe("MyProfileForm", () => {
     await user.type(screen.getByLabelText("Last name"), "Byron")
     await user.click(screen.getByRole("button", { name: "Save changes" }))
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved."))
+    await waitFor(() => expect(mockToastSuccess).toHaveBeenCalled())
     expect(mockUpdateName).toHaveBeenCalledTimes(1)
     // Availability is replaced wholesale on the server, so it is left alone.
     expect(mockUpdateDetails).not.toHaveBeenCalled()
@@ -109,18 +111,17 @@ describe("MyProfileForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your phone, location and availability couldn't be saved; the rest was. Try again."
     )
-    expect(screen.getByRole("status")).toHaveTextContent("")
+    expect(mockToastSuccess).not.toHaveBeenCalled()
     // The saved name is picked up by the rest of the page.
     expect(mockRefresh).toHaveBeenCalled()
   })
 
-  it("clears \"Saved.\" once a field is edited again", async () => {
+  it("clears \"No changes to save.\" once a field is edited again", async () => {
     const user = userEvent.setup()
     render(<MyProfileForm profile={profile} />)
 
-    await user.type(screen.getByLabelText("Location"), " North")
     await user.click(screen.getByRole("button", { name: "Save changes" }))
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved."))
+    expect(screen.getByRole("status")).toHaveTextContent("No changes to save.")
 
     await user.type(screen.getByLabelText("Location"), "!")
     expect(screen.getByRole("status")).toHaveTextContent("")
@@ -147,7 +148,55 @@ describe("MyProfileForm", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }))
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Your session has expired")
-    expect(screen.getByRole("status")).toHaveTextContent("")
+    expect(mockToastSuccess).not.toHaveBeenCalled()
     expect(mockRefresh).not.toHaveBeenCalled()
+  })
+
+  it("lays out Figma's Personal information tab, with the full name as one labelled group", () => {
+    render(<MyProfileForm profile={profile} />)
+
+    expect(screen.getByRole("tablist", { name: "Settings sections" })).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Personal information" })).toHaveAttribute("aria-selected", "true")
+    // The other Figma tabs need a backend first, so they aren't offered.
+    expect(screen.queryByRole("tab", { name: "Email notifications" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("tab", { name: "Account" })).not.toBeInTheDocument()
+    const name = screen.getByRole("group", { name: "Full name" })
+    expect(within(name).getByLabelText("First name")).toHaveValue("Ada")
+    expect(within(name).getByLabelText("Last name")).toHaveValue("Lovelace")
+  })
+
+  it("links Contact support only when there is an address to write to", () => {
+    const { rerender } = render(<MyProfileForm profile={profile} />)
+    expect(screen.queryByRole("link", { name: "Contact support" })).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Email")).toHaveAccessibleDescription(
+      "Your email is how you sign in, so it can't be changed here."
+    )
+
+    rerender(<MyProfileForm profile={profile} contactEmail="help@example.org" />)
+    expect(screen.getByRole("link", { name: "Contact support" })).toHaveAttribute("href", "mailto:help@example.org")
+  })
+
+  it("puts back the saved values on Cancel", async () => {
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={profile} />)
+
+    const cancel = screen.getByRole("button", { name: "Cancel" })
+    expect(cancel).toBeDisabled()
+    await user.clear(screen.getByLabelText("Location"))
+    await user.type(screen.getByLabelText("Location"), "Kitchener")
+    await user.click(cancel)
+
+    expect(screen.getByLabelText("Location")).toHaveValue("Waterloo")
+    expect(cancel).toBeDisabled()
+    expect(mockUpdateDetails).not.toHaveBeenCalled()
+  })
+
+  it("asks a volunteer without a profile to finish their application", () => {
+    render(<MyProfileForm profile={{ ...profile, details: null }} />)
+
+    expect(screen.getByRole("link", { name: "finish your volunteer application" })).toHaveAttribute(
+      "href",
+      "/volunteers/onboarding"
+    )
   })
 })

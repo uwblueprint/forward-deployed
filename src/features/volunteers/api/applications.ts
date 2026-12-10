@@ -5,7 +5,7 @@ import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { RLS_VIOLATION, UNIQUE_VIOLATION } from "@/lib/pg-errors"
 
-import { consentSchema, resumeSchema } from "../schemas/volunteerSchema"
+import { consentSchema, resumeFileSchema, resumeSchema } from "../schemas/volunteerSchema"
 
 export type VolunteerApplicationError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -65,11 +65,16 @@ const CONSENT_GIVEN_SIGNAL = new Date(0).toISOString()
  * `agreedToTerms` is the confirm checkbox on the wizard's last step. Consent is
  * recorded here, at submit, and not when the profile row is first saved: that
  * happens two steps earlier, before the volunteer has seen the terms.
+ *
+ * `resumeFile` is the original file name and size, so staff see what the
+ * applicant attached rather than the stored file's random name. Optional (an
+ * older draft may not have it), and only ever saved with `resumePath`.
  */
 export async function submitVolunteerApplication(
   responses: unknown = {},
   resumePath?: unknown,
-  agreedToTerms?: unknown
+  agreedToTerms?: unknown,
+  resumeFile?: unknown
 ): Promise<VolunteerApplicationResult<{ id: string }>> {
   const parsedConsent = consentSchema.safeParse({ agreedToTerms })
   if (!parsedConsent.success) {
@@ -83,6 +88,15 @@ export async function submitVolunteerApplication(
   if (!parsedResume.success) {
     return { ok: false, error: { type: "validation", fieldErrors: { resumePath: ["Attach your resume as a PDF"] } } }
   }
+
+  const parsedFile = resumeFile == null ? null : resumeFileSchema.safeParse(resumeFile)
+  if (parsedFile && !parsedFile.success) {
+    const issue = parsedFile.error.issues[0]?.message ?? "Attach your resume again"
+    return { ok: false, error: { type: "validation", fieldErrors: { resumeFile: [issue] } } }
+  }
+  const fileColumns = parsedFile
+    ? { resume_file_name: parsedFile.data.name, resume_file_size: parsedFile.data.size }
+    : {}
 
   const { supabase, user } = await getSession()
 
@@ -136,7 +150,12 @@ export async function submitVolunteerApplication(
 
   const { data: application, error: applicationError } = await supabase
     .from("applications")
-    .insert({ volunteer_id: volunteer.id, responses: validated.data, resume_path: parsedResume.data.resumePath })
+    .insert({
+      volunteer_id: volunteer.id,
+      responses: validated.data,
+      resume_path: parsedResume.data.resumePath,
+      ...fileColumns,
+    })
     .select("id")
     .single()
 

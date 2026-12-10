@@ -2,7 +2,14 @@ import { z } from "zod"
 
 import { getUserRole } from "@/features/auth"
 import type { VolunteerWithUser } from "@/lib/adapters"
-import type { Enums, Json, Tables } from "@/lib/supabase/database.types"
+import {
+  answeredQuestionIds,
+  labelAnswers,
+  questionSnapshot,
+  responsesObject,
+  type ApplicationAnswer,
+} from "@/lib/applicationAnswers"
+import type { Enums, Tables } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
@@ -19,6 +26,8 @@ export type ApplicationReviewError =
 
 export type ApplicationReviewResult<T> = Result<T, ApplicationReviewError>
 
+export type { ApplicationAnswer }
+
 /** One row of the review queue: a volunteer's latest application. */
 export interface ApplicationSummary {
   id: string
@@ -28,14 +37,8 @@ export interface ApplicationSummary {
   volunteerId: string
   /** Null only if RLS hides the user row. */
   applicant: Person | null
-}
-
-export interface ApplicationAnswer {
-  questionId: string
-  question: string
-  fieldType: string
-  /** Null when the question was left blank. */
-  answer: Json | null
+  /** The caller's own application, which they can't decide. */
+  isOwn: boolean
 }
 
 export interface PastApplication {
@@ -114,7 +117,9 @@ export async function listApplications(): Promise<ApplicationReviewResult<Applic
   const page = (from: number) =>
     session.supabase
       .from("applications")
-      .select("id, status, submitted_at, reviewed_at, volunteer_id, volunteer:volunteers(user:users(first_name, last_name, email))")
+      .select(
+        "id, status, submitted_at, reviewed_at, volunteer_id, volunteer:volunteers(user_id, user:users(first_name, last_name, email))"
+      )
       .order("submitted_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, from + PAGE_SIZE - 1)
@@ -139,6 +144,7 @@ export async function listApplications(): Promise<ApplicationReviewResult<Applic
     reviewedAt: row.reviewed_at,
     volunteerId: row.volunteer_id,
     applicant: row.volunteer?.user ?? null,
+    isOwn: row.volunteer?.user_id === session.userId,
   }))
 
   summaries.sort((a, b) => {
@@ -150,21 +156,6 @@ export async function listApplications(): Promise<ApplicationReviewResult<Applic
   })
 
   return { ok: true, data: summaries }
-}
-
-type QuestionSnapshot = { id: string; field_name: string; field_type: string }
-
-function asQuestions(value: Json): QuestionSnapshot[] {
-  if (!Array.isArray(value)) return []
-  return value.filter(
-    (q): q is QuestionSnapshot =>
-      typeof q === "object" &&
-      q !== null &&
-      !Array.isArray(q) &&
-      typeof q.id === "string" &&
-      typeof q.field_name === "string" &&
-      typeof q.field_type === "string"
-  )
 }
 
 /**
@@ -195,12 +186,9 @@ export async function getApplicationReview(
   const isOwn = application.volunteer.user_id === userId
   const canManageNote = role === "admin" && !isOwn
 
-  const responses: Record<string, Json | undefined> =
-    typeof application.responses === "object" && application.responses !== null && !Array.isArray(application.responses)
-      ? application.responses
-      : {}
-  const snapshot = asQuestions(application.questions)
-  const answeredIds = Object.keys(responses).filter((key) => z.guid().safeParse(key).success)
+  const responses = responsesObject(application.responses)
+  const snapshot = questionSnapshot(application.questions)
+  const answeredIds = answeredQuestionIds(responses)
 
   const [siblings, questions, note] = await Promise.all([
     supabase
@@ -242,12 +230,7 @@ export async function getApplicationReview(
       isOwn,
       isLatest: latestId === application.id,
       latestApplicationId: latestId === application.id ? null : latestId,
-      answers: (questions.data ?? []).map((q) => ({
-        questionId: q.id,
-        question: q.field_name,
-        fieldType: q.field_type,
-        answer: responses[q.id] ?? null,
-      })),
+      answers: labelAnswers(questions.data ?? [], responses),
       hasResume: Boolean(application.resume_path),
       canManageNote,
       note: note.data?.internal_note ?? null,
@@ -295,4 +278,24 @@ export async function getApplicationResumeUrl(applicationId: string): Promise<Ap
   if (!link?.signedUrl) return { ok: false, error: { type: "not-found" } }
 
   return { ok: true, data: link.signedUrl }
+}
+
+/**
+ * The message a rejection sends when the reviewer writes none: the
+ * organization's default, or null if it has none. Staff read it to show the
+ * reviewer what the applicant will see.
+ */
+export async function getDefaultRejectionMessage(): Promise<ApplicationReviewResult<string | null>> {
+  const session = await staffSession()
+  if (!session.ok) return session
+
+  // RLS returns only the caller's own organization.
+  const { data, error } = await session.supabase
+    .from("organizations")
+    .select("default_rejection_message")
+    .limit(1)
+    .maybeSingle()
+
+  if (error) return { ok: false, error: backendError("crm/applicationReview", error) }
+  return { ok: true, data: data?.default_rejection_message ?? null }
 }

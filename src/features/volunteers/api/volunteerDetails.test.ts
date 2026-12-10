@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { mockGetUser, mockGetUserRole, mockFrom, mockVolunteer, mockApplication, mockRegistrations, mockOrganization } =
-  vi.hoisted(() => ({
+const {
+  mockGetUser,
+  mockGetUserRole,
+  mockFrom,
+  mockVolunteer,
+  mockApplication,
+  mockRegistrations,
+  mockOrganization,
+  mockCustomFields,
+} = vi.hoisted(() => ({
+    mockCustomFields: vi.fn(),
     mockGetUser: vi.fn(),
     mockGetUserRole: vi.fn(),
     mockFrom: vi.fn(),
@@ -33,6 +42,9 @@ vi.mock("@/lib/supabase/server", () => ({
       if (table === "organizations") {
         return { select: () => ({ eq: () => ({ maybeSingle: mockOrganization }) }) }
       }
+      if (table === "custom_fields") {
+        return { select: () => ({ in: () => ({ eq: () => ({ order: () => ({ order: mockCustomFields }) }) }) }) }
+      }
       throw new Error(`unexpected table: ${table}`)
     }),
   })),
@@ -41,6 +53,8 @@ vi.mock("@/lib/supabase/server", () => ({
 import { getVolunteerDetails } from "./volunteerDetails"
 
 const VOLUNTEER_ID = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
+const Q1 = "aaaaaaaa-0000-4000-8000-000000000001"
+const Q2 = "aaaaaaaa-0000-4000-8000-000000000002"
 const ORG_ID = "11111111-2222-4333-8444-555555555555"
 
 const volunteerRow = {
@@ -82,6 +96,11 @@ function found() {
       submitted_at: "2026-11-02T00:00:00Z",
       reviewed_at: "2026-11-03T00:00:00Z",
       resume_path: "v1/resume.pdf",
+      questions: [
+        { id: Q1, field_name: "Why us?", field_type: "textarea", options: [], required: true },
+        { id: Q2, field_name: "Do you drive?", field_type: "checkbox", options: [], required: false },
+      ],
+      responses: { [Q1]: "To help", stray: "dropped" },
     },
     error: null,
   })
@@ -137,7 +156,13 @@ describe("getVolunteerDetails", () => {
       submittedAt: "2026-11-02T00:00:00Z",
       reviewedAt: "2026-11-03T00:00:00Z",
       hasResume: true,
+      // Labelled with the questions as they were asked; an answer to no question is dropped.
+      answers: [
+        { questionId: Q1, question: "Why us?", fieldType: "textarea", answer: "To help" },
+        { questionId: Q2, question: "Do you drive?", fieldType: "checkbox", answer: null },
+      ],
     })
+    expect(mockFrom).not.toHaveBeenCalledWith("custom_fields")
     // Latest event first; a registration whose event RLS hides is left out.
     expect(result.data.events.map((item) => item.registrationId)).toEqual(["r4", "r2", "r1", "r3"])
     expect(result.data.events[2]).toEqual({
@@ -150,6 +175,32 @@ describe("getVolunteerDetails", () => {
     expect(result.data.hours).toBe(4.5)
     expect(result.data.skillOptions).toEqual(["Cooking", "Driving"])
     expect(mockRegistrations).toHaveBeenCalledWith("volunteer_id", VOLUNTEER_ID)
+  })
+
+  it("labels an application saved before question snapshots with today's questions", async () => {
+    staff()
+    found()
+    mockApplication.mockResolvedValue({
+      data: {
+        id: "app-1",
+        status: "pending",
+        applicant_message: null,
+        submitted_at: "2026-11-02T00:00:00Z",
+        reviewed_at: null,
+        resume_path: null,
+        questions: [],
+        responses: { [Q1]: "To help" },
+      },
+      error: null,
+    })
+    mockCustomFields.mockResolvedValue({ data: [{ id: Q1, field_name: "Why us (today)?", field_type: "textarea" }], error: null })
+
+    const result = await getVolunteerDetails(VOLUNTEER_ID)
+
+    expect(result.ok && result.data.latestApplication).toMatchObject({
+      hasResume: false,
+      answers: [{ questionId: Q1, question: "Why us (today)?", fieldType: "textarea", answer: "To help" }],
+    })
   })
 
   it("handles a volunteer with no application, signups, or organization", async () => {

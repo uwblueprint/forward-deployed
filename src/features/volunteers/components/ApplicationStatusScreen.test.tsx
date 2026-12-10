@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import confetti from "canvas-confetti"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ApplicationStatus } from "../api/applicationStatus"
 import { ApplicationStatusScreen } from "./ApplicationStatusScreen"
@@ -16,12 +17,28 @@ const base: ApplicationStatus = {
   submittedAt: "2026-10-02T12:00:00Z",
 }
 
+beforeEach(() => {
+  localStorage.clear()
+  vi.mocked(confetti).mockClear()
+})
+
 describe("ApplicationStatusScreen", () => {
-  it("shows the pending state with the submitted date", () => {
+  it("shows the pending state with the submitted date as day-month-year", () => {
     render(<ApplicationStatusScreen status={base} />)
 
     expect(screen.getByText("Your Application is in Review")).toBeInTheDocument()
-    expect(screen.getByText("Oct 2, 2026")).toBeInTheDocument()
+    expect(screen.getByText("02-10-2026")).toBeInTheDocument()
+    expect(screen.getByText("3-10 days")).toBeInTheDocument()
+  })
+
+  it("says where the decision email will go, linking the applicant's address", () => {
+    const { rerender } = render(<ApplicationStatusScreen status={base} email="flora@example.org" />)
+
+    expect(screen.getByText(/Expect an email soon to/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "flora@example.org" })).toHaveAttribute("href", "mailto:flora@example.org")
+
+    rerender(<ApplicationStatusScreen status={base} />)
+    expect(screen.getByText(/We'll email you once a decision is made\./)).toBeInTheDocument()
   })
 
   it("shows the approved state with a link to the dashboard", () => {
@@ -29,6 +46,40 @@ describe("ApplicationStatusScreen", () => {
 
     expect(screen.getByText("You're in!")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Go to Dashboard" })).toHaveAttribute("href", "/dashboard")
+  })
+
+  it("names the organization the volunteer joined, or leaves the name out", () => {
+    const { rerender } = render(
+      <ApplicationStatusScreen status={{ ...base, status: "approved" }} organizationName="Cleveview Collective" />
+    )
+    expect(screen.getByText("Volunteer for your first event with Cleveview Collective.")).toBeInTheDocument()
+
+    rerender(<ApplicationStatusScreen status={{ ...base, status: "approved" }} />)
+    expect(screen.getByText("Volunteer for your first event.")).toBeInTheDocument()
+    expect(screen.queryByText(/Blueprint/)).not.toBeInTheDocument()
+  })
+
+  it("celebrates each outcome once, not on every visit", () => {
+    const { unmount } = render(<ApplicationStatusScreen status={base} />)
+    expect(confetti).toHaveBeenCalledTimes(1)
+    unmount()
+
+    render(<ApplicationStatusScreen status={base} />)
+    expect(confetti).toHaveBeenCalledTimes(1)
+  })
+
+  it("celebrates the approval even after the review was celebrated", () => {
+    const { unmount } = render(<ApplicationStatusScreen status={base} />)
+    unmount()
+    render(<ApplicationStatusScreen status={{ ...base, status: "approved" }} />)
+
+    expect(confetti).toHaveBeenCalledTimes(2)
+  })
+
+  it("does not celebrate a rejection", () => {
+    render(<ApplicationStatusScreen status={{ ...base, status: "rejected" }} />)
+
+    expect(confetti).not.toHaveBeenCalled()
   })
 
   it("shows the rejected state with the applicant message", () => {

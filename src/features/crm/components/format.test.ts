@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { daysSince, formatDays, nextPendingApplicationId } from "./format"
+import { applicantName, daysSince, formatDays, formatDaysAgo, isOverdue, nextPendingApplicationId } from "./format"
 
 const queue = [
   { id: "p1", status: "pending" },
@@ -54,5 +54,34 @@ describe("formatDays", () => {
     [9, "9 days"],
   ])("%d -> %s", (days, text) => {
     expect(formatDays(days)).toBe(text)
+  })
+})
+
+describe("formatDaysAgo", () => {
+  it("reads like the Applicants list in Figma", () => {
+    expect(formatDaysAgo(0)).toBe("Today")
+    expect(formatDaysAgo(1)).toBe("1 day ago")
+    expect(formatDaysAgo(9)).toBe("9 days ago")
+  })
+})
+
+describe("isOverdue", () => {
+  const NOW = Date.parse("2026-11-20T15:00:00.000Z")
+  const daysAgo = (days: number) => new Date(NOW - days * 24 * 60 * 60 * 1000).toISOString()
+
+  it("flags only an undecided application that has waited more than 7 days", () => {
+    expect(isOverdue({ status: "pending", submittedAt: daysAgo(8) }, NOW)).toBe(true)
+    expect(isOverdue({ status: "pending", submittedAt: daysAgo(7) }, NOW)).toBe(false)
+    expect(isOverdue({ status: "rejected", submittedAt: daysAgo(30) }, NOW)).toBe(false)
+  })
+})
+
+describe("applicantName", () => {
+  it("falls back to the email, then to a placeholder", () => {
+    expect(applicantName({ applicant: { first_name: "Ana", last_name: "Doe", email: "ana@example.com" } })).toBe("Ana Doe")
+    expect(applicantName({ applicant: { first_name: null, last_name: null, email: "ana@example.com" } })).toBe(
+      "ana@example.com"
+    )
+    expect(applicantName({ applicant: null })).toBe("Unknown applicant")
   })
 })

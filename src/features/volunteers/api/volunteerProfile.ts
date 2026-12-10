@@ -4,6 +4,8 @@ import { getSession } from "@/lib/supabase/session"
 
 import {
   availabilitySchema,
+  dateOfBirthSchema,
+  parseDateOfBirth,
   personalDetailsSchema,
   volunteerProfileUpdateSchema,
   type VolunteerProfileUpdate,
@@ -140,14 +142,18 @@ export async function updateMyVolunteerProfile(
   return updateVolunteerProfile(volunteer.id, input)
 }
 
-const onboardingDetailsSchema = personalDetailsSchema.extend(availabilitySchema.shape)
+// Date of birth is optional here: the wizard always sends it, but My Profile
+// also saves through this function and has no date of birth field.
+const onboardingDetailsSchema = personalDetailsSchema
+  .extend(availabilitySchema.shape)
+  .extend(dateOfBirthSchema.partial().shape)
 
 /**
  * The onboarding wizard's first two steps for someone who already has a
  * profile: a returning visitor, or a volunteer applying again. Only phone,
- * location and availability - the wizard never asks for skills or an
- * emergency contact, so those are left as they are (updateVolunteerProfile
- * would require them).
+ * location, date of birth (when given) and availability - the wizard never
+ * asks for skills or an emergency contact, so those are left as they are
+ * (updateVolunteerProfile would require them).
  */
 export async function updateMyOnboardingDetails(input: unknown): Promise<VolunteerProfileResult<{ id: string }>> {
   const parsed = onboardingDetailsSchema.safeParse(input)
@@ -163,7 +169,11 @@ export async function updateMyOnboardingDetails(input: unknown): Promise<Volunte
 
   const { data, error } = await supabase
     .from("volunteers")
-    .update({ phone: parsed.data.phone, location: parsed.data.location })
+    .update({
+      phone: parsed.data.phone,
+      location: parsed.data.location,
+      ...(parsed.data.dateOfBirth ? { date_of_birth: parseDateOfBirth(parsed.data.dateOfBirth) } : {}),
+    })
     .eq("user_id", user.id)
     .select("id")
     .maybeSingle()

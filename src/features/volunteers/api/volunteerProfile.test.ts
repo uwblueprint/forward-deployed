@@ -253,6 +253,27 @@ describe("updateMyOnboardingDetails", () => {
     ])
   })
 
+  it("saves the wizard's date of birth as a date, and leaves it alone when My Profile sends none", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1" }, error: null })
+
+    expect(await updateMyOnboardingDetails({ ...details, dateOfBirth: "25/12/1990" })).toEqual({
+      ok: true,
+      data: { id: "volunteer-1" },
+    })
+    expect(mockUpdate).toHaveBeenCalledWith({ phone: "555-123-4567", location: "Waterloo", date_of_birth: "1990-12-25" })
+  })
+
+  it("refuses a date of birth outside the database's range", async () => {
+    const result = await updateMyOnboardingDetails({ ...details, dateOfBirth: "01/01/1900" })
+
+    expect(result).toEqual({
+      ok: false,
+      error: { type: "validation", fieldErrors: { dateOfBirth: ["Enter a date after 1 January 1900"] } },
+    })
+    expect(mockGetUser).not.toHaveBeenCalled()
+  })
+
   it("hides the database's own message when the save fails", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
     mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: { message: "column secret does not exist" } })

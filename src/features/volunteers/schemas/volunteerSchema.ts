@@ -21,7 +21,7 @@ const shiftEnum = z.enum(SHIFTS, "Pick a shift preference")
 // without a dedicated phone-number library.
 const PHONE_PATTERN = /^[0-9+()\-\s]{7,20}$/
 
-// --- Five independent field groups -----------------------------------------
+// --- Independent field groups -------------------------------------------------
 
 // Only phone/location (volunteers table) live here. first_name/last_name
 // (users table) are collected at registration (see #19) and no longer
@@ -33,6 +33,68 @@ const PHONE_PATTERN = /^[0-9+()\-\s]{7,20}$/
 export const personalDetailsSchema = z.object({
   phone: z.string().trim().regex(PHONE_PATTERN, "Enter a valid phone number"),
   location: z.string().trim().min(1, "Location is required"),
+})
+
+// The database keeps birth dates strictly after this day and no later than
+// today (volunteers_date_of_birth_range).
+const DATE_OF_BIRTH_AFTER = "1900-01-01"
+
+/** Today as YYYY-MM-DD in UTC: the database's current_date runs on UTC too. */
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
+// Day first, as the onboarding design writes dates ("29-10-2026" on the status
+// screen). Any of / - . or a space between the parts, or none at all.
+const DAY_FIRST_DATE = /^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})$/
+const DAY_FIRST_DIGITS = /^(\d{2})(\d{2})(\d{4})$/
+
+/**
+ * Reads a date typed as DD/MM/YYYY (or given as YYYY-MM-DD, the stored form)
+ * and returns it as YYYY-MM-DD, or null when it isn't a real calendar date.
+ */
+export function parseDateOfBirth(value: string): string | null {
+  const text = value.trim()
+  const iso = ISO_DATE.exec(text)
+  const dayFirst = DAY_FIRST_DATE.exec(text) ?? DAY_FIRST_DIGITS.exec(text)
+  let parts: [number, number, number]
+  if (iso) parts = [Number(iso[1]), Number(iso[2]), Number(iso[3])]
+  else if (dayFirst) parts = [Number(dayFirst[3]), Number(dayFirst[2]), Number(dayFirst[1])]
+  else return null
+
+  const [year, month, day] = parts
+  const date = new Date(Date.UTC(year, month - 1, day))
+  // Date rolls 31/02 over into March; a real date comes back unchanged.
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
+  return date.toISOString().slice(0, 10)
+}
+
+/** A stored YYYY-MM-DD date as the wizard's field shows it, DD/MM/YYYY. */
+export function formatDateOfBirthInput(isoDate: string | null | undefined): string {
+  const match = isoDate ? ISO_DATE.exec(isoDate) : null
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : ""
+}
+
+const DATE_OF_BIRTH_REQUIRED = "Date of birth is required"
+
+/**
+ * Checks the date as typed and leaves it as typed: the wizard writes a step's
+ * parsed values back into its fields, so a converted value would change what
+ * the volunteer sees. The server stores parseDateOfBirth's YYYY-MM-DD.
+ */
+export const dateOfBirthSchema = z.object({
+  dateOfBirth: z
+    .string(DATE_OF_BIRTH_REQUIRED)
+    .trim()
+    .min(1, DATE_OF_BIRTH_REQUIRED)
+    .superRefine((value, ctx) => {
+      if (!value) return
+      const isoDate = parseDateOfBirth(value)
+      if (!isoDate) ctx.addIssue({ code: "custom", message: "Enter a real date as DD/MM/YYYY" })
+      else if (isoDate <= DATE_OF_BIRTH_AFTER) ctx.addIssue({ code: "custom", message: "Enter a date after 1 January 1900" })
+      else if (isoDate > todayIsoDate()) ctx.addIssue({ code: "custom", message: "Date of birth can't be in the future" })
+    }),
 })
 
 // A day x shift grid (FOR-105): any combination of (weekday, shift) is
@@ -72,6 +134,26 @@ export const resumeSchema = z.object({
   resumePath: z.string().trim().min(1, "Attach your resume as a PDF"),
 })
 
+/** The largest resume the wizard uploads and the database records (applications_resume_file_size_range). */
+export const RESUME_MAX_BYTES = 5 * 1024 * 1024
+
+/**
+ * The resume as the applicant picked it, so staff see its real name: the
+ * stored copy is renamed to a random id and never carries this name.
+ */
+export const resumeFileSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "The resume needs a file name")
+    .max(255, "Rename the resume to 255 characters or fewer"),
+  size: z
+    .number()
+    .int()
+    .min(1, "The resume file is empty")
+    .max(RESUME_MAX_BYTES, "Attach a PDF of 5 MB or less"),
+})
+
 // --- Four composed onboarding steps, matching the frozen Figma design ----------
 // Skills and emergency contact are no longer collected at onboarding at all -
 // the design replaced them with the organization's own configurable
@@ -84,7 +166,9 @@ export const resumeSchema = z.object({
 // they vary per organization. stepThreeSchema only covers this step's one
 // fixed field, the resume.
 
-export const stepOneSchema = personalDetailsSchema
+// Date of birth is asked only here: the profile-edit forms don't show it, so
+// volunteerProfileUpdateSchema below leaves it out.
+export const stepOneSchema = personalDetailsSchema.extend(dateOfBirthSchema.shape)
 export const stepTwoSchema = availabilitySchema
 export const stepThreeSchema = resumeSchema
 export const stepFourSchema = consentSchema
@@ -98,6 +182,8 @@ export const volunteerOnboardingSchema = stepOneSchema.merge(stepTwoSchema).merg
 // --- Form-input types (never generated database row types) -------------------
 
 export type PersonalDetails = z.infer<typeof personalDetailsSchema>
+export type DateOfBirth = z.infer<typeof dateOfBirthSchema>
+export type ResumeFile = z.infer<typeof resumeFileSchema>
 export type Availability = z.infer<typeof availabilitySchema>
 export type AvailabilitySlot = z.infer<typeof availabilitySlotSchema>
 export type Skills = z.infer<typeof skillsSchema>

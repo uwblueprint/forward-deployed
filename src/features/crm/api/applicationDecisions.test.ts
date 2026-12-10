@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }))
 
-import { approveOrRejectApplication, editApplicantMessage } from "./applicationDecisions"
+import { approveOrRejectApplication, decideApplications, editApplicantMessage } from "./applicationDecisions"
 
 const APPLICATION_ID = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
 
@@ -181,6 +181,87 @@ describe("approveOrRejectApplication", () => {
     const result = await approveOrRejectApplication(APPLICATION_ID, "rejected", "x".repeat(2001))
 
     expect(result).toMatchObject({ ok: false, error: { type: "validation", fieldErrors: { applicantMessage: expect.any(Array) } } })
+  })
+})
+
+describe("decideApplications", () => {
+  const OTHER_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+  const items = [
+    { applicationId: APPLICATION_ID, expectedStatus: "pending" as const },
+    { applicationId: OTHER_ID, expectedStatus: "approved" as const },
+  ]
+
+  it("decides each application on its own, against the status the reviewer saw, with one message", async () => {
+    signedIn()
+    decides("rejected")
+
+    await expect(decideApplications(items, "rejected", "Not this season")).resolves.toEqual({
+      ok: true,
+      data: {
+        status: "rejected",
+        outcomes: [
+          { applicationId: APPLICATION_ID, ok: true },
+          { applicationId: OTHER_ID, ok: true },
+        ],
+      },
+    })
+    expect(mockRpc).toHaveBeenNthCalledWith(1, "decide_application", {
+      target_application_id: APPLICATION_ID,
+      decision: "rejected",
+      message: "Not this season",
+      expected_status: "pending",
+    })
+    expect(mockRpc).toHaveBeenNthCalledWith(2, "decide_application", {
+      target_application_id: OTHER_ID,
+      decision: "rejected",
+      message: "Not this season",
+      expected_status: "approved",
+    })
+  })
+
+  it("keeps going past one that fails, and says why it failed", async () => {
+    signedIn()
+    mockRpc
+      .mockResolvedValueOnce({ data: null, error: { code: "42501", message: "own", details: null, hint: null } })
+      .mockResolvedValueOnce({ data: { id: OTHER_ID, status: "approved" }, error: null })
+
+    const result = await decideApplications(items, "approved")
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        status: "approved",
+        outcomes: [
+          { applicationId: APPLICATION_ID, ok: false, error: { type: "not-allowed" } },
+          { applicationId: OTHER_ID, ok: true },
+        ],
+      },
+    })
+    expect(mockRpc).toHaveBeenCalledTimes(2)
+  })
+
+  it("sends no message with an acceptance", async () => {
+    signedIn()
+    decides("approved")
+
+    await decideApplications(items.slice(0, 1), "approved", "leftover")
+    expect(mockRpc).toHaveBeenCalledWith("decide_application", expect.objectContaining({ message: undefined }))
+  })
+
+  it("rejects an empty, repeated or malformed list before touching the database", async () => {
+    signedIn()
+
+    for (const bad of [[], [items[0], items[0]], [{ applicationId: "nope", expectedStatus: "pending" as const }]]) {
+      await expect(decideApplications(bad, "approved")).resolves.toMatchObject({ ok: false, error: { type: "validation" } })
+    }
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it("returns unauthenticated without a session", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null } })
+
+    await expect(decideApplications(items, "approved")).resolves.toEqual({ ok: false, error: { type: "unauthenticated" } })
+    expect(mockRpc).not.toHaveBeenCalled()
   })
 })
 

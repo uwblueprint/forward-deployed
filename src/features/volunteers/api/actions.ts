@@ -32,9 +32,10 @@ export async function submitVolunteerOnboardingAction(
 export async function submitVolunteerApplicationAction(
   responses: unknown = {},
   resumePath?: unknown,
-  agreedToTerms?: unknown
+  agreedToTerms?: unknown,
+  resumeFile?: unknown
 ): Promise<VolunteerApplicationResult<{ id: string }>> {
-  return submitVolunteerApplication(responses, resumePath, agreedToTerms)
+  return submitVolunteerApplication(responses, resumePath, agreedToTerms, resumeFile)
 }
 
 /**

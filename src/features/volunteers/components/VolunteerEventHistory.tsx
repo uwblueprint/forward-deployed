@@ -15,7 +15,12 @@ export type VolunteerEventHistoryProps = {
 }
 
 const hoursFormat = new Intl.NumberFormat("en-CA", { maximumFractionDigits: 1 })
-const REGISTRATION_LABEL = { registered: "Registered", cancelled: "Cancelled" } as const
+const REGISTRATION_LABEL = {
+  registered: "Registered",
+  cancelled: "Cancelled",
+  pending: "On waitlist",
+  rejected: "Not accepted",
+} as const
 const ATTENDANCE_LABEL = { attended: "Attended", no_show: "No-show" } as const
 
 const columns: DataTableColumnDef<VolunteerEventHistoryItem>[] = [

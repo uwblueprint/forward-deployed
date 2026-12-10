@@ -33,6 +33,7 @@ const user = { id: "user-1", email: "person@example.com" }
 const validPayload = {
   phone: "555-123-4567",
   location: "Waterloo",
+  dateOfBirth: "25/12/1990",
   availability: [
     { weekday: "monday", shift: "morning" },
     { weekday: "friday", shift: "evening" },
@@ -52,6 +53,21 @@ describe("submitVolunteerOnboarding", () => {
     if (!result.ok) {
       expect(result.error.type).toBe("validation")
     }
+    expect(mockGetUser).not.toHaveBeenCalled()
+  })
+
+  it("requires a valid date of birth before touching the database", async () => {
+    const missing = await submitVolunteerOnboarding({ ...validPayload, dateOfBirth: undefined })
+    const future = await submitVolunteerOnboarding({ ...validPayload, dateOfBirth: "01/01/2999" })
+
+    expect(missing).toEqual({
+      ok: false,
+      error: { type: "validation", fieldErrors: { dateOfBirth: ["Date of birth is required"] } },
+    })
+    expect(future).toEqual({
+      ok: false,
+      error: { type: "validation", fieldErrors: { dateOfBirth: ["Date of birth can't be in the future"] } },
+    })
     expect(mockGetUser).not.toHaveBeenCalled()
   })
 
@@ -75,6 +91,7 @@ describe("submitVolunteerOnboarding", () => {
     expect(insertedRow.user_id).toBe(user.id)
     expect(insertedRow.phone).toBe("555-123-4567")
     expect(insertedRow.location).toBe("Waterloo")
+    expect(insertedRow.date_of_birth).toBe("1990-12-25")
     expect(Object.keys(insertedRow)).not.toContain("consent_accepted_at")
     expect(Object.keys(insertedRow)).not.toContain("skills")
     expect(Object.keys(insertedRow)).not.toContain("emergency_contact_name")

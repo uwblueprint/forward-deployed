@@ -1,12 +1,13 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { FileIcon, UploadIcon, XIcon } from "lucide-react"
+import { FileTextIcon, UploadIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { createBrowserSupabaseClient } from "@/lib/supabase/client"
 
+import { RESUME_MAX_BYTES } from "../schemas/volunteerSchema"
 import { formatFileSize, type ResumeFileInfo } from "../utils/onboardingDraft"
 
 export interface ResumeUploadProps {
@@ -20,9 +21,6 @@ export interface ResumeUploadProps {
   error?: string
 }
 
-/** Matches the `resumes` bucket's own limit, so the reason is shown before the upload is tried. */
-const MAX_BYTES = 5 * 1024 * 1024
-
 /**
  * A new name for every upload, never the original filename: a submitted
  * resume can't be overwritten (see the bucket's storage policies), so a
@@ -33,7 +31,51 @@ function resumePath(volunteerId: string): string {
   return `${volunteerId}/${crypto.randomUUID()}.pdf`
 }
 
-/** Resume attachment for the onboarding wizard's Questions step - upload first, then submit the resulting path. */
+/**
+ * Figma "attachment" (sm, horizontal, done; 1182:2838 and 1182:3592): a 243px
+ * card with a grey icon tile, the file name, "PDF · 2.4 MB", and an "x" when
+ * it can be removed. Without the original name (an older draft) it says
+ * "Resume" rather than the generated storage name.
+ */
+export function ResumeAttachment({
+  file,
+  onRemove,
+  disabled,
+}: {
+  file?: ResumeFileInfo | null
+  onRemove?: () => void
+  disabled?: boolean
+}) {
+  return (
+    <div className="flex w-[243px] max-w-full items-center gap-2.5 rounded-sm border border-border-default bg-background p-1.5">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-secondary">
+        <FileTextIcon aria-hidden className="size-4 text-foreground" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col text-caption-sm leading-4">
+        <span className="truncate font-medium text-foreground">{file?.name ?? "Resume"}</span>
+        <span className="text-muted-foreground">PDF{file ? ` · ${formatFileSize(file.size)}` : ""}</span>
+      </div>
+      {onRemove && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onRemove}
+          disabled={disabled}
+          aria-label="Remove resume"
+        >
+          <XIcon />
+        </Button>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Resume attachment for the onboarding wizard's Questions step (1182:2168,
+ * 1182:2352): label and helper on the left, the compact Upload button or the
+ * attached file on the right. Upload first, then submit the resulting path.
+ */
 export function ResumeUpload({ volunteerId, value, file: selectedFile, onChange, disabled, error }: ResumeUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -44,7 +86,13 @@ export function ResumeUpload({ volunteerId, value, file: selectedFile, onChange,
       setUploadError("Attach a PDF file")
       return
     }
-    if (file.size > MAX_BYTES) {
+    // The application refuses an empty file, so say so now rather than at submit.
+    if (file.size === 0) {
+      setUploadError("Attach a PDF that isn’t empty")
+      return
+    }
+    // The bucket has the same limit; checking first shows the reason before any upload.
+    if (file.size > RESUME_MAX_BYTES) {
       setUploadError("Attach a PDF of 5 MB or less")
       return
     }
@@ -78,42 +126,34 @@ export function ResumeUpload({ volunteerId, value, file: selectedFile, onChange,
 
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor="resume-upload">
-        Resume
-        <span aria-hidden className="text-danger">
-          *
-        </span>
-      </Label>
-      <p className="text-body-sm text-muted-foreground">Attach your resume as a PDF, 5 MB or less.</p>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-col">
+          <Label htmlFor="resume-upload" className="gap-0.5">
+            Resume
+            <span aria-hidden className="text-danger">
+              *
+            </span>
+          </Label>
+          <p id="resume-description" className="text-body-sm text-muted-foreground">
+            Attach your resume as a PDF.
+          </p>
+        </div>
 
-      {value ? (
-        <div className="flex w-fit items-center gap-2 rounded-md border border-border px-3 py-2 text-body-sm">
-          <FileIcon className="size-4 text-muted-foreground" />
-          <span>{selectedFile?.name ?? "resume.pdf"}</span>
-          <span className="text-muted-foreground">PDF{selectedFile ? ` · ${formatFileSize(selectedFile.size)}` : ""}</span>
+        {value ? (
+          <ResumeAttachment file={selectedFile} onRemove={remove} disabled={disabled} />
+        ) : (
           <Button
             type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={remove}
-            disabled={disabled}
-            aria-label="Remove resume"
+            variant="outline"
+            disabled={disabled || uploading}
+            onClick={() => inputRef.current?.click()}
+            aria-describedby={["resume-description", errorId].filter(Boolean).join(" ")}
           >
-            <XIcon />
+            <UploadIcon />
+            {uploading ? "Uploading…" : "Upload"}
           </Button>
-        </div>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || uploading}
-          onClick={() => inputRef.current?.click()}
-          aria-describedby={errorId}
-        >
-          <UploadIcon />
-          {uploading ? "Uploading…" : "Upload"}
-        </Button>
-      )}
+        )}
+      </div>
 
       <input
         ref={inputRef}
@@ -121,6 +161,7 @@ export function ResumeUpload({ volunteerId, value, file: selectedFile, onChange,
         type="file"
         accept="application/pdf"
         className="sr-only"
+        aria-describedby={["resume-description", errorId].filter(Boolean).join(" ")}
         onChange={(event) => {
           const file = event.target.files?.[0]
           if (file) void handleFile(file)

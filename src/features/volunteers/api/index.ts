@@ -35,3 +35,6 @@ export type { VolunteerProfileError, VolunteerProfileResult, VolunteerProfileUpd
 export type { MyProfile, MyProfileError, MyProfileResult } from "./myProfile"
 // Read by the Profile page on the server; not a Server Action.
 export { getMyProfile } from "./myProfile"
+export type { AnswerQuestion, VolunteerAnswers } from "./volunteerAnswers"
+// Read by the staff directory pages on the server; not a Server Action.
+export { listVolunteerAnswers } from "./volunteerAnswers"

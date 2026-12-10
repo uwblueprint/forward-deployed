@@ -2,6 +2,13 @@ import { z } from "zod"
 
 import { getUserRole } from "@/features/auth"
 import type { VolunteerAvailabilitySlot } from "@/lib/adapters"
+import {
+  answeredQuestionIds,
+  labelAnswers,
+  questionSnapshot,
+  responsesObject,
+  type ApplicationAnswer,
+} from "@/lib/applicationAnswers"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
@@ -23,6 +30,8 @@ export interface VolunteerLatestApplication {
   submittedAt: string
   reviewedAt: string | null
   hasResume: boolean
+  /** The answers, labelled with the questions as they were asked. */
+  answers: ApplicationAnswer[]
 }
 
 export interface VolunteerEventHistoryItem {
@@ -97,7 +106,7 @@ export async function getVolunteerDetails(
   const [applicationResult, registrationsResult, organizationResult] = await Promise.all([
     supabase
       .from("applications")
-      .select("id, status, applicant_message, submitted_at, reviewed_at, resume_path")
+      .select("id, status, applicant_message, submitted_at, reviewed_at, resume_path, questions, responses")
       .eq("volunteer_id", volunteerId)
       .order("submitted_at", { ascending: false })
       .order("id", { ascending: false })
@@ -116,6 +125,26 @@ export async function getVolunteerDetails(
   if (failed) return { ok: false, error: backendError("volunteers/volunteerDetails", failed) }
 
   const application = applicationResult.data
+  let answers: ApplicationAnswer[] = []
+  if (application) {
+    const responses = responsesObject(application.responses)
+    let questions = questionSnapshot(application.questions)
+    const answeredIds = answeredQuestionIds(responses)
+    // Saved before applications kept a snapshot of their questions: label the
+    // answers with the questions as they are now.
+    if (questions.length === 0 && answeredIds.length > 0) {
+      const { data, error } = await supabase
+        .from("custom_fields")
+        .select("id, field_name, field_type")
+        .in("id", answeredIds)
+        .eq("entity_type", "application")
+        .order("position")
+        .order("id")
+      if (error) return { ok: false, error: backendError("volunteers/volunteerDetails", error) }
+      questions = data ?? []
+    }
+    answers = labelAnswers(questions, responses)
+  }
   const events: VolunteerEventHistoryItem[] = (registrationsResult.data ?? [])
     .flatMap((registration) =>
       registration.event
@@ -153,6 +182,7 @@ export async function getVolunteerDetails(
             submittedAt: application.submitted_at,
             reviewedAt: application.reviewed_at,
             hasResume: Boolean(application.resume_path),
+            answers,
           }
         : null,
       events,
