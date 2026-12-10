@@ -15,7 +15,7 @@ import type { Database } from "@/lib/supabase/database.types"
 const OLD_SEED_ORGANIZATIONS = 10
 const OLD_SEED_USERS = 22
 const VOLUNTEER_COUNT = 10
-const EVENT_COUNT = 10
+const EVENT_COUNT = 20
 const REGISTRATION_COUNT = 10
 const INVITATION_COUNT = 10
 
@@ -177,10 +177,22 @@ const applications = volunteers.map((volunteer, i) => {
   }
 })
 
+// Cases the screens have to handle, which random dates rarely produce:
+// two events on one day (the dashboard groups by day), and a published event
+// whose end has passed without anyone marking it completed.
+const SHARED_DAY_EVENTS = [0, 6] // both published
+const ENDED_BUT_PUBLISHED_EVENT = 5
+const sharedDay = faker.date.soon({ days: 20, refDate: tomorrow })
+
 const events = Array.from({ length: EVENT_COUNT }, (_, i) => {
   const status = EVENT_STATUSES[i % EVENT_STATUSES.length]
   const kind = faker.helpers.arrayElement(EVENT_KINDS)
-  const startsAt = status === "completed" ? faker.date.recent({ days: 30, refDate: today }) : faker.date.soon({ days: 45, refDate: tomorrow })
+  let startsAt = status === "completed" ? faker.date.recent({ days: 30, refDate: today }) : faker.date.soon({ days: 45, refDate: tomorrow })
+  if (SHARED_DAY_EVENTS.includes(i)) {
+    startsAt = new Date(sharedDay)
+    startsAt.setHours(SHARED_DAY_EVENTS.indexOf(i) === 0 ? 9 : 14)
+  }
+  if (i === ENDED_BUT_PUBLISHED_EVENT) startsAt = new Date(today.getTime() - 2 * DAY_MS + 10 * 3_600_000)
   startsAt.setMinutes(0, 0, 0)
   const dayBefore = new Date(startsAt.getTime() - DAY_MS)
   return {
