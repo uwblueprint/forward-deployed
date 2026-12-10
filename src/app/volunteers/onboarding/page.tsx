@@ -37,21 +37,38 @@ async function OnboardingContent({ reapply }: { reapply: boolean }) {
   // second open application and one from an approved volunteer either way.
   const applyingAgain = reapply && status.ok && status.data?.status === "rejected"
   if (status.ok && status.data && !applyingAgain) {
+    // The organisation the volunteer belongs to names itself on "You're in!" (members can read their own).
+    const { data: membership } = user
+      ? await supabase.from("memberships").select("organization:organizations(name)").eq("user_id", user.id).maybeSingle()
+      : { data: null }
     // Its own full-page layout (not OnboardingLayout's wizard sidebar), per Figma.
-    return <ApplicationStatusScreen status={status.data} contactEmail={contactEmail()} />
+    return (
+      <ApplicationStatusScreen
+        status={status.data}
+        contactEmail={contactEmail()}
+        email={user?.email ?? null}
+        organizationName={membership?.organization?.name ?? null}
+      />
+    )
   }
 
   let firstName = ""
   let lastName = ""
   let email = ""
   let volunteerId: string | null = null
-  let existingProfile: { phone: string; location: string; availability: VolunteerAvailabilitySlot[] } | null = null
+  let existingProfile: {
+    phone: string
+    location: string
+    /** YYYY-MM-DD, or empty for a profile saved before the field existed. */
+    dateOfBirth: string
+    availability: VolunteerAvailabilitySlot[]
+  } | null = null
   if (user) {
     const [{ data: profile }, { data: volunteer }] = await Promise.all([
       supabase.from("users").select("first_name, last_name, email").eq("id", user.id).maybeSingle(),
       supabase
         .from("volunteers")
-        .select("id, phone, location, availability:volunteer_availability(weekday, shift)")
+        .select("id, phone, location, date_of_birth, availability:volunteer_availability(weekday, shift)")
         .eq("user_id", user.id)
         .maybeSingle(),
     ])
@@ -63,6 +80,7 @@ async function OnboardingContent({ reapply }: { reapply: boolean }) {
       existingProfile = {
         phone: volunteer.phone ?? "",
         location: volunteer.location ?? "",
+        dateOfBirth: volunteer.date_of_birth ?? "",
         availability: volunteer.availability,
       }
     }

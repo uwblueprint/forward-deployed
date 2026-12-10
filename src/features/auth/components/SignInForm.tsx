@@ -7,18 +7,18 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/common/forms";
 import { fieldError } from "../api/fieldError";
 import { signInAction, type SignInActionState } from "../api/actions";
+import { INVALID_EMAIL_MESSAGE, looksLikeEmail } from "../utils/looksLikeEmail";
+import { EmailStepField } from "./EmailStepField";
 import { GoogleAuthButton } from "./GoogleAuthButton";
 import {
   AuthDivider,
   AuthLinks,
   AuthScreen,
+  authInvalidFieldClassName,
   authLinkClassName,
 } from "./AuthShell";
 
 const initialState: SignInActionState = { status: "idle" };
-
-// Loose on purpose: something@something.tld. The server decides what is a real account.
-const LOOKS_LIKE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Figma "final design": step 1 is Google + email (585:2955), step 2 is
@@ -45,7 +45,7 @@ export function SignInForm({ next }: { next?: string }) {
   const links = (
     <AuthLinks>
       <p className="text-muted-foreground">
-        Don&apos;t have an account?{" "}
+        Don’t have an account?{" "}
         <Link
           href={
             next ? `/register?next=${encodeURIComponent(next)}` : "/register"
@@ -72,20 +72,16 @@ export function SignInForm({ next }: { next?: string }) {
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!LOOKS_LIKE_EMAIL.test(email.trim())) {
-                setEmailStepError("Enter a valid email address.");
+              if (!looksLikeEmail(email)) {
+                setEmailStepError(INVALID_EMAIL_MESSAGE);
                 return;
               }
               setStep("password");
             }}
           >
-            <FormField
-              label="Email"
-              name="email"
-              type="email"
+            <EmailStepField
               autoComplete="email"
               placeholder="Enter email address"
-              hideLabel
               value={email}
               onChange={(event) => {
                 setEmail(event.target.value);
@@ -94,7 +90,7 @@ export function SignInForm({ next }: { next?: string }) {
               error={emailStepError}
             />
             <div className="flex flex-col gap-2">
-              <Button type="submit" className="h-10 w-full gap-2 px-4">
+              <Button type="submit" size="lg" className="w-full">
                 Continue
                 <ArrowRightIcon />
               </Button>
@@ -127,6 +123,7 @@ export function SignInForm({ next }: { next?: string }) {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={emailError}
+          className={authInvalidFieldClassName}
         />
         <FormField
           label="Password"
@@ -137,6 +134,7 @@ export function SignInForm({ next }: { next?: string }) {
           requiredMark
           autoFocus
           error={passwordError}
+          className={authInvalidFieldClassName}
         />
         <div className="flex flex-col gap-2">
           {state.status === "error" && state.message && (
@@ -161,8 +159,9 @@ export function SignInForm({ next }: { next?: string }) {
           )}
           <Button
             type="submit"
+            size="lg"
             disabled={pending}
-            className="h-10 w-full gap-2 px-4"
+            className="w-full"
           >
             {pending ? "Signing in..." : "Continue"}
             {!pending && <ArrowRightIcon />}

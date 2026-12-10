@@ -50,9 +50,10 @@ export function GoogleAuthButton({ next }: { next?: string }) {
       <Button
         type="button"
         variant="outline"
+        size="lg"
         disabled={pending}
         onClick={handleClick}
-        className="h-10 w-full gap-2 bg-background px-4"
+        className="w-full"
       >
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <path

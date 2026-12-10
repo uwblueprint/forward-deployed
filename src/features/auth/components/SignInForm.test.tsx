@@ -56,9 +56,15 @@ describe("SignInForm", () => {
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    // Figma 585:3589: the label reads "Invalid Email" and the field is marked invalid.
+    expect(screen.getByLabelText("Invalid Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Invalid Email")).toHaveAccessibleDescription(
+      "Enter a valid email address.",
+    );
 
-    await user.type(screen.getByLabelText("Email"), "not-an-email");
+    await user.type(screen.getByLabelText("Invalid Email"), "not-an-email");
     expect(screen.queryByText("Enter a valid email address.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
