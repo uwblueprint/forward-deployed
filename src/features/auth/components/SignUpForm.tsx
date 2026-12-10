@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,10 +36,17 @@ export function SignUpForm({ next }: { next?: string }) {
   const [step, setStep] = useState<"email" | "details">("email");
   // Step 1 never reaches the server, so the address is checked here before moving on.
   const [emailStepError, setEmailStepError] = useState<string>();
-  const [state, formAction, pending] = useActionState(
+  const [state, formAction, actionPending] = useActionState(
     signUpAction,
     initialState,
   );
+  // An invite link comes back to be loaded in full (see redirectAfterAuth);
+  // the button stays busy until the browser leaves.
+  const redirectTo = state.status === "redirect" ? state.to : undefined;
+  const pending = actionPending || Boolean(redirectTo);
+  useEffect(() => {
+    if (redirectTo) window.location.assign(redirectTo);
+  }, [redirectTo]);
 
   const firstNameError = fieldError(state.fieldErrors, "firstName");
   const lastNameError = fieldError(state.fieldErrors, "lastName");

@@ -289,6 +289,32 @@ describe("updateEvent", () => {
     expect(result).toMatchObject({ ok: false, error: { fieldErrors: { registration_deadline: expect.any(Array) } } })
   })
 
+  it("refuses a capacity below the volunteers already registered", async () => {
+    mockRepo.getById.mockResolvedValue({ ...stored, capacity: 20, registration_count: 12 })
+    const result = await updateEvent("e1", { title: "Renamed", capacity: 5 })
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        type: "validation",
+        fieldErrors: {
+          capacity: ["12 volunteers are already registered. Choose 12 or more, or cancel sign-ups first."],
+        },
+      },
+    })
+    expect(mockRepo.update).not.toHaveBeenCalled()
+  })
+
+  it("accepts a capacity equal to the registered count, no limit, or an unchanged limit already under it", async () => {
+    mockRepo.update.mockImplementation(async (_id: string, changes: object) => ({ ...stored, ...changes }))
+    mockRepo.getById.mockResolvedValue({ ...stored, capacity: 20, registration_count: 12 })
+    expect((await updateEvent("e1", { capacity: 12 })).ok).toBe(true)
+    expect((await updateEvent("e1", { capacity: null })).ok).toBe(true)
+    // Staff accepted people past the limit earlier: other edits still save.
+    mockRepo.getById.mockResolvedValue({ ...stored, capacity: 1, registration_count: 2 })
+    expect((await updateEvent("e1", { title: "Renamed", capacity: 1 })).ok).toBe(true)
+    expect(mockRepo.update).toHaveBeenCalledTimes(3)
+  })
+
   it("allows moving the start once the deadline is cleared in the same edit", async () => {
     const changes = { starts_at: "2026-12-03T14:00:00.000Z", ends_at: "2026-12-03T17:00:00.000Z", registration_deadline: null }
     mockRepo.update.mockResolvedValue({ ...stored, ...changes })

@@ -20,6 +20,7 @@ vi.mock("@/features/auth", () => ({ getUserRole: (...args: unknown[]) => mockRol
 
 import {
   getMyAvatarPath,
+  getMyName,
   getMySettings,
   prepareAvatarUpload,
   setMyAvatar,
@@ -78,6 +79,20 @@ describe("getMyAvatarPath", () => {
 
     db.current!.respond("volunteers.select", { data: null, error: { code: "XX000", message: "down" } })
     await expect(getMyAvatarPath()).resolves.toBeNull()
+  })
+})
+
+describe("getMyName", () => {
+  it("is the name on the user row, or null when it is blank or can't be read", async () => {
+    db.current!.respond("users.select", ok({ first_name: " Samantha ", last_name: "Lee" }))
+    await expect(getMyName()).resolves.toEqual({ firstName: "Samantha", lastName: "Lee" })
+    expect(argsOf(db.current!.find("users.select")[0], "eq")).toEqual(["id", "user-1"])
+
+    db.current!.respond("users.select", ok({ first_name: " ", last_name: null }))
+    await expect(getMyName()).resolves.toBeNull()
+
+    db.current!.respond("users.select", { data: null, error: { code: "XX000", message: "down" } })
+    await expect(getMyName()).resolves.toBeNull()
   })
 })
 

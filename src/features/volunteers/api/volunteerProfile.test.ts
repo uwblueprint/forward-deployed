@@ -113,6 +113,29 @@ describe("updateVolunteerProfile", () => {
     expect(sentColumns).not.toContain("shift_preference")
   })
 
+  it("saves no skills and a blank emergency contact as none", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "30000000-0000-4000-8000-0000000000a1" }, error: null })
+
+    const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", {
+      ...validPayload,
+      skills: [],
+      emergencyContactName: "",
+      emergencyContactPhone: " ",
+      emergencyContactRelationship: "",
+    })
+
+    expect(result.ok).toBe(true)
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skills: [],
+        emergency_contact_name: null,
+        emergency_contact_phone: null,
+        emergency_contact_relationship: null,
+      })
+    )
+  })
+
   it("replaces the availability grid wholesale: deletes the old rows, then inserts the new selection", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
     mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "30000000-0000-4000-8000-0000000000a1" }, error: null })

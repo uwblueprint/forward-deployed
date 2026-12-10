@@ -203,11 +203,31 @@ export type VolunteerOnboardingPayload = z.infer<typeof volunteerOnboardingSchem
 /**
  * Everything a volunteer or staff member can change on an existing profile.
  * Consent is never part of it, and name and email live on the users table.
+ *
+ * Onboarding no longer asks for skills or an emergency contact, so a profile
+ * can be saved without them: skills may be empty, and the emergency contact
+ * may be left blank as a whole. A contact that is started must be complete.
  */
 export const volunteerProfileUpdateSchema = personalDetailsSchema
   .merge(availabilitySchema)
-  .merge(skillsSchema)
-  .merge(emergencyContactSchema)
+  .extend({
+    skills: z.array(z.string().trim().min(1)),
+    emergencyContactName: z.string().trim(),
+    emergencyContactPhone: z.string().trim(),
+    emergencyContactRelationship: z.string().trim(),
+  })
+  .superRefine((profile, ctx) => {
+    const { emergencyContactName, emergencyContactPhone, emergencyContactRelationship } = profile
+    if (!emergencyContactName && !emergencyContactPhone && !emergencyContactRelationship) return
+    const contact = emergencyContactSchema.safeParse({
+      emergencyContactName,
+      emergencyContactPhone,
+      emergencyContactRelationship,
+    })
+    if (!contact.success) {
+      for (const issue of contact.error.issues) ctx.addIssue({ code: "custom", path: issue.path, message: issue.message })
+    }
+  })
 
 export type VolunteerProfileUpdate = z.infer<typeof volunteerProfileUpdateSchema>
 

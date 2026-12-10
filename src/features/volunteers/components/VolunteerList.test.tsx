@@ -183,6 +183,19 @@ describe("VolunteerList", () => {
     expect(window.location.search).toBe("?volunteer=v3")
   })
 
+  it("closes on Back even before the router has caught up with opening", async () => {
+    const user = userEvent.setup()
+    render(<VolunteerList volunteers={volunteers} />)
+    await user.click(screen.getByRole("button", { name: "Open Zara Ali's profile" }))
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+
+    // The search params stay as they were (the router hasn't rendered the
+    // push yet); only the address and a popstate say it went back.
+    window.history.replaceState(null, "", "/admin/volunteers")
+    window.dispatchEvent(new PopStateEvent("popstate"))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+  })
+
   it("opens with a profile showing when the link names one", async () => {
     nav.params = new URLSearchParams("volunteer=v2")
     render(<VolunteerList volunteers={volunteers} />)

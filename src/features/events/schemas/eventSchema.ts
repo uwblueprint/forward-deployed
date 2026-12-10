@@ -68,6 +68,22 @@ export function eventDateErrors(event: EventDates): Record<string, string[]> {
   return errors
 }
 
+/**
+ * Why a new capacity can't be saved over the sign-ups already in place, or
+ * null. Only a change is checked: a limit that is already below the count
+ * (staff accepted someone past it) doesn't block unrelated edits. No limit is
+ * always fine. The form's Event Capacity dialog and updateEvent share it.
+ */
+export function capacityBelowRegisteredError(
+  capacity: number | null | undefined,
+  saved: { capacity: number | null; registration_count?: number | null }
+): string | null {
+  const registered = saved.registration_count ?? 0
+  if (capacity == null || capacity === saved.capacity || capacity >= registered) return null
+  // A capacity is at least 1, so this only happens with two or more registered.
+  return `${registered} volunteers are already registered. Choose ${registered} or more, or cancel sign-ups first.`
+}
+
 export const eventSchema = eventFieldsSchema.superRefine((event, ctx) => {
   for (const [field, messages] of Object.entries(eventDateErrors(event))) {
     for (const message of messages) ctx.addIssue({ code: "custom", path: [field], message })

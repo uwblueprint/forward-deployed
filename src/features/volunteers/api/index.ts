@@ -57,4 +57,4 @@ export { getOnboardingOrganization } from "./onboardingOrganization"
 export type { DeleteAccountError, DeleteAccountResult } from "./deleteAccount"
 export type { MySettings, VolunteerSettingsError, VolunteerSettingsResult } from "./volunteerSettings"
 // Read by the Profile page on the server; not a Server Action.
-export { getMyAvatarPath, getMySettings } from "./volunteerSettings"
+export { getMyAvatarPath, getMyName, getMySettings } from "./volunteerSettings"

@@ -4,6 +4,8 @@ import { ErrorState } from "@/components/common/states"
 import { ModalBody } from "@/components/ui/dialog"
 import { EventDetail, EventModalHeader, getEventDetailsAction } from "@/features/events"
 
+import { eventIdParam } from "./eventIdParam"
+
 const ERRORS = {
   "not-found": { title: "Event not found", message: "This event doesn't exist or is no longer available." },
   unauthenticated: { title: "Sign in to continue", message: "Sign in to view this event." },
@@ -26,7 +28,7 @@ export async function EventDetailContent({
   params: Promise<{ eventId: string }>
   variant: "page" | "modal"
 }) {
-  const { eventId } = await params
+  const eventId = eventIdParam((await params).eventId)
   const result = await getEventDetailsAction(eventId)
   if (!result.ok && result.error.type === "not-found" && variant === "page") notFound()
   if (!result.ok) {

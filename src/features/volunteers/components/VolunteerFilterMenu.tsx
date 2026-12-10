@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useState, type KeyboardEvent, type ReactNode } from "react"
 import {
   CalendarIcon,
   ChevronDownIcon,
@@ -53,6 +53,18 @@ function matches(text: string, query: string) {
 }
 
 /** A search box inside a menu. Typing stays in the box instead of jumping to a matching item. */
+/**
+ * Figma's "⌘X" on Clear filters (Ctrl+X off a Mac). In a search box it only
+ * clears when nothing is selected there to cut, so cutting typed text still
+ * works; the menu opens with focus in its search box, so the shortcut has to
+ * work there too.
+ */
+function isClearShortcut(event: KeyboardEvent<HTMLElement>): boolean {
+  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "x") return false
+  const target = event.target
+  return !(target instanceof HTMLInputElement && target.selectionStart !== target.selectionEnd)
+}
+
 function MenuSearch({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <div className="flex items-center gap-2 px-2 py-1.5 text-muted-foreground">
@@ -64,6 +76,9 @@ function MenuSearch({ label, value, onChange }: { label: string; value: string; 
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
+          // Typing stays in the box (the menu would jump to a matching item), but the
+          // clear shortcut and the keys that leave the box go on to the menu.
+          if (isClearShortcut(event)) return
           if (!["Escape", "Tab", "ArrowDown", "ArrowUp"].includes(event.key)) event.stopPropagation()
         }}
         className="min-w-0 flex-1 bg-transparent text-body-md text-foreground outline-none placeholder:text-tertiary-foreground [&::-webkit-search-cancel-button]:hidden"
@@ -254,8 +269,7 @@ export function VolunteerFilterMenu({ filters, onChange, options }: VolunteerFil
       <DropdownMenuContent
         className="w-60"
         onKeyDown={(event) => {
-          // Figma's "⌘X" on Clear filters. Not while typing, where it means cut.
-          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "x" && !(event.target instanceof HTMLInputElement)) {
+          if (isClearShortcut(event)) {
             event.preventDefault()
             onChange(NO_FILTERS)
           }

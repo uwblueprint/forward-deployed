@@ -30,12 +30,14 @@ export type RosterFiltersProps<T extends string> = {
  */
 export function RosterFilters<T extends string>({ label, options, selected, onChange }: RosterFiltersProps<T>) {
   const hidden = options.length - selected.length
+  // Names the kinds still shown: "1 of 2 shown" read like a count of rows.
+  const shown = options.filter((option) => selected.includes(option.value)).map((option) => option.label)
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button type="button" variant="outline" />}
-        aria-label={hidden > 0 ? `Filters, ${selected.length} of ${options.length} ${label.toLowerCase()} shown` : "Filters"}
+        aria-label={hidden > 0 ? `Filters, showing ${shown.length > 0 ? shown.join(" and ") : "nothing"}` : "Filters"}
       >
         Filters
         {hidden > 0 && <CountBadge count={selected.length} />}

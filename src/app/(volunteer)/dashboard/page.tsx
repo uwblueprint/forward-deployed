@@ -13,6 +13,7 @@ import {
   eventsPageHref,
   getVolunteerHomeAction,
 } from "@/features/events"
+import { getMyName } from "@/features/volunteers"
 import { publicFileUrl } from "@/lib/storage"
 
 // How many of each the home page previews; the full lists live on the Events page.
@@ -30,9 +31,11 @@ const registeredHref = eventsPageHref({ tab: "registered", view: "grid", month: 
 async function VolunteerDashboard() {
   // Volunteer area policy (volunteer only) is pending team confirmation.
   const user = await requireRole("volunteer")
-  const { name, email } = accountIdentity(user)
-  const firstName = givenName(user.user_metadata)
-  const result = await getVolunteerHomeAction()
+  const [savedName, result] = await Promise.all([getMyName(), getVolunteerHomeAction()])
+  // The name saved in Settings; the sign-in's metadata keeps the one given at sign-up.
+  const metadata = savedName ? { first_name: savedName.firstName, last_name: savedName.lastName } : user.user_metadata
+  const { name, email } = accountIdentity({ email: user.email, user_metadata: metadata })
+  const firstName = givenName(metadata)
 
   if (!result.ok) {
     return (

@@ -1,4 +1,10 @@
-export { eventDateErrors, eventFieldsSchema, eventSchema, eventUpdateSchema } from "./eventSchema"
+export {
+  capacityBelowRegisteredError,
+  eventDateErrors,
+  eventFieldsSchema,
+  eventSchema,
+  eventUpdateSchema,
+} from "./eventSchema"
 export type { EventFields } from "./eventSchema"
 export {
   EVENT_QUESTION_TYPES,

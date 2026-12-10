@@ -6,7 +6,7 @@ import {
   accountIdentity,
 } from "@/components/common/navigation";
 import { requireRole, signOutAction } from "@/features/auth";
-import { getMyAvatarPath } from "@/features/volunteers";
+import { getMyAvatarPath, getMyName } from "@/features/volunteers";
 import { publicFileUrl } from "@/lib/storage";
 import { getCurrentUser } from "@/lib/supabase/require-user";
 
@@ -21,11 +21,17 @@ async function RequireRole({ children }: { children: React.ReactNode }) {
 async function VolunteerAccount() {
   const user = await getCurrentUser();
   if (!user) return null;
-  const avatarPath = await getMyAvatarPath();
+  const [avatarPath, name] = await Promise.all([getMyAvatarPath(), getMyName()]);
+  // The saved name, so a rename in Settings shows here too.
+  const identity = accountIdentity(
+    name
+      ? { email: user.email, user_metadata: { first_name: name.firstName, last_name: name.lastName } }
+      : user,
+  );
 
   return (
     <AccountMenu
-      {...accountIdentity(user)}
+      {...identity}
       avatarSrc={publicFileUrl("avatars", avatarPath)}
       onSignOut={signOutAction}
     />

@@ -96,7 +96,7 @@ describe("EventOverviewCard", () => {
     expect(screen.getByText("diana@example.com")).toBeInTheDocument()
     expect(screen.queryByText("Casey Chen")).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: "Filters, 1 of 2 sign-ups shown" }))
+    await user.click(screen.getByRole("button", { name: "Filters, showing Registered" }))
     // The menu opens on the next frame.
     await user.click(await screen.findByRole("menuitemcheckbox", { name: "Cancelled" }))
     expect(screen.queryByRole("menuitemcheckbox", { name: "Pending review" })).not.toBeInTheDocument()
@@ -119,7 +119,7 @@ describe("EventOverviewCard", () => {
     })
     expect(screen.getByText("Pending review").parentElement).toHaveTextContent(/^Pending review1$/)
     // Waiting sign-ups aren't on the Volunteers tab, even through Filters.
-    expect(screen.getByRole("button", { name: "Filters, 1 of 2 sign-ups shown" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Filters, showing Registered" })).toBeInTheDocument()
     expect(screen.queryByText("Priya Chen")).not.toBeInTheDocument()
 
     await user.click(screen.getByRole("tab", { name: "Pending Review (1 waiting)" }))

@@ -267,6 +267,47 @@ describe("signInAction", () => {
     expect(redirect).toHaveBeenCalledWith("/settings");
   });
 
+  it("hands an invite link back to the form instead of redirecting to the route handler", async () => {
+    signInWithEmail.mockResolvedValue({
+      ok: true,
+      data: { user: { id: "user-1" }, session: {} },
+    });
+    getUserRole.mockResolvedValue("volunteer");
+
+    const state = await signInAction(
+      { status: "idle" },
+      makeFormData({
+        email: "person@example.com",
+        password: "password123",
+        next: "/auth/invite?token=abc%2B1",
+      }),
+    );
+
+    expect(state).toEqual({ status: "redirect", to: "/auth/invite?token=abc%2B1" });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("still redirects to a page whose query mentions /auth/", async () => {
+    signInWithEmail.mockResolvedValue({
+      ok: true,
+      data: { user: { id: "user-1" }, session: {} },
+    });
+    getUserRole.mockResolvedValue("volunteer");
+
+    await expect(
+      signInAction(
+        { status: "idle" },
+        makeFormData({
+          email: "person@example.com",
+          password: "password123",
+          next: "/events?from=/auth/invite",
+        }),
+      ),
+    ).rejects.toThrow(RedirectError);
+
+    expect(redirect).toHaveBeenCalledWith("/events?from=/auth/invite");
+  });
+
   it("falls back to the role-based path for an unsafe next", async () => {
     signInWithEmail.mockResolvedValue({
       ok: true,
@@ -641,6 +682,27 @@ describe("signUpAction", () => {
     ).rejects.toThrow(RedirectError);
 
     expect(redirect).toHaveBeenCalledWith("/settings");
+  });
+
+  it("hands an invite link back to the form when sign-up establishes a session", async () => {
+    signUpWithEmail.mockResolvedValue({
+      ok: true,
+      data: { user: { id: "user-1" }, session: { access_token: "token" } },
+    });
+
+    const state = await signUpAction(
+      { status: "idle" },
+      makeFormData({
+        firstName: "Jane",
+        lastName: "Doe",
+        email: "new@example.com",
+        password: "password123",
+        next: "/auth/invite?token=abc",
+      }),
+    );
+
+    expect(state).toEqual({ status: "redirect", to: "/auth/invite?token=abc" });
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("redirects to /dashboard when sign-up establishes a session", async () => {

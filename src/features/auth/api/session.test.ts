@@ -25,6 +25,8 @@ describe("isProtectedPath", () => {
     ["/dashboard/x", true],
     ["/admin", true],
     ["/admin/dashboard", true],
+    ["/volunteers/onboarding", true],
+    ["/volunteers/onboarding/waiver", true],
   ])("treats %s as protected", (path, expected) => {
     expect(isProtectedPath(path)).toBe(expected);
   });
@@ -34,6 +36,7 @@ describe("isProtectedPath", () => {
     ["/register", false],
     ["/", false],
     ["/administrator", false],
+    ["/volunteers/onboardingx", false],
   ])("does not treat %s as protected", (path, expected) => {
     expect(isProtectedPath(path)).toBe(expected);
   });

@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react"
+import { Activity } from "react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -42,5 +43,58 @@ describe("SettingsModal", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }))
 
     expect(mockBack).toHaveBeenCalled()
+  })
+
+  it("opens again when its route is shown again after being closed (Next keeps hidden routes' state)", async () => {
+    const user = userEvent.setup()
+    const modal = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <SettingsModal>
+          <MyProfileForm profile={profile} variant="modal" />
+        </SettingsModal>
+      </Activity>
+    )
+    const { rerender } = render(modal("visible"))
+
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+
+    // Back to the page underneath, then Settings opened from the sidebar again.
+    rerender(modal("hidden"))
+    rerender(modal("visible"))
+
+    expect(await screen.findByRole("dialog", { name: "Settings" })).toBeInTheDocument()
+  })
+
+  it("opens again on the saved values, not the edits left by Cancel", async () => {
+    const user = userEvent.setup()
+    const modal = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <SettingsModal>
+          <MyProfileForm profile={profile} variant="modal" />
+        </SettingsModal>
+      </Activity>
+    )
+    // In a browser the route is hidden before the closing animation ends, so the
+    // dialog's contents stay mounted: an animation that never ends does the same here.
+    // (jsdom has no getAnimations, so it is added for this test and taken away after.)
+    Object.defineProperty(Element.prototype, "getAnimations", {
+      configurable: true,
+      value: () => [{ finished: new Promise(() => {}) }],
+    })
+    try {
+      const { rerender } = render(modal("visible"))
+
+      await user.clear(screen.getByRole("textbox", { name: "First name" }))
+      await user.type(screen.getByRole("textbox", { name: "First name" }), "Unsaved")
+      await user.click(screen.getByRole("button", { name: "Cancel" }))
+      rerender(modal("hidden"))
+      rerender(modal("visible"))
+
+      await screen.findByRole("dialog", { name: "Settings" })
+      expect(screen.getByRole("textbox", { name: "First name" })).toHaveValue("Ada")
+    } finally {
+      delete (Element.prototype as Partial<Element>).getAnimations
+    }
   })
 })

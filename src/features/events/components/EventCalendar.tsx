@@ -57,7 +57,8 @@ export function EventCalendar({
 
   return (
     // Seven columns need room; a phone scrolls the grid sideways rather than crushing it.
-    <div className="-mx-4 overflow-x-auto sm:mx-0">
+    // Relative, so the tiles' screen-reader-only text stays in this scroller and doesn't widen the page.
+    <div className="relative -mx-4 overflow-x-auto sm:mx-0">
       <div className="min-w-3xl overflow-hidden border-y border-border bg-background sm:rounded-xl sm:border">
         <table className="w-full table-fixed border-collapse [&_tr:last-child>td]:border-b-0 [&_tr>*:last-child]:border-r-0">
           <caption className="sr-only">Events in {formatMonth(month)}</caption>

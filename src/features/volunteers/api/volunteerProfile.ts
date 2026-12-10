@@ -29,9 +29,10 @@ function toProfileColumns(payload: VolunteerProfileUpdate) {
     phone: payload.phone,
     location: payload.location,
     skills: payload.skills,
-    emergency_contact_name: payload.emergencyContactName,
-    emergency_contact_phone: payload.emergencyContactPhone,
-    emergency_contact_relationship: payload.emergencyContactRelationship,
+    // A contact left blank is stored as none.
+    emergency_contact_name: payload.emergencyContactName || null,
+    emergency_contact_phone: payload.emergencyContactPhone || null,
+    emergency_contact_relationship: payload.emergencyContactRelationship || null,
   }
 }
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRightIcon, DownloadIcon, PlusIcon } from "lucide-react"
 
 import { summarizeAvailability } from "@/components/common/availability-grid"
@@ -126,6 +126,13 @@ export function VolunteerList({
     setSeenParam(param)
     setOpenId(param)
   }
+  // Back right after opening can come before the router has rendered the
+  // pushState below, so the search params never change: follow the address.
+  useEffect(() => {
+    const follow = () => setOpenId(new URLSearchParams(window.location.search).get("volunteer"))
+    window.addEventListener("popstate", follow)
+    return () => window.removeEventListener("popstate", follow)
+  }, [])
 
   const [filters, setFilters] = useState<VolunteerFilters>(NO_FILTERS)
   const tableApi = useRef<DataTableApi<VolunteerWithUser>>(null)

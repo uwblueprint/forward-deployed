@@ -73,6 +73,10 @@ const NO_BLASTS: EventBlast[] = []
 
 const nameOf = nameOfRegistration
 const emailOf = (registration: EventRegistration) => registration.volunteer?.user?.email ?? "—"
+// Long addresses may wrap, so the table fits its card and the row menu stays in view.
+const emailCell = ({ row }: { row: { original: EventRegistration } }) => (
+  <span className="whitespace-normal wrap-anywhere">{emailOf(row.original)}</span>
+)
 
 type SignUpFilter = Enums<"registration_status">
 const SIGN_UP_FILTERS: RosterFilterOption<SignUpFilter>[] = [
@@ -268,7 +272,7 @@ export function EventOverviewCard({
         header: "Name",
         accessorFn: nameOf,
         cell: ({ row }) => (
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2 whitespace-normal">
             {/* The row opens the details too; this is its keyboard and screen-reader way in. */}
             <button
               type="button"
@@ -283,7 +287,7 @@ export function EventOverviewCard({
           </span>
         ),
       },
-      { id: "email", header: "Email", accessorFn: emailOf },
+      { id: "email", header: "Email", accessorFn: emailOf, cell: emailCell },
       ...(roles.length > 0
         ? [
             {
@@ -331,7 +335,7 @@ export function EventOverviewCard({
   const attendanceColumns = useMemo<DataTableColumnDef<EventRegistration>[]>(
     () => [
       { id: "name", header: "Name", accessorFn: nameOf },
-      { id: "email", header: "Email", accessorFn: emailOf },
+      { id: "email", header: "Email", accessorFn: emailOf, cell: emailCell },
       {
         id: "status",
         header: "Status",

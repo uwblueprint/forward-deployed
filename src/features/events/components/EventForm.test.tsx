@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EventForm } from "./EventForm"
 import { testEvent } from "./testEvent"
+import { pickDate } from "./testPickDate"
 
 const mockCreate = vi.fn()
 const mockUpdate = vi.fn()
@@ -22,12 +23,15 @@ vi.mock("./eventFileUpload", () => ({ uploadEventFile: mockUpload, discardUpload
 vi.mock("@/components/ui/toast", () => ({ toast: Object.assign(vi.fn(), { error: mockToastError }) }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush, refresh: vi.fn() }) }))
 
-function fill(start = "2099-10-31", end = "2099-10-31") {
+type User = ReturnType<typeof userEvent.setup>
+
+/** Fills the required fields; the dates go through the calendar. */
+async function fill(user: User, start = "2099-10-31", end = "2099-10-31") {
   fireEvent.change(screen.getByRole("textbox", { name: "Event Name" }), { target: { value: "Pantry Sort" } })
   fireEvent.change(screen.getByRole("textbox", { name: "Location" }), { target: { value: "Eastside Hub" } })
-  fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: start } })
+  await pickDate(user, /^Start date/, start)
   fireEvent.change(screen.getByLabelText(/^Start time/), { target: { value: "18:00" } })
-  fireEvent.change(screen.getByLabelText(/^End date/), { target: { value: end } })
+  await pickDate(user, /^End date/, end)
   fireEvent.change(screen.getByLabelText(/^End time/), { target: { value: "20:00" } })
 }
 
@@ -41,6 +45,9 @@ async function setCapacity(user: ReturnType<typeof userEvent.setup>, capacity: s
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // The calendars open on today's month; only the clock is faked, so user-event's timers still run.
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.setSystemTime(new Date("2099-10-15T16:00:00Z"))
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321")
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon")
   mockPublishSeries.mockResolvedValue({ ok: true, data: { published: 3 } })
@@ -48,12 +55,14 @@ beforeEach(() => {
   mockUpdate.mockResolvedValue({ ok: true, data: testEvent({ id: "e1" }) })
   mockChangeStatus.mockResolvedValue({ ok: true, data: testEvent({ id: "new-1" }) })
 })
+afterEach(() => vi.useRealTimers())
 
-describe("EventForm", () => {
+// The dates go through the calendar like a person would, which takes a few seconds per form.
+describe("EventForm", { timeout: 15000 }, () => {
   it("saves a new event as a draft without publishing", async () => {
     const user = userEvent.setup()
     render(<EventForm categories={["Food security"]} />)
-    fill()
+    await fill(user)
     await setCapacity(user, "30")
     expect(screen.getByRole("button", { name: /^Event Capacity/ })).toHaveTextContent("Up to 30 volunteers")
     await user.click(screen.getByRole("button", { name: "Save as Draft" }))
@@ -76,17 +85,145 @@ describe("EventForm", () => {
   it("saves then publishes with Publish Event", async () => {
     const user = userEvent.setup()
     render(<EventForm categories={[]} />)
-    fill()
+    await fill(user)
     await user.click(screen.getByRole("button", { name: "Publish Event" }))
 
     await waitFor(() => expect(mockChangeStatus).toHaveBeenCalledWith("new-1", "published"))
     expect(mockPush).toHaveBeenCalledWith("/admin/events/new-1")
   })
 
-  it("won't publish an event that starts in the past, and saves nothing", async () => {
+  it("stays on the form with the draft saved when publishing is refused, and can try again", async () => {
+    mockChangeStatus.mockResolvedValueOnce({
+      ok: false,
+      error: {
+        type: "invalid-transition",
+        from: "draft",
+        to: "published",
+        reason: "An event that has already started can't be published",
+      },
+    })
     const user = userEvent.setup()
     render(<EventForm categories={[]} />)
-    fill("2020-01-01", "2020-01-01")
+    await fill(user)
+    await user.click(screen.getByRole("button", { name: "Publish Event" }))
+
+    await waitFor(() =>
+      expect(mockToastError).toHaveBeenCalledWith("Saved as a draft, but not published", {
+        description: "An event that has already started can't be published.",
+      })
+    )
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveTextContent("Saved as a draft, but not published")
+    expect(alert).toHaveTextContent("An event that has already started can't be published.")
+    await waitFor(() => expect(alert).toHaveFocus())
+    expect(mockPush).not.toHaveBeenCalled()
+    // Saving again would make a second event, so the form shows what was saved and locks.
+    expect(screen.getByRole("textbox", { name: "Event Name" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Start date, Oct 31, 2099" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Save as Draft" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Publish Event" })).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Open Event" })).toHaveAttribute("href", "/admin/events/new-1")
+
+    await user.click(await screen.findByRole("button", { name: "Try publishing again" }))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/admin/events/new-1"))
+    expect(mockChangeStatus).toHaveBeenCalledTimes(2)
+    expect(mockCreate).toHaveBeenCalledTimes(1)
+  })
+
+  it("says why a series wasn't published", async () => {
+    mockCreate.mockResolvedValue({ ok: true, data: testEvent({ id: "new-1", series_id: "s1" }) })
+    mockPublishSeries.mockResolvedValue({ ok: false, error: { type: "backend", message: "boom" } })
+    const user = userEvent.setup()
+    render(<EventForm categories={[]} />)
+    await fill(user)
+    await user.click(screen.getByRole("combobox", { name: "Repeats" }))
+    await user.click(await screen.findByRole("option", { name: "Weekly" }))
+    await user.click(screen.getByRole("button", { name: "Publish Event" }))
+
+    await waitFor(() =>
+      expect(mockToastError).toHaveBeenCalledWith("Saved as a draft, but not published", {
+        description: "Something went wrong. Try again.",
+      })
+    )
+    expect(mockPush).not.toHaveBeenCalled()
+
+    // Every date had started by the time it was published.
+    mockPublishSeries.mockResolvedValue({ ok: true, data: { published: 0 } })
+    await user.click(await screen.findByRole("button", { name: "Try publishing again" }))
+    await waitFor(() =>
+      expect(mockToastError).toHaveBeenLastCalledWith("Saved as a draft, but not published", {
+        description: "An event that has already started can't be published.",
+      })
+    )
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it("only offers end dates from the start date on", async () => {
+    const user = userEvent.setup()
+    render(<EventForm categories={[]} />)
+    await pickDate(user, /^Start date/, "2099-10-20")
+    await user.click(screen.getByRole("button", { name: "End date" }))
+    expect(await screen.findByRole("button", { name: "Monday, October 19, 2099" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    )
+    await waitFor(() => expect(screen.getByRole("button", { name: "Tuesday, October 20, 2099" })).toHaveFocus())
+  })
+
+  it("won't save a capacity below the volunteers already registered", async () => {
+    const user = userEvent.setup()
+    render(<EventForm event={testEvent({ id: "e1", capacity: 40, registration_count: 12 })} categories={[]} />)
+
+    await user.click(screen.getByRole("button", { name: /^Event Capacity/ }))
+    const dialog = await screen.findByRole("dialog", { name: "Event Capacity" })
+    const input = within(dialog).getByRole("textbox", { name: "Event Capacity" })
+    await user.clear(input)
+    await user.type(input, "5")
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
+    expect(input).toHaveAccessibleDescription(
+      "12 volunteers are already registered. Choose 12 or more, or cancel sign-ups first."
+    )
+    expect(input).toHaveAttribute("aria-invalid", "true")
+
+    await user.clear(input)
+    await user.type(input, "12")
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(screen.getByRole("button", { name: /^Event Capacity/ })).toHaveTextContent("Up to 12 volunteers")
+  })
+
+  it("shows the server's refusal of a capacity under the sign-ups", async () => {
+    mockUpdate.mockResolvedValue({
+      ok: false,
+      error: {
+        type: "validation",
+        fieldErrors: { capacity: ["13 volunteers are already registered. Choose 13 or more, or cancel sign-ups first."] },
+      },
+    })
+    const user = userEvent.setup()
+    render(<EventForm event={testEvent({ id: "e1", capacity: 40, registration_count: 12 })} categories={[]} />)
+    await user.click(screen.getByRole("button", { name: /^Event Capacity/ }))
+    const dialog = await screen.findByRole("dialog", { name: "Event Capacity" })
+    const input = within(dialog).getByRole("textbox", { name: "Event Capacity" })
+    await user.clear(input)
+    await user.type(input, "12")
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+    expect(
+      await screen.findByText("13 volunteers are already registered. Choose 13 or more, or cancel sign-ups first.")
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /^Event Capacity/ })).toHaveAccessibleDescription(
+      "13 volunteers are already registered. Choose 13 or more, or cancel sign-ups first."
+    )
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it("won't publish an event that starts in the past, and saves nothing", async () => {
+    vi.setSystemTime(new Date("2020-01-10T16:00:00Z"))
+    const user = userEvent.setup()
+    render(<EventForm categories={[]} />)
+    await fill(user, "2020-01-01", "2020-01-01")
     await user.click(screen.getByRole("button", { name: "Publish Event" }))
 
     expect(screen.getByText("Choose a start in the future to publish, or save it as a draft")).toBeInTheDocument()
@@ -137,17 +274,24 @@ describe("EventForm", () => {
   it("sets when registration closes in the Registration dialog, not after the start", async () => {
     const user = userEvent.setup()
     render(<EventForm categories={[]} />)
-    fill()
+    await fill(user)
     expect(screen.getByRole("button", { name: /^Registration/ })).toHaveTextContent("Closes when the event starts")
 
     await user.click(screen.getByRole("button", { name: /^Registration/ }))
     const dialog = await screen.findByRole("dialog", { name: "Registration" })
-    fireEvent.change(within(dialog).getByLabelText(/^Registration end date/), { target: { value: "2099-11-01" } })
-    fireEvent.change(within(dialog).getByLabelText(/^Registration end time/), { target: { value: "09:00" } })
+    // The calendar won't offer a day after the start's...
+    await user.click(within(dialog).getByRole("button", { name: /^Registration end date/ }))
+    expect(await screen.findByRole("button", { name: "Next month" })).toBeDisabled()
+    await user.keyboard("{Escape}")
+    // ...but a time later the same day is still caught.
+    await pickDate(user, /^Registration end date/, "2099-10-31", dialog)
+    fireEvent.change(within(dialog).getByLabelText(/^Registration end time/), { target: { value: "19:00" } })
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
     expect(within(dialog).getByText("Registration can't close after the event starts")).toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: /^Registration end date/ })).toHaveAttribute("aria-invalid", "true")
 
-    fireEvent.change(within(dialog).getByLabelText(/^Registration end date/), { target: { value: "2099-10-30" } })
+    await pickDate(user, /^Registration end date/, "2099-10-30", dialog)
+    fireEvent.change(within(dialog).getByLabelText(/^Registration end time/), { target: { value: "09:00" } })
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
     expect(screen.getByRole("button", { name: /^Registration/ })).toHaveTextContent("Closes Oct 30, 2099, 9:00 AM")
 
@@ -168,7 +312,7 @@ describe("EventForm", () => {
         categories={[]}
       />
     )
-    fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: "2099-10-30" } })
+    await pickDate(user, /^Start date/, "2099-10-30")
     await user.click(screen.getByRole("button", { name: "Save changes" }))
     expect(screen.getByText("Registration can't close after the event starts")).toBeInTheDocument()
     expect(mockUpdate).not.toHaveBeenCalled()
@@ -178,7 +322,7 @@ describe("EventForm", () => {
     mockCreate.mockResolvedValue({ ok: false, error: { type: "validation", fieldErrors: { title: ["Enter a title"] } } })
     const user = userEvent.setup()
     render(<EventForm categories={[]} />)
-    fill()
+    await fill(user)
     await user.click(screen.getByRole("button", { name: "Save as Draft" }))
 
     expect(await screen.findByText("Enter a title")).toBeInTheDocument()
@@ -189,7 +333,7 @@ describe("EventForm", () => {
     const user = userEvent.setup()
     render(<EventForm event={testEvent({ id: "e1" })} categories={[]} />)
     expect(screen.getByRole("textbox", { name: "Event Name" })).toHaveValue("Community Food Pantry Sort")
-    expect(screen.getByLabelText(/^Start date/)).toHaveValue("2099-10-31")
+    expect(screen.getByRole("button", { name: "Start date, Oct 31, 2099" })).toHaveTextContent("Oct 31, 2099")
     expect(screen.getByLabelText(/^Start time/)).toHaveValue("18:00")
     expect(screen.queryByRole("button", { name: "Publish Event" })).not.toBeInTheDocument()
 
@@ -201,7 +345,7 @@ describe("EventForm", () => {
   it("saves the host, directions, approval and an over-capacity waitlist", async () => {
     const user = userEvent.setup()
     render(<EventForm categories={[]} />)
-    fill()
+    await fill(user)
     fireEvent.change(screen.getByRole("textbox", { name: "Host" }), { target: { value: "City of Mississauga" } })
     fireEvent.change(screen.getByRole("textbox", { name: "Additional Directions" }), {
       target: { value: "Use the side door" },
@@ -243,7 +387,7 @@ describe("EventForm", () => {
     mockCreate.mockResolvedValue({ ok: true, data: testEvent({ id: "new-1", series_id: "s1" }) })
     const user = userEvent.setup()
     render(<EventForm categories={[]} />)
-    fill()
+    await fill(user)
     await user.click(screen.getByRole("combobox", { name: "Repeats" }))
     await user.click(await screen.findByRole("option", { name: "Weekly" }))
     const count = screen.getByRole("textbox", { name: "Number of events" })
@@ -261,7 +405,7 @@ describe("EventForm", () => {
   it("won't save a series that is too long", async () => {
     const user = userEvent.setup()
     render(<EventForm categories={[]} />)
-    fill()
+    await fill(user)
     await user.click(screen.getByRole("combobox", { name: "Repeats" }))
     await user.click(await screen.findByRole("option", { name: "Daily" }))
     const count = screen.getByRole("textbox", { name: "Number of events" })
@@ -276,7 +420,7 @@ describe("EventForm", () => {
   it("adds roles as rows and flags a repeated one", async () => {
     const user = userEvent.setup()
     render(<EventForm categories={[]} />)
-    fill()
+    await fill(user)
     await user.click(screen.getByRole("button", { name: "Add role" }))
     await user.type(screen.getByRole("textbox", { name: "Role 1 name" }), "Driver")
     await user.type(screen.getByRole("textbox", { name: "Role 1 spots" }), "2")
@@ -323,7 +467,7 @@ describe("EventForm", () => {
         }}
       />
     )
-    fill()
+    await fill(user)
     await user.click(screen.getByRole("button", { name: /^Registration/ }))
     const dialog = await screen.findByRole("dialog", { name: "Registration" })
     expect(within(dialog).getByText("Emergency contact")).toBeInTheDocument()
@@ -355,7 +499,7 @@ describe("EventForm", () => {
     mockUpload.mockResolvedValue({ ok: true, path: "org-1/cover.png" })
     const user = userEvent.setup()
     render(<EventForm categories={[]} />)
-    fill()
+    await fill(user)
     await user.upload(screen.getByLabelText("Cover image file"), new File(["x"], "cover.png", { type: "image/png" }))
     expect(await screen.findByRole("img", { name: "Event cover" })).toHaveAttribute(
       "src",
@@ -373,7 +517,7 @@ describe("EventForm", () => {
     mockCreate.mockResolvedValue({ ok: true, data: { ...testEvent({ id: "new-1" }), unsavedParts: ["roles", "documents"] } })
     const user = userEvent.setup()
     render(<EventForm categories={[]} />)
-    fill()
+    await fill(user)
     await user.click(screen.getByRole("button", { name: "Save as Draft" }))
     await waitFor(() =>
       expect(mockToastError).toHaveBeenCalledWith(

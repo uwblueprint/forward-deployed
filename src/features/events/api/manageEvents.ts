@@ -5,6 +5,7 @@ import { eventRepo, type Event } from "@/lib/adapters"
 import type { Database } from "@/lib/supabase/database.types"
 
 import {
+  capacityBelowRegisteredError,
   eventCreateExtrasSchema,
   eventDateErrors,
   eventSchema,
@@ -208,6 +209,12 @@ export async function updateEvent(id: string, input: unknown): Promise<EventMuta
     const dateErrors = eventDateErrors({ ...current, ...changes })
     if (Object.keys(dateErrors).length > 0) {
       return { ok: false, error: { type: "validation", fieldErrors: dateErrors } }
+    }
+    // The table only checks capacity >= 1. A new limit under the sign-ups already in would
+    // read "12/5" without removing anyone, so it is refused here.
+    const capacityProblem = capacityBelowRegisteredError(changes.capacity, current)
+    if (capacityProblem) {
+      return { ok: false, error: { type: "validation", fieldErrors: { capacity: [capacityProblem] } } }
     }
     const files = await checkFiles(supabase, organizationId, changes, current, documents ?? [])
     if (Object.keys(files.errors).length > 0) {

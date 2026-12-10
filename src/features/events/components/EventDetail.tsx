@@ -87,6 +87,8 @@ const CLOSED_LABELS = {
 const READ_MORE_CHARS = 120
 
 const ATTACH_AGAIN = "Attach your files again before you resubmit."
+// Refusals that resubmitting can't change: no point asking for the files again.
+const FINAL_REFUSALS = new Set(["already-registered", "already-pending", "rejected", "not-eligible", "no-profile", "event-not-found"])
 
 /** "Register for Event", or "View completed event" once it is over (Figma modal headings). */
 export function eventModalTitle(over: boolean): string {
@@ -147,6 +149,17 @@ export function EventDetail({
   const [busy, setBusy] = useState<"register" | "cancel" | null>(null)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
+
+  // The button just pressed (Submit, Cancel registration) gives way to the
+  // outcome's own, so keyboard focus would fall out of the dialog: it moves to
+  // the action bar's first button instead (the toast announces the outcome).
+  const actionsRef = useRef<HTMLDivElement>(null)
+  const refocusActions = useRef(false)
+  useEffect(() => {
+    if (!refocusActions.current) return
+    refocusActions.current = false
+    actionsRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus()
+  })
 
   // Uploads no sign-up has named yet, removed if the volunteer walks away.
   const unsent = useRef<UploadedFile[]>([])
@@ -233,6 +246,7 @@ export function EventDetail({
         const outcome = result.data.status
         // These files are the registration's now: nothing to clean up.
         unsent.current = []
+        refocusActions.current = true
         setRegistration({ id: result.data.id, status: outcome, role_id: extras.roleId ?? registration?.role_id ?? null })
         if (waiverNeeded) setSignedNow(true)
         setStep("details")
@@ -281,7 +295,7 @@ export function EventDetail({
       const message = registrationErrorMessage(error, volunteerStatus)
       setFeedback({
         tone: error.type === "already-registered" || error.type === "already-pending" ? "info" : "error",
-        message: attachAgain && error.type !== "already-registered" ? `${message} ${ATTACH_AGAIN}` : message,
+        message: attachAgain && !FINAL_REFUSALS.has(error.type) ? `${message} ${ATTACH_AGAIN}` : message,
       })
     } catch {
       // The request may never have reached the server: let go of the uploads here.
@@ -302,6 +316,7 @@ export function EventDetail({
     try {
       const result = await cancelRegistrationAction(registration.id)
       if (result.ok) {
+        refocusActions.current = true
         setRegistration({ ...registration, status: "cancelled" })
         toast({
           title: "Registration cancelled",
@@ -329,7 +344,18 @@ export function EventDetail({
     void submitRegistration()
   }
 
+  /** An answer changed: its error from the last Submit no longer applies. */
+  function clearFieldError(key: string) {
+    setFieldErrors((current) => {
+      if (!(key in current)) return current
+      const next = { ...current }
+      delete next[key]
+      return next
+    })
+  }
+
   function setFile(questionId: string, file: UploadedFile | null) {
+    clearFieldError(questionId)
     setFiles((current) => {
       const next = { ...current }
       if (file) next[questionId] = file
@@ -447,7 +473,10 @@ export function EventDetail({
         <WaiverField
           eventId={event.id}
           value={waiverFile}
-          onChange={setWaiverFile}
+          onChange={(file) => {
+            clearFieldError("waiver")
+            setWaiverFile(file)
+          }}
           onBusyChange={trackUpload}
           error={fieldErrors.waiver?.[0]}
           disabled={busy !== null}
@@ -457,7 +486,10 @@ export function EventDetail({
         <RolePicker
           roles={formRoles}
           value={roleId}
-          onChange={setRoleId}
+          onChange={(id) => {
+            clearFieldError("roleId")
+            setRoleId(id)
+          }}
           error={fieldErrors.roleId?.[0]}
           disabled={busy !== null}
         />
@@ -484,7 +516,10 @@ export function EventDetail({
             values={values}
             errors={fieldErrors}
             disabled={busy !== null}
-            onChange={(id, value) => setValues((current) => ({ ...current, [id]: value }))}
+            onChange={(id, value) => {
+              clearFieldError(id)
+              setValues((current) => ({ ...current, [id]: value }))
+            }}
           />
         )
       )}
@@ -569,7 +604,11 @@ export function EventDetail({
             {busy === "cancel" ? "Cancelling…" : "Cancel registration"}
           </Button>
           <Dialog open={confirmingCancel} onOpenChange={setConfirmingCancel}>
-            <DialogContent showCloseButton={false}>
+            {/* Back to the action bar, not to the button that opened this: a cancel replaces it. */}
+            <DialogContent
+              showCloseButton={false}
+              finalFocus={() => actionsRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? false}
+            >
               <DialogHeader>
                 <DialogTitle>Cancel your registration?</DialogTitle>
                 <DialogDescription>
@@ -621,7 +660,9 @@ export function EventDetail({
       <>
         <EventModalHeader title={eventModalTitle(over)} />
         <ModalBody className={cn("p-0", className)}>{body}</ModalBody>
-        <ModalFooter className="flex-row flex-wrap items-center">{actions}</ModalFooter>
+        <ModalFooter ref={actionsRef} className="flex-row flex-wrap items-center">
+          {actions}
+        </ModalFooter>
       </>
     )
   }
@@ -629,7 +670,10 @@ export function EventDetail({
   return (
     <div className={cn("flex flex-col", className)}>
       {body}
-      <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background p-4">
+      <footer
+        ref={actionsRef}
+        className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background p-4"
+      >
         {actions}
       </footer>
     </div>

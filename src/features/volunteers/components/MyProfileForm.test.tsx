@@ -200,6 +200,18 @@ describe("MyProfileForm", () => {
     expect(within(name).getByLabelText("Last name")).toHaveValue("Lovelace")
   })
 
+  it("moves between its stacked tabs with the up and down arrows", async () => {
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={profile} />)
+
+    expect(screen.getByRole("tablist", { name: "Settings sections" })).toHaveAttribute("aria-orientation", "vertical")
+    await user.click(screen.getByRole("tab", { name: "Personal information" }))
+    await user.keyboard("{ArrowDown}")
+    expect(screen.getByRole("tab", { name: "Email notifications" })).toHaveFocus()
+    await user.keyboard("{Enter}")
+    expect(screen.getByRole("tab", { name: "Email notifications" })).toHaveAttribute("aria-selected", "true")
+  })
+
   it("links Contact support only when there is an address to write to", () => {
     const { rerender } = render(<MyProfileForm profile={profile} />)
     expect(screen.queryByRole("link", { name: "Contact support" })).not.toBeInTheDocument()

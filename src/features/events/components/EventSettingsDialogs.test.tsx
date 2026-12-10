@@ -39,6 +39,39 @@ describe("EventCapacityDialog", () => {
     expect(onSave).toHaveBeenCalledWith({ capacity: "20", waitlist: true })
   })
 
+  it("refuses a new limit below the volunteers already registered", async () => {
+    const onSave = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <EventCapacityDialog value={{ capacity: "20", waitlist: false }} registered={12} onSave={onSave} onClose={vi.fn()} />
+    )
+    const dialog = await screen.findByRole("dialog", { name: "Event Capacity" })
+    const input = within(dialog).getByRole("textbox", { name: "Event Capacity" })
+
+    await user.clear(input)
+    await user.type(input, "11")
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
+    expect(within(dialog).getByText(
+      "12 volunteers are already registered. Choose 12 or more, or cancel sign-ups first."
+    )).toBeInTheDocument()
+    expect(onSave).not.toHaveBeenCalled()
+
+    // Lifting the limit is always fine.
+    await user.click(within(dialog).getByRole("switch", { name: "Limit Event Capacity" }))
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
+    expect(onSave).toHaveBeenCalledWith({ capacity: "", waitlist: false })
+  })
+
+  it("keeps a limit that was already under the count when it isn't changed", async () => {
+    const onSave = vi.fn()
+    const user = userEvent.setup()
+    render(<EventCapacityDialog value={{ capacity: "1", waitlist: false }} registered={2} onSave={onSave} onClose={vi.fn()} />)
+    const dialog = await screen.findByRole("dialog", { name: "Event Capacity" })
+    await user.click(within(dialog).getByRole("switch", { name: "Over Capacity Waitlist" }))
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
+    expect(onSave).toHaveBeenCalledWith({ capacity: "1", waitlist: true })
+  })
+
   it("turns the waitlist off with the limit", async () => {
     const onSave = vi.fn()
     const user = userEvent.setup()
@@ -56,6 +89,32 @@ describe("EventCapacityDialog", () => {
 })
 
 describe("EventRegistrationDialog", () => {
+  it("offers end days up to the start only, and clears the end with one button", async () => {
+    const onSave = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <EventRegistrationDialog
+        value={{ deadline: "2099-10-30T09:00", questions: [] }}
+        startsAt="2099-10-31T18:00"
+        onSave={onSave}
+        onClose={vi.fn()}
+      />
+    )
+    const dialog = await screen.findByRole("dialog", { name: "Registration" })
+
+    await user.click(within(dialog).getByRole("button", { name: "Registration end date, Oct 30, 2099" }))
+    expect(await screen.findByRole("button", { name: "Next month" })).toBeDisabled()
+    await user.click(screen.getByRole("button", { name: "Thursday, October 29, 2099" }))
+    // Picking a day closes the calendar, not the dialog.
+    expect(within(dialog).getByRole("button", { name: "Registration end date, Oct 29, 2099" })).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole("button", { name: "Clear registration end" }))
+    expect(within(dialog).getByRole("button", { name: "Registration end date" })).toHaveTextContent("Select date")
+    expect(within(dialog).getByLabelText("Registration end time")).toHaveValue("")
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
+    expect(onSave).toHaveBeenCalledWith({ deadline: "", questions: [] })
+  })
+
   it("lists the organization's questions read-only and checks the event's before saving", async () => {
     const onSave = vi.fn()
     const user = userEvent.setup()

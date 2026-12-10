@@ -3,6 +3,7 @@
 import { RepeatIcon } from "lucide-react"
 import { useId } from "react"
 
+import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -15,7 +16,7 @@ import {
   type EventRepeatFrequency,
 } from "../schemas/eventSchema"
 import { REPEAT_LABELS, repeatProblem, seriesOccurrences, type SeriesDates } from "../utils/eventSeries"
-import { isCalendarDay } from "../utils/formatEvent"
+import { EVENT_TIME_ZONE, isCalendarDay } from "../utils/formatEvent"
 import { formatLongDate } from "../utils/formatStaffEvent"
 
 /** The Repeats controls as typed: the boxes' text, checked on save. */
@@ -112,6 +113,7 @@ export function RepeatEnds({
   value,
   onChange,
   first,
+  minDate,
   error,
   disabled,
 }: {
@@ -119,6 +121,8 @@ export function RepeatEnds({
   onChange: (value: RepeatDraft) => void
   /** The event's own dates, once they are filled in, for the summary. */
   first: SeriesDates | null
+  /** The first event's day, "YYYY-MM-DD": the repeats can't end before it. */
+  minDate?: string
   error?: string
   disabled?: boolean
 }) {
@@ -145,15 +149,17 @@ export function RepeatEnds({
               <RadioGroupItem value="on" />
               On
             </Label>
-            <Input
-              type="date"
-              aria-label="Repeats end on"
+            <DatePicker
+              label="Repeats end on"
+              size="default"
               value={value.untilDate}
+              min={minDate}
+              timeZone={EVENT_TIME_ZONE}
               disabled={disabled || value.ends !== "on"}
               aria-invalid={error && value.ends === "on" ? true : undefined}
               aria-describedby={describedBy}
               className="w-48"
-              onChange={(event) => onChange({ ...value, untilDate: event.target.value })}
+              onChange={(untilDate) => onChange({ ...value, untilDate })}
             />
           </div>
           <div className="flex flex-wrap items-center gap-3">

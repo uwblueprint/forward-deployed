@@ -1,11 +1,12 @@
 "use client"
 
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ChevronRightIcon, RepeatIcon, SaveIcon } from "lucide-react"
-import { useState, useTransition, type FormEvent } from "react"
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -28,7 +29,7 @@ import { formatEventDateTime } from "../utils/formatStaffEvent"
 import { DateTimeFields } from "./DateTimeFields"
 import { EventCoverField } from "./EventCoverField"
 import { documentErrors, documentsInput, EventDocumentsField, type DocumentDraft } from "./EventDocumentsField"
-import { eventSaveErrorMessage } from "./eventErrorMessages"
+import { eventSaveErrorMessage, eventStatusErrorMessage } from "./eventErrorMessages"
 import { questionInput, type QuestionDraft } from "./EventQuestionsEditor"
 import { EventRolesField, roleErrors, rolesInput, type RoleDraft } from "./EventRolesField"
 import {
@@ -177,6 +178,24 @@ const TEXTAREA_CLASS = "min-h-22.5 max-h-80 text-body-md wrap-anywhere"
 
 type Intent = "save" | "publish"
 
+/** A new event that saved as a draft but whose publish step was refused. */
+type Unpublished = { id: string; seriesId: string | null; reason: string }
+
+/** Publishes a just-saved event, or its whole series. Returns why it couldn't, or null. */
+async function publishSaved(saved: { id: string; series_id: string | null }): Promise<string | null> {
+  if (saved.series_id) {
+    const result = await publishEventSeriesAction(saved.series_id)
+    if (!result.ok) return eventSaveErrorMessage(result.error)
+    // Only dates still ahead are published; none means they had all started by now.
+    return result.data.published > 0 ? null : "An event that has already started can't be published."
+  }
+  const result = await changeEventStatusAction(saved.id, "published")
+  return result.ok ? null : eventStatusErrorMessage(result.error)
+}
+
+/** The day of a "YYYY-MM-DDTHH:mm" value, for the calendars' limits. */
+const dayOf = (value: string) => value.split("T")[0] || undefined
+
 type SettingsRowProps = {
   title: string
   description: string
@@ -261,8 +280,9 @@ function TextField({
  * Approval, Registration, Event Capacity, Event Waiver). Right: the details,
  * Repeats, Roles and Attach Documents. A new event is saved as a draft, or
  * saved and then published in one go; a repeating one becomes a series with
- * one event per date. Times are entered on the organization's clock
- * (EVENT_TIME_ZONE), whatever zone the browser is in. Files upload as soon
+ * one event per date. If the publish step is refused, the draft stays saved
+ * and the form says why and offers to try again. Times are entered on the
+ * organization's clock (EVENT_TIME_ZONE), whatever zone the browser is in. Files upload as soon
  * as they are picked; the event points at them once it is saved. The server
  * checks everything again; its field errors show under the fields.
  */
@@ -288,7 +308,14 @@ export function EventForm({ event, categories, questions: registrationQuestions,
   })
   const [formError, setFormError] = useState<string | null>(null)
   const [dialog, setDialog] = useState<"capacity" | "registration" | null>(null)
+  const [unpublished, setUnpublished] = useState<Unpublished | null>(null)
   const [pending, startTransition] = useTransition()
+  // Once saved as a draft whose publish failed, the fields show what was saved and can't change here.
+  const locked = pending || unpublished !== null
+  const noticeRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (unpublished) noticeRef.current?.focus()
+  }, [unpublished])
 
   const uploading = Object.values(uploads).some(Boolean)
   const trackUpload = (key: string) => (busy: boolean) => setUploads((current) => ({ ...current, [key]: busy }))
@@ -319,6 +346,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
 
   function onSubmit(submitEvent: FormEvent<HTMLFormElement>) {
     submitEvent.preventDefault()
+    if (unpublished) return
     setFormError(null)
 
     // The button that was pressed: "Publish Event" carries value="publish".
@@ -384,12 +412,33 @@ export function EventForm({ event, categories, questions: registrationQuestions,
           timeout: 0,
         })
       }
-      // If publishing fails the draft is already saved; its page shows the status and the way forward.
       if (intent === "publish") {
-        if (saved.series_id) await publishEventSeriesAction(saved.series_id)
-        else await changeEventStatusAction(saved.id, "published")
+        const reason = await publishSaved(saved)
+        if (reason) {
+          // The draft exists now, so the form stays put and locks: saving again would make a second one.
+          notPublished({ id: saved.id, seriesId: saved.series_id, reason })
+          return
+        }
       }
       router.push(`/admin/events/${saved.id}`)
+      router.refresh()
+    })
+  }
+
+  function notPublished(next: Unpublished) {
+    setUnpublished(next)
+    toast.error("Saved as a draft, but not published", { description: next.reason })
+  }
+
+  function retryPublish() {
+    if (!unpublished) return
+    startTransition(async () => {
+      const reason = await publishSaved({ id: unpublished.id, series_id: unpublished.seriesId })
+      if (reason) {
+        notPublished({ ...unpublished, reason })
+        return
+      }
+      router.push(`/admin/events/${unpublished.id}`)
       router.refresh()
     })
   }
@@ -403,7 +452,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
       id: `event-${field}`,
       name: field,
       value: values[field],
-      disabled: pending,
+      disabled: locked,
       "aria-invalid": error ? (true as const) : undefined,
       "aria-describedby": describedBy || undefined,
     }
@@ -429,7 +478,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
             <EventCoverField
               value={cover}
               savedValue={event?.cover_image_path ?? null}
-              disabled={pending}
+              disabled={locked}
               error={fieldErrors.cover_image_path}
               onUploadingChange={trackUpload("cover")}
               onChange={(path) => {
@@ -453,7 +502,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
                 </div>
                 <Switch
                   checked={requiresApproval}
-                  disabled={pending}
+                  disabled={locked}
                   aria-labelledby="event-requires_approval-label"
                   aria-describedby="event-requires_approval-description"
                   onCheckedChange={setRequiresApproval}
@@ -465,7 +514,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
                 value={registrationValue}
                 error={fieldErrors.registration_deadline ?? fieldErrors.questions}
                 errorId="event-registration_deadline-error"
-                disabled={pending}
+                disabled={locked}
                 onOpen={() => setDialog("registration")}
               />
               <SettingsRow
@@ -474,14 +523,14 @@ export function EventForm({ event, categories, questions: registrationQuestions,
                 value={capacityValue}
                 error={fieldErrors.capacity}
                 errorId="event-capacity-error"
-                disabled={pending}
+                disabled={locked}
                 onOpen={() => setDialog("capacity")}
               />
               <EventWaiverField
                 eventId={event?.id}
                 value={waiver}
                 savedValue={event?.waiver_path ?? null}
-                disabled={pending}
+                disabled={locked}
                 error={fieldErrors.waiver_path}
                 onUploadingChange={trackUpload("waiver")}
                 onChange={(path) => {
@@ -520,7 +569,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
                 name="Start"
                 required
                 value={values.starts_at}
-                disabled={pending}
+                disabled={locked}
                 error={fieldErrors.starts_at}
                 onChange={(next) => set("starts_at", next)}
               />
@@ -543,7 +592,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
               ) : (
                 <RepeatSelect
                   value={repeat}
-                  disabled={pending}
+                  disabled={locked}
                   onChange={(next) => {
                     setRepeat(next)
                     clearError("repeat")
@@ -557,7 +606,8 @@ export function EventForm({ event, categories, questions: registrationQuestions,
               name="End"
               required
               value={values.ends_at}
-              disabled={pending}
+              minDate={dayOf(values.starts_at)}
+              disabled={locked}
               hint="All times are Eastern Time."
               error={fieldErrors.ends_at}
               onChange={(next) => set("ends_at", next)}
@@ -566,8 +616,9 @@ export function EventForm({ event, categories, questions: registrationQuestions,
               <RepeatEnds
                 value={repeat}
                 first={firstDates(values)}
+                minDate={dayOf(values.starts_at)}
                 error={fieldErrors.repeat}
-                disabled={pending}
+                disabled={locked}
                 onChange={(next) => {
                   setRepeat(next)
                   clearError("repeat")
@@ -653,7 +704,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
             <EventRolesField
               roles={roles}
               errors={rowErrors.roles}
-              disabled={pending}
+              disabled={locked}
               onChange={(next) => {
                 setRoles(next)
                 setRowErrors((current) => ({ ...current, roles: {} }))
@@ -667,7 +718,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
               documents={documents}
               errors={rowErrors.documents}
               error={fieldErrors.documents}
-              disabled={pending}
+              disabled={locked}
               onUploadingChange={trackUpload("documents")}
               onChange={(next) => {
                 setDocuments(next)
@@ -683,17 +734,39 @@ export function EventForm({ event, categories, questions: registrationQuestions,
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         )}
+        {unpublished && (
+          // The button pressed is gone; focus lands here so the reason is in view, just above the next step.
+          <Alert ref={noticeRef} tabIndex={-1} variant="warning" className="outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <AlertTitle>Saved as a draft, but not published</AlertTitle>
+            <AlertDescription>
+              {unpublished.reason} Everything above is saved. Try publishing again, or open the event to change it.
+            </AlertDescription>
+          </Alert>
+        )}
       </div>
 
       {/* Figma: a full-width bar pinned to the bottom of the page. The negative margins
-          cancel the shell's padding so it reaches both edges. */}
-      <div className="sticky bottom-0 z-10 -mx-4 mt-auto -mb-4 flex flex-wrap items-center justify-end gap-2.5 border-t border-border bg-background p-4 md:-mx-6 md:-mb-6">
+          cancel the shell's padding so it reaches both edges; the negative bottom does the
+          same while it sticks, since sticky offsets start inside the scroller's padding. */}
+      <div className="sticky -bottom-4 z-10 -mx-4 mt-auto -mb-4 flex flex-wrap items-center justify-end gap-2.5 border-t border-border bg-background p-4 md:-bottom-6 md:-mx-6 md:-mb-6">
         {uploading && (
           <p role="status" className="mr-auto text-body-sm text-muted-foreground">
             Uploading…
           </p>
         )}
-        {event ? (
+        {unpublished ? (
+          <>
+            <Link
+              href={`/admin/events/${unpublished.id}`}
+              className={buttonVariants({ variant: "outline", size: "lg" })}
+            >
+              Open Event
+            </Link>
+            <Button type="button" size="lg" disabled={pending} onClick={retryPublish}>
+              {pending ? "Publishing…" : "Try publishing again"}
+            </Button>
+          </>
+        ) : event ? (
           <Button type="submit" size="lg" disabled={pending || uploading}>
             {pending ? "Saving…" : "Save changes"}
           </Button>
@@ -713,6 +786,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
       {dialog === "capacity" && (
         <EventCapacityDialog
           value={{ capacity: values.capacity, waitlist }}
+          registered={event?.registration_count ?? 0}
           onClose={() => setDialog(null)}
           onSave={(next) => {
             set("capacity", next.capacity)

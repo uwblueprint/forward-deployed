@@ -111,6 +111,26 @@ export async function getMyAvatarPath(): Promise<string | null> {
 }
 
 /**
+ * The signed-in person's name as Settings (or an admin) last saved it, for the
+ * sidebar's account menu and the home page. The sign-in's own metadata keeps
+ * the name given at sign-up, so it can't be used once they rename themselves.
+ * Null when there is no name or it can't be read: callers fall back to the metadata.
+ */
+export async function getMyName(): Promise<{ firstName: string; lastName: string } | null> {
+  const { supabase, user } = await getSession()
+  if (!user) return null
+
+  const { data, error } = await supabase.from("users").select("first_name, last_name").eq("id", user.id).maybeSingle()
+  if (error) {
+    console.error("[volunteers/volunteerSettings] couldn't read the name", error)
+    return null
+  }
+  const firstName = data?.first_name?.trim() ?? ""
+  const lastName = data?.last_name?.trim() ?? ""
+  return firstName || lastName ? { firstName, lastName } : null
+}
+
+/**
  * The first half of changing the avatar: checks the image the browser is
  * about to send (type and size, again on the server) and signs a one-time
  * upload to a name we pick in the volunteer's own folder of the public

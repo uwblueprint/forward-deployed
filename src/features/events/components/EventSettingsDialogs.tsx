@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 
 import type { EventQuestion } from "../api/eventQuestions"
+import { capacityBelowRegisteredError } from "../schemas/eventSchema"
 import { fromZonedInput } from "../utils/formatEvent"
 import { DateTimeFields } from "./DateTimeFields"
 import {
@@ -39,8 +40,18 @@ export type CapacityValue = { capacity: string; waitlist: boolean }
  * number on; off means anyone can sign up. "Over Capacity Waitlist" sends
  * sign-ups past the limit to Pending Review instead of refusing them; it
  * only means something with a limit, so it is off and disabled without one.
+ * On an edit, a new limit below the volunteers already registered is
+ * refused (updateEvent refuses it too).
  */
-export function EventCapacityDialog({ value, onSave, onClose }: DialogProps<CapacityValue>) {
+export function EventCapacityDialog({
+  value,
+  onSave,
+  onClose,
+  registered = 0,
+}: DialogProps<CapacityValue> & {
+  /** Volunteers registered for the event being edited. */
+  registered?: number
+}) {
   const id = useId()
   const [limited, setLimited] = useState(value.capacity !== "")
   const [capacity, setCapacity] = useState(value.capacity)
@@ -49,7 +60,12 @@ export function EventCapacityDialog({ value, onSave, onClose }: DialogProps<Capa
 
   function save() {
     if (!limited) return onSave({ capacity: "", waitlist: false })
-    const problem = capacityError(capacity)
+    const problem =
+      capacityError(capacity) ??
+      capacityBelowRegisteredError(Number(capacity), {
+        capacity: value.capacity === "" ? null : Number(value.capacity),
+        registration_count: registered,
+      })
     if (problem) return setError(problem)
     onSave({ capacity: capacity.trim(), waitlist })
   }
@@ -193,6 +209,7 @@ export function EventRegistrationDialog({
             legend="Registration End"
             name="Registration end"
             value={deadline}
+            maxDate={startsAt.split("T")[0] || undefined}
             hint="Leave blank to close sign-ups when the event starts. All times are Eastern Time."
             error={deadlineError ?? undefined}
             onChange={(next) => {

@@ -196,7 +196,8 @@ export function DataTable<TData extends RowData>({
     <div className="flex flex-col gap-4">
       {(searchable || toolbar || filters) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          {/* A 15rem basis wraps the toolbar below on narrow screens instead of crushing the search box. */}
+          <div className="flex min-w-0 flex-[1_1_15rem] flex-wrap items-center gap-2">
             {searchable && (
               <SearchField
                 className="max-w-96"

@@ -130,7 +130,7 @@ export function PendingReviewTab({ event, registrations, roles, toolbar, onError
       header: "Name",
       accessorFn: nameOfRegistration,
       cell: ({ row }) => (
-        <span className="flex flex-wrap items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2 whitespace-normal">
           {/* The row opens the review too; this is its keyboard and screen-reader way in. */}
           <button
             type="button"
@@ -143,13 +143,19 @@ export function PendingReviewTab({ event, registrations, roles, toolbar, onError
         </span>
       ),
     },
-    { id: "email", header: "Email", accessorFn: emailOf },
+    {
+      id: "email",
+      header: "Email",
+      accessorFn: emailOf,
+      // Long addresses may wrap, so the table fits its card and the row menu stays in view.
+      cell: ({ row }) => <span className="whitespace-normal wrap-anywhere">{emailOf(row.original)}</span>,
+    },
     {
       id: "applied",
       header: "Date Applied",
       accessorFn: (r) => r.created_at,
       enableGlobalFilter: false,
-      cell: ({ row }) => <span className="whitespace-nowrap">{formatEventDateTime(row.original.created_at)}</span>,
+      cell: ({ row }) => <span className="whitespace-normal">{formatEventDateTime(row.original.created_at)}</span>,
     },
     ...(roles.length > 0
       ? [

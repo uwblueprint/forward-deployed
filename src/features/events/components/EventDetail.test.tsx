@@ -167,6 +167,20 @@ describe("EventDetail", () => {
     expect(screen.getByLabelText(/Why do you want to join\?/)).toHaveAttribute("aria-invalid", "true")
   })
 
+  it("drops an answer's error once it is answered", async () => {
+    const user = userEvent.setup()
+    renderDetail({ questions })
+
+    await user.click(registerButton())
+    await user.click(submitButton())
+    expect(screen.getByText("Why do you want to join? is required")).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/Why do you want to join\?/), "To help out")
+
+    expect(screen.queryByText("Why do you want to join? is required")).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/Why do you want to join\?/)).not.toHaveAttribute("aria-invalid", "true")
+  })
+
   it("blocks a pending volunteer from registering and says why", () => {
     renderDetail({ volunteerStatus: "pending" })
 
@@ -537,6 +551,24 @@ describe("EventDetail roles, waivers, files and documents", () => {
 
     expect(await screen.findByText(/Attach your files again before you resubmit/)).toBeInTheDocument()
     expect(screen.queryByText("check.png")).not.toBeInTheDocument()
+  })
+
+  it("doesn't ask for the files again when sending again can't help", async () => {
+    const user = userEvent.setup()
+    mockPrepareUpload.mockResolvedValue({
+      ok: true,
+      data: { bucket: "registration-files", path: "volunteer-1/check.png", token: "t" },
+    })
+    mockRegister.mockResolvedValue({ ok: false, error: { type: "not-eligible" } })
+    renderDetail({ questions: [question({ id: "q3", field_name: "Police check", field_type: "file" })] })
+
+    await user.click(registerButton())
+    await user.upload(screen.getByTestId("file-input-Police check"), new File(["png"], "check.png", { type: "image/png" }))
+    await screen.findByText("check.png")
+    await user.click(submitButton())
+
+    expect(await screen.findByText(/You can't register for this event right now/)).toBeInTheDocument()
+    expect(screen.queryByText(/Attach your files again/)).not.toBeInTheDocument()
   })
 
   it("links the attached documents for an approved volunteer", () => {

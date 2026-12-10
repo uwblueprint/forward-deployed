@@ -56,7 +56,24 @@ describe("RepeatEnds", () => {
     expect(screen.getByRole("textbox", { name: "Number of events" })).toHaveAccessibleDescription(
       /Creates 3 events, the last on .*Jan.* 19, 2099\. Each date gets its own sign-ups\./
     )
-    expect(screen.getByLabelText("Repeats end on")).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Repeats end on" })).toBeDisabled()
+  })
+
+  it("picks the end date from a calendar that starts at the first date", async () => {
+    const onChange = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <RepeatEnds
+        value={{ ...weekly, ends: "on", untilDate: "2099-01-20" }}
+        first={first}
+        minDate="2099-01-05"
+        onChange={onChange}
+      />
+    )
+    await user.click(screen.getByRole("button", { name: "Repeats end on, Jan 20, 2099" }))
+    expect(await screen.findByRole("button", { name: "Sunday, January 4, 2099" })).toHaveAttribute("aria-disabled", "true")
+    await user.click(screen.getByRole("button", { name: "Monday, January 26, 2099" }))
+    expect(onChange).toHaveBeenCalledWith({ ...weekly, ends: "on", untilDate: "2099-01-26" })
   })
 
   it("switches to ending on a date", async () => {

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation"
 import { Suspense } from "react"
 
 import {
@@ -17,11 +18,8 @@ import { getSession } from "@/lib/supabase/session"
  * Reads cookies() (via the Supabase client) and can't be statically
  * prerendered, so it's isolated in its own component behind <Suspense>,
  * same pattern as RequireSession/VolunteerDashboard elsewhere in the app.
- *
- * A signed-out visit renders the wizard with blank display fields and no
- * volunteer id - submitting then fails with the wizard's own
- * "session has expired" message, same as the rest of this page's not-yet
- * auth-gated behavior.
+ * The proxy already sends signed-out visitors to /login; the page checks
+ * again because the proxy is only a convenience.
  */
 /**
  * Where "Contact Us" writes to: the organization's contact email, else the
@@ -35,6 +33,7 @@ function contactEmail(organizationEmail: string | null | undefined): string | nu
 
 async function OnboardingContent({ reapply }: { reapply: boolean }) {
   const { supabase, user } = await getSession()
+  if (!user) redirect("/login")
 
   const [status, organizationResult] = await Promise.all([getApplicationStatusAction(), getOnboardingOrganization()])
   // Without it onboarding shows the built-in tagline and photo, and asks for no waiver.

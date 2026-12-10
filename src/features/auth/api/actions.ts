@@ -35,18 +35,35 @@ export type ResetFlowActionState = {
 };
 
 export type SignInActionState = {
-  status: "idle" | "error";
+  status: "idle" | "error" | "redirect";
   message?: string;
   fieldErrors?: Record<string, string[]>;
   /** The account exists but its email isn't confirmed yet; offer a resend. */
   unconfirmed?: boolean;
+  /** With status "redirect": where the form loads next, as a full page load. */
+  to?: string;
 };
 
 export type SignUpActionState = {
-  status: "idle" | "error" | "success";
+  status: "idle" | "error" | "success" | "redirect";
   message?: string;
   fieldErrors?: Record<string, string[]>;
+  /** With status "redirect": where the form loads next, as a full page load. */
+  to?: string;
 };
+
+/**
+ * Redirects after signing in or up. An invite link (/auth/invite) is a route
+ * handler, and a Server Action's redirect can't land on one: Next shows the
+ * page the handler redirects to but leaves the invite URL, token and all, in
+ * the address bar. Those go back to the form, which loads them in full.
+ */
+function redirectAfterAuth(path: string): { status: "redirect"; to: string } {
+  if (new URL(path, "http://n").pathname.startsWith("/auth/")) {
+    return { status: "redirect", to: path };
+  }
+  redirect(path);
+}
 
 /** Field errors pass through; Supabase failures become friendly copy. */
 function toErrorState(
@@ -225,7 +242,7 @@ export async function signInAction(
     fallback,
   );
 
-  redirect(redirectPath);
+  return redirectAfterAuth(redirectPath);
 }
 
 export async function signUpAction(
@@ -271,7 +288,7 @@ export async function signUpAction(
   }
 
   if (result.data.session) {
-    redirect(safeNext);
+    return redirectAfterAuth(safeNext);
   }
 
   // A taken address lands here too: Supabase returns an obfuscated user and

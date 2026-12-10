@@ -1,3 +1,4 @@
+import { z } from "zod"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
@@ -345,7 +346,38 @@ describe("volunteerProfileUpdateSchema", () => {
       ...validSkills,
       ...validEmergencyContact,
     }
-    expect(volunteerProfileUpdateSchema.safeParse({ ...validProfile, skills: [] }).success).toBe(false)
+    expect(volunteerProfileUpdateSchema.safeParse({ ...validProfile, phone: "abc" }).success).toBe(false)
+    expect(volunteerProfileUpdateSchema.safeParse({ ...validProfile, availability: [] }).success).toBe(false)
+  })
+
+  // Onboarding no longer collects either, so staff must still be able to save such a profile.
+  it("accepts no skills and a wholly blank emergency contact", () => {
+    const result = volunteerProfileUpdateSchema.safeParse({
+      ...validPersonalDetails,
+      ...validAvailability,
+      skills: [],
+      emergencyContactName: " ",
+      emergencyContactPhone: "",
+      emergencyContactRelationship: "",
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it("asks for the rest of an emergency contact that was started", () => {
+    const result = volunteerProfileUpdateSchema.safeParse({
+      ...validPersonalDetails,
+      ...validAvailability,
+      ...validSkills,
+      emergencyContactName: "Grace Hopper",
+      emergencyContactPhone: "",
+      emergencyContactRelationship: "",
+    })
+    expect(result.success).toBe(false)
+    const fieldErrors = result.success ? {} : z.flattenError(result.error).fieldErrors
+    expect(fieldErrors).toEqual({
+      emergencyContactPhone: ["Enter a valid phone number"],
+      emergencyContactRelationship: ["Relationship to emergency contact is required"],
+    })
   })
 })
 
