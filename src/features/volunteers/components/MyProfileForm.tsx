@@ -72,7 +72,7 @@ export function MyProfileForm({ profile }: { profile: MyProfile }) {
   function fieldError(field: string) {
     const message = errors[field]?.[0]
     return message ? (
-      <p id={`${field}-error`} role="alert" className="text-body-sm text-destructive">
+      <p id={`${field}-error`} role="alert" className="text-body-sm text-danger">
         {message}
       </p>
     ) : null
@@ -235,7 +235,7 @@ export function MyProfileForm({ profile }: { profile: MyProfile }) {
       )}
 
       {formError && (
-        <p role="alert" className="text-body-sm text-destructive">
+        <p role="alert" className="text-body-sm text-danger">
           {formError}
         </p>
       )}

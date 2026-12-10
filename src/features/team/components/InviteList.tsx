@@ -102,7 +102,7 @@ function InviteRow({ invite }: { invite: UnusedInvite }) {
               <DialogDescription>They won&apos;t be able to use this invite link anymore.</DialogDescription>
             </DialogHeader>
             {status?.kind === "error" && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-danger">
                 {status.message}
               </p>
             )}

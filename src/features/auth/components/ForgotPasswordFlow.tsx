@@ -24,7 +24,7 @@ function FormMessage({ state }: { state: ResetFlowActionState }) {
   }
 
   return (
-    <p role="alert" className="text-body-sm text-destructive">
+    <p role="alert" className="text-body-sm text-danger">
       {state.message}
     </p>
   );

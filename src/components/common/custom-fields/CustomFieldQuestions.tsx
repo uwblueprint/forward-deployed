@@ -55,7 +55,7 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
           <>
             {question.field_name}
             {question.required ? (
-              <span aria-hidden className="text-destructive">
+              <span aria-hidden className="text-danger">
                 *
               </span>
             ) : (
@@ -174,7 +174,7 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
 function FieldError({ id, message }: { id?: string; message?: string }) {
   if (!message) return null
   return (
-    <p id={id} className="text-caption-md text-destructive">
+    <p id={id} className="text-caption-md text-danger">
       {message}
     </p>
   )

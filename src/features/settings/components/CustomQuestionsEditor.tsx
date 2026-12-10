@@ -109,7 +109,7 @@ export function CustomQuestionsEditor({ entityType, questions }: CustomQuestions
       )}
 
       {error && (
-        <p role="alert" className="text-body-sm text-destructive">
+        <p role="alert" className="text-body-sm text-danger">
           {error}
         </p>
       )}
@@ -171,7 +171,7 @@ function DeleteQuestionDialog({ question, disabled }: { question: CustomQuestion
           </DialogDescription>
         </DialogHeader>
         {error && (
-          <p role="alert" className="text-body-sm text-destructive">
+          <p role="alert" className="text-body-sm text-danger">
             {error}
           </p>
         )}

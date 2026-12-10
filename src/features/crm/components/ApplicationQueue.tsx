@@ -87,7 +87,7 @@ function buildColumns(now: number): DataTableColumnDef<ApplicationSummary>[] {
         const days = getValue<number>()
         if (days < 0) return <span className="text-muted-foreground">—</span>
         return days > OVERDUE_AFTER_DAYS ? (
-          <span className="font-medium text-destructive">{formatDays(days)}</span>
+          <span className="font-medium text-danger">{formatDays(days)}</span>
         ) : (
           formatDays(days)
         )

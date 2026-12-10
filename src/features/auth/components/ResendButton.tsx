@@ -107,7 +107,7 @@ export function ResendButton({
         </p>
       )}
       {error && (
-        <p role="alert" className="text-body-sm text-destructive">
+        <p role="alert" className="text-body-sm text-danger">
           {error}
         </p>
       )}

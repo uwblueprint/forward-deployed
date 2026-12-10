@@ -82,7 +82,7 @@ export function AppShell({
   return (
     // The shell is exactly one screen tall and only <main> scrolls, so the
     // sidebar and header stay put and the scrollbar sits beside the content.
-    <div className="flex h-svh overflow-hidden bg-background text-foreground">
+    <div className="flex h-svh overflow-hidden bg-canvas text-foreground">
       {/* Desktop sidebar. `hidden` (display: none) on mobile keeps its links out of the tab order. */}
       <aside
         id={navId}
@@ -105,7 +105,7 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+        <header className="z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-canvas px-4">
           {/* Mobile drawer. Base UI unmounts it while closed, traps focus while open,
               closes on Escape / outside click, and returns focus to the trigger. */}
           <Drawer.Root open={mobileOpen} onOpenChange={setMobileOpen} swipeDirection="up">

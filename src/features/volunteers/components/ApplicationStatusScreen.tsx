@@ -56,9 +56,9 @@ export function ApplicationStatusScreen({ status, contactEmail = null }: Applica
   useCelebrationConfetti(status.status === "pending" || status.status === "approved")
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#e7e5e4] p-4">
-      <div className="flex min-h-[calc(100vh-2rem)] w-full flex-col items-center justify-center gap-16 overflow-hidden rounded-2xl bg-[#f5f5f4] p-14 lg:flex-row">
-        <div className="relative hidden h-[550px] w-[574px] shrink-0 overflow-hidden rounded-2xl border-r border-[#d6d3d1] bg-primary lg:block">
+    <div className="flex min-h-screen items-center justify-center bg-tertiary p-4">
+      <div className="flex min-h-[calc(100vh-2rem)] w-full flex-col items-center justify-center gap-16 overflow-hidden rounded-2xl bg-canvas p-14 lg:flex-row">
+        <div className="relative hidden h-[550px] w-[574px] shrink-0 overflow-hidden rounded-2xl border-r border-border-default bg-primary lg:block">
           <Image src="/onboarding/status-photo.jpg" alt="" fill sizes="574px" className="object-cover" priority />
         </div>
 
@@ -74,7 +74,7 @@ export function ApplicationStatusScreen({ status, contactEmail = null }: Applica
                     We&apos;re actively reviewing your application. We&apos;ll email you once a decision is made.
                   </p>
                 </div>
-                <div className="flex w-full gap-14 rounded-md border border-[#e7e5e4] bg-[#fafaf9] px-6 py-4">
+                <div className="flex w-full gap-14 rounded-md border border-border bg-background px-6 py-4">
                   <div className="flex flex-col gap-1">
                     <span className="text-body-sm text-muted-foreground">Estimated review time</span>
                     <span className="text-header-md">3-10 days</span>

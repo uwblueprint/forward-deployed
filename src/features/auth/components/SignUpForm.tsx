@@ -147,7 +147,7 @@ export function SignUpForm({ next }: { next?: string }) {
         />
         <div className="flex flex-col gap-2">
           {state.status === "error" && state.message && (
-            <p role="alert" className="text-body-sm text-destructive">
+            <p role="alert" className="text-body-sm text-danger">
               {state.message}
             </p>
           )}

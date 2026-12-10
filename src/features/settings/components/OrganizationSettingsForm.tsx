@@ -130,7 +130,7 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
         </Button>
         <p aria-live="polite" className="text-body-sm">
           {status?.kind === "saved" && <span className="text-muted-foreground">Saved.</span>}
-          {status?.kind === "error" && <span className="text-destructive">{status.message}</span>}
+          {status?.kind === "error" && <span className="text-danger">{status.message}</span>}
         </p>
       </div>
     </form>

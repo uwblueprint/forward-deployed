@@ -9,7 +9,7 @@ const TONES: Record<StatusTone, string> = {
   info: "bg-info-muted text-info",
   success: "bg-success-muted text-success",
   warning: "bg-warning-muted text-warning",
-  danger: "bg-destructive-muted text-destructive",
+  danger: "bg-destructive-muted text-danger",
   neutral: "bg-muted text-muted-foreground",
 }
 

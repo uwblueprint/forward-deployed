@@ -266,7 +266,7 @@ export function EventOverviewCard({ event, registrations, started }: EventOvervi
           </Tabs>
         </>
       ) : (
-        <p role="alert" className="text-body-sm text-destructive">
+        <p role="alert" className="text-body-sm text-danger">
           Couldn&apos;t load sign-ups. Refresh the page to try again.
         </p>
       )}

@@ -83,7 +83,7 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
     <div className="flex flex-col gap-1.5">
       <Label htmlFor="resume-upload">
         Resume
-        <span aria-hidden className="text-destructive">
+        <span aria-hidden className="text-danger">
           *
         </span>
       </Label>
@@ -131,7 +131,7 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
       />
 
       {message && (
-        <p id={errorId} role="alert" className="text-sm text-destructive">
+        <p id={errorId} role="alert" className="text-sm text-danger">
           {message}
         </p>
       )}

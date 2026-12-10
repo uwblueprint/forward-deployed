@@ -57,7 +57,7 @@ const INITIAL_STEP_VALUES: unknown[] = [
 function FieldError({ id, message }: { id?: string; message?: string }) {
   if (!message) return null
   return (
-    <p id={id} role="alert" className="text-sm text-destructive">
+    <p id={id} role="alert" className="text-sm text-danger">
       {message}
     </p>
   )
@@ -74,7 +74,7 @@ function errorId(name: string): string {
  * (40px) with 16px text at every width, so this cancels that downshift
  * rather than changing the shared component's default for every caller.
  */
-const FIELD_CLASS = "h-10 rounded-sm border-[#d6d3d1] px-3 py-2 text-base md:text-base"
+const FIELD_CLASS = "h-10 rounded-lg border-border-default px-3 py-2 text-base md:text-base"
 
 /** Matches the frozen design's 40px-tall Back/Continue buttons (the shared Button defaults to a denser 32px). */
 const NAV_BUTTON_CLASS = "h-10 rounded-md px-4"
@@ -82,7 +82,7 @@ const NAV_BUTTON_CLASS = "h-10 rounded-md px-4"
 /** Required-field marker, matching the frozen design's text/danger color. */
 function Required() {
   return (
-    <span aria-hidden className="text-[#b91c1c]">
+    <span aria-hidden className="text-danger">
       *
     </span>
   )
@@ -112,7 +112,7 @@ function WarningIcon({ className }: { className?: string }) {
  */
 function SummaryCard({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) {
   return (
-    <div className="flex w-full flex-col gap-4 rounded-lg border border-[#d6d3d1] p-4">
+    <div className="flex w-full flex-col gap-4 rounded-lg border border-border-default p-4">
       <div className="flex items-center justify-between">
         <h3 className="text-header-sm">{title}</h3>
         <Button
@@ -121,7 +121,7 @@ function SummaryCard({ title, onEdit, children }: { title: string; onEdit: () =>
           size="icon"
           onClick={onEdit}
           aria-label={`Edit ${title}`}
-          className="h-8 w-8 rounded-sm border-[#d6d3d1] bg-[#fafaf9]"
+          className="h-8 w-8 rounded-lg border-border-default bg-background"
         >
           <Pencil className="size-4" />
         </Button>
@@ -134,7 +134,7 @@ function SummaryCard({ title, onEdit, children }: { title: string; onEdit: () =>
 function SummaryField({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <dt className="text-body-sm text-[#57534e]">{label}</dt>
+      <dt className="text-body-sm text-muted-foreground">{label}</dt>
       <dd className="text-base text-foreground">{value || "—"}</dd>
     </div>
   )
@@ -143,13 +143,13 @@ function SummaryField({ label, value }: { label: string; value: string }) {
 function ResumeAttachmentChip({ path }: { path: string }) {
   const filename = path.split("/").pop() ?? path
   return (
-    <div className="flex w-fit items-center gap-2.5 rounded-md border border-[#d6d3d1] bg-[#fafaf9] p-1.5">
+    <div className="flex w-fit items-center gap-2.5 rounded-md border border-border-default bg-background p-1.5">
       <div className="flex size-8 items-center justify-center rounded-lg bg-[#eeedec]">
         <FileIcon className="size-4 text-foreground" />
       </div>
       <div className="flex flex-col text-xs leading-4">
         <span className="font-medium text-foreground">{filename}</span>
-        <span className="text-[#57534e]">PDF</span>
+        <span className="text-muted-foreground">PDF</span>
       </div>
     </div>
   )
@@ -160,7 +160,7 @@ const STEP_LABELS = ["Basic Info", "Availability", "Questions", "Review"]
 /** The frozen design's step bar: a full-bleed row, equal-width columns, solid-filled circles for the current/completed step and a light gray circle for steps still ahead. */
 function Stepper({ currentStepIndex }: { currentStepIndex: number }) {
   return (
-    <ol className="flex h-16 shrink-0 border-b border-[#d6d3d1] bg-[#eeedec]">
+    <ol className="flex h-16 shrink-0 border-b border-border-default bg-[#eeedec]">
       {STEP_LABELS.map((label, index) => {
         const done = index <= currentStepIndex
         return (
@@ -414,7 +414,7 @@ export function VolunteerOnboardingWizard({
                     Tell us a bit about yourself and how you&apos;d like to help.
                   </p>
                 </div>
-                <hr className="border-[#d6d3d1]" />
+                <hr className="border-border-default" />
                 <div className="flex flex-col gap-6">
                   <div className="grid gap-6 sm:grid-cols-2">
                     <div className="flex flex-col gap-1.5">
@@ -479,7 +479,7 @@ export function VolunteerOnboardingWizard({
                   <h2 className="text-header-lg">Availability</h2>
                   <p className="text-body-lg text-muted-foreground">Let us know when you&apos;re available to help.</p>
                 </div>
-                <hr className="border-[#d6d3d1]" />
+                <hr className="border-border-default" />
                 <fieldset className="flex flex-col gap-2">
                   <legend className="inline-flex items-center gap-0.5 text-sm">
                     Weekly availability
@@ -496,7 +496,7 @@ export function VolunteerOnboardingWizard({
                 </fieldset>
 
                 {submitError && (
-                  <p role="alert" className="text-sm text-destructive">
+                  <p role="alert" className="text-sm text-danger">
                     {submitError}
                   </p>
                 )}
@@ -509,7 +509,7 @@ export function VolunteerOnboardingWizard({
                   <h2 className="text-header-lg">Questions</h2>
                   <p className="text-body-lg text-muted-foreground">Answer a few questions so we can get to know you.</p>
                 </div>
-                <hr className="border-[#d6d3d1]" />
+                <hr className="border-border-default" />
                 <div className="flex flex-col gap-6">
                   <CustomFieldQuestions
                     questions={questions}
@@ -545,7 +545,7 @@ export function VolunteerOnboardingWizard({
                   <h2 className="text-header-lg">Review</h2>
                   <p className="text-body-lg text-muted-foreground">Make sure everything looks right before you submit.</p>
                 </div>
-                <hr className="border-[#d6d3d1]" />
+                <hr className="border-border-default" />
                 <div className="flex flex-col gap-4">
                   <SummaryCard title="Basic Info" onEdit={() => wizard.goToStep(0)}>
                     <div className="flex gap-8">
@@ -562,7 +562,7 @@ export function VolunteerOnboardingWizard({
                   </SummaryCard>
 
                   <SummaryCard title="Availability" onEdit={() => wizard.goToStep(1)}>
-                    <AvailabilityGrid value={availability.availability ?? []} selectedClassName="bg-[#d6d3d1]" />
+                    <AvailabilityGrid value={availability.availability ?? []} selectedClassName="bg-border-default" />
                   </SummaryCard>
 
                   <SummaryCard title="Questions" onEdit={() => wizard.goToStep(2)}>
@@ -573,25 +573,25 @@ export function VolunteerOnboardingWizard({
                         return <SummaryField key={question.id} label={question.field_name} value={String(display)} />
                       })}
                       <div className="flex flex-col gap-1.5">
-                        <dt className="text-body-sm text-[#57534e]">Resume</dt>
+                        <dt className="text-body-sm text-muted-foreground">Resume</dt>
                         <dd>{resumePath ? <ResumeAttachmentChip path={resumePath} /> : "—"}</dd>
                       </div>
                     </dl>
                   </SummaryCard>
 
-                  <Alert className="items-start gap-x-2 border-[#d6d3d1] bg-[#fafaf9] px-4 py-3">
-                    <WarningIcon className="size-4 text-[#b45309]" />
-                    <AlertTitle className="text-[#b45309]">Confirm your answers</AlertTitle>
-                    <AlertDescription className="col-start-2 text-[#57534e]">
+                  <Alert className="items-start gap-x-2 border-border-default bg-background px-4 py-3">
+                    <WarningIcon className="size-4 text-warning" />
+                    <AlertTitle className="text-warning">Confirm your answers</AlertTitle>
+                    <AlertDescription className="col-start-2 text-muted-foreground">
                       To prevent misidentification, please check that your responses are accurate.
                     </AlertDescription>
-                    <label className="col-span-2 mt-2.5 flex w-full items-center gap-2 rounded-[6px] bg-[#f2f1f0] p-2 text-sm">
+                    <label className="col-span-2 mt-2.5 flex w-full items-center gap-2 rounded-[6px] bg-muted p-2 text-sm">
                       <Checkbox
                         checked={consent.agreedToTerms === true}
                         onCheckedChange={(checked) => wizard.setStepValue(3, { agreedToTerms: checked === true })}
                         aria-invalid={Boolean(fieldError("agreedToTerms"))}
                         aria-describedby={describedBy("agreedToTerms")}
-                        className="size-3.5 rounded-[2px] border-[#d6d3d1]"
+                        className="size-3.5 rounded-[2px] border-border-default"
                       />
                       I confirm that my answers were honest and true.
                     </label>
@@ -599,7 +599,7 @@ export function VolunteerOnboardingWizard({
                   <FieldError id={errorId("agreedToTerms")} message={fieldError("agreedToTerms")} />
 
                   {submitError && (
-                    <p role="alert" className="text-sm text-destructive">
+                    <p role="alert" className="text-sm text-danger">
                       {submitError}
                     </p>
                   )}
@@ -624,7 +624,7 @@ export function VolunteerOnboardingWizard({
               variant="outline"
               onClick={wizard.prev}
               disabled={submitting}
-              className={cn(NAV_BUTTON_CLASS, "border-[#d6d3d1]")}
+              className={cn(NAV_BUTTON_CLASS, "border-border-default")}
             >
               <ArrowLeftIcon className="size-4" />
               Back

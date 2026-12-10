@@ -154,7 +154,7 @@ function MemberRow({ member }: { member: TeamMember }) {
           {!pendingChange && (
             <p aria-live="polite" className="text-sm">
               {status?.kind === "success" && <span className="text-muted-foreground">{status.message}</span>}
-              {status?.kind === "error" && <span className="text-destructive">{status.message}</span>}
+              {status?.kind === "error" && <span className="text-danger">{status.message}</span>}
             </p>
           )}
         </div>
@@ -175,7 +175,7 @@ function MemberRow({ member }: { member: TeamMember }) {
               </DialogDescription>
             </DialogHeader>
             {status?.kind === "error" && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-danger">
                 {status.message}
               </p>
             )}

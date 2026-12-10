@@ -25,7 +25,7 @@ export type ApplicationDecisionPanelProps = {
 // opposite decisions sit side by side without one shouting.
 const APPROVE_CLASS = "border-success-border/40 bg-success-muted text-success hover:bg-success-muted/70 hover:text-success"
 const REJECT_CLASS =
-  "border-destructive/30 bg-destructive-muted text-destructive hover:bg-destructive-muted/70 hover:text-destructive"
+  "border-destructive/30 bg-destructive-muted text-danger hover:bg-destructive-muted/70 hover:text-danger"
 
 /**
  * Approve, reject, change a decision, or fix a rejection's message. Each

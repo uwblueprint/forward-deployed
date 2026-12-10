@@ -28,17 +28,15 @@ function FormField({
         <Label
           htmlFor={name}
           className={cn(
-            // Standard size utilities, not the text-body-* tokens: cn reads those
-            // as colours and would drop them next to text-destructive.
-            "text-sm leading-6 font-normal",
-            error ? "text-destructive" : "text-foreground",
+            "text-body-sm font-normal",
+            error ? "text-danger" : "text-foreground",
           )}
         >
           {label}
         </Label>
         {/* Outside the <label> so the accessible name stays just `label`. */}
         {requiredMark && (
-          <span aria-hidden className="text-sm leading-6 text-destructive">
+          <span aria-hidden className="text-body-sm text-danger">
             *
           </span>
         )}
@@ -51,12 +49,12 @@ function FormField({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${name}-error` : undefined}
         className={cn(
-          "h-10 bg-background px-3 text-base leading-6 md:text-base",
+          "h-10 py-2 text-body-md",
           className,
         )}
       />
       {error && (
-        <p id={`${name}-error`} className="text-sm leading-6 text-destructive">
+        <p id={`${name}-error`} className="text-body-sm text-danger">
           {error}
         </p>
       )}

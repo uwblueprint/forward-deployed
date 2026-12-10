@@ -11,7 +11,7 @@ type Tone = "info" | "danger" | "success" | "muted"
 
 const TONES: Record<Tone, string> = {
   info: "bg-info-muted text-info",
-  danger: "bg-destructive-muted text-destructive",
+  danger: "bg-destructive-muted text-danger",
   success: "bg-success-muted text-success",
   muted: "bg-muted text-muted-foreground",
 }

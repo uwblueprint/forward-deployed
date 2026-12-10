@@ -167,7 +167,7 @@ export function EventForm({ event, categories }: EventFormProps) {
         <Label htmlFor={`event-${name}`}>
           {label}
           {required && (
-            <span aria-hidden className="text-destructive">
+            <span aria-hidden className="text-danger">
               *
             </span>
           )}
@@ -179,7 +179,7 @@ export function EventForm({ event, categories }: EventFormProps) {
           </p>
         )}
         {fieldErrors[name] && (
-          <p id={`event-${name}-error`} className="text-body-sm text-destructive">
+          <p id={`event-${name}-error`} className="text-body-sm text-danger">
             {fieldErrors[name]}
           </p>
         )}
@@ -196,7 +196,7 @@ export function EventForm({ event, categories }: EventFormProps) {
       <div className={cn("flex flex-col gap-2", className)}>
         <Label htmlFor={`event-${name}-${kind}`}>
           {label} {kind}
-          <span aria-hidden className="text-destructive">
+          <span aria-hidden className="text-danger">
             *
           </span>
         </Label>
@@ -224,7 +224,7 @@ export function EventForm({ event, categories }: EventFormProps) {
           </p>
         )}
         {error && (
-          <p id={`event-${name}-error`} className="text-body-sm text-destructive">
+          <p id={`event-${name}-error`} className="text-body-sm text-danger">
             {error}
           </p>
         )}
@@ -282,7 +282,7 @@ export function EventForm({ event, categories }: EventFormProps) {
               onChange={(e) => set("title", e.target.value)}
             />
             {fieldErrors.title && (
-              <p id="event-title-error" className="text-body-sm text-destructive">
+              <p id="event-title-error" className="text-body-sm text-danger">
                 {fieldErrors.title}
               </p>
             )}
