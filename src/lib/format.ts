@@ -34,3 +34,19 @@ const tableDateFormat = new Intl.DateTimeFormat("en-CA", {
 export function formatTableDate(iso: string | null | undefined): string {
   return iso ? tableDateFormat.format(new Date(iso)) : "—"
 }
+
+// A calendar date has no time zone: read and written as UTC so it never shifts a day.
+const calendarDateFormat = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: "UTC" })
+
+/** A date column such as a date of birth ("1990-02-02") as "Feb 2, 1990", or a dash. */
+export function formatCalendarDate(ymd: string | null | undefined): string {
+  if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return "—"
+  return calendarDateFormat.format(new Date(`${ymd}T00:00:00Z`))
+}
+
+/** "2.4 MB"; under 0.1 MB it reads in KB, so a small file doesn't show as "0.0 MB". */
+export function formatFileSize(bytes: number): string {
+  const megabytes = bytes / (1024 * 1024)
+  if (megabytes >= 0.1) return `${megabytes.toFixed(1)} MB`
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`
+}

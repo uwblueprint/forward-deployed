@@ -9,6 +9,8 @@ export interface ApplicationAnswer {
   fieldType: string
   /** Null when the question was left blank. */
   answer: Json | null
+  /** The question's helper text as it reads now, when it has one (the snapshot doesn't keep it). */
+  description?: string | null
 }
 
 /** A question as `applications.questions` snapshots it when the application is saved. */
@@ -58,4 +60,17 @@ export function formatAnswer(answer: Json | null): string {
   if (typeof answer === "boolean") return answer ? "Yes" : "No"
   if (Array.isArray(answer)) return answer.map(String).join(", ")
   return String(answer)
+}
+
+/**
+ * The answers with each question's helper text, from the questions as they
+ * are now (`custom_fields` rows). A question that has none, or is gone, gets
+ * null.
+ */
+export function withQuestionDescriptions(
+  answers: ApplicationAnswer[],
+  questions: { id: string; description: string | null }[]
+): ApplicationAnswer[] {
+  const byId = new Map(questions.map((question) => [question.id, question.description?.trim() || null]))
+  return answers.map((answer) => ({ ...answer, description: byId.get(answer.questionId) ?? null }))
 }

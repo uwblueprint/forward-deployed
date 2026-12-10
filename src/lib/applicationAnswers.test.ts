@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { answeredQuestionIds, formatAnswer, labelAnswers, questionSnapshot, responsesObject } from "./applicationAnswers"
+import {
+  answeredQuestionIds,
+  formatAnswer,
+  labelAnswers,
+  questionSnapshot,
+  responsesObject,
+  withQuestionDescriptions,
+} from "./applicationAnswers"
 
 const Q1 = "aaaaaaaa-0000-4000-8000-000000000001"
 const Q2 = "aaaaaaaa-0000-4000-8000-000000000002"
@@ -43,5 +50,22 @@ describe("application answers", () => {
     expect(formatAnswer(null)).toBe("No answer")
     expect(formatAnswer("")).toBe("No answer")
     expect(formatAnswer([])).toBe("No answer")
+  })
+})
+
+describe("withQuestionDescriptions", () => {
+  it("adds each question's current helper text, trimmed, and none for a question that has none or is gone", () => {
+    const answers = [
+      { questionId: "q1", question: "Why?", fieldType: "text", answer: "Because" },
+      { questionId: "q2", question: "Drive?", fieldType: "checkbox", answer: true },
+      { questionId: "q3", question: "Removed", fieldType: "text", answer: "x" },
+    ]
+
+    expect(
+      withQuestionDescriptions(answers, [
+        { id: "q1", description: " Optional. " },
+        { id: "q2", description: "  " },
+      ]).map((answer) => answer.description)
+    ).toEqual(["Optional.", null, null])
   })
 })

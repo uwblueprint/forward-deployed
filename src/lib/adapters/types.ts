@@ -55,6 +55,12 @@ type EventDetails = Pick<
   | "ends_at"
   | "capacity"
   | "registration_deadline"
+  | "host_name"
+  | "additional_directions"
+  | "requires_approval"
+  | "waitlist_enabled"
+  | "cover_image_path"
+  | "waiver_path"
 >
 
 export type EventCreate = EventDetails & Pick<TablesInsert<"events">, "organization_id">
