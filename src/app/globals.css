@@ -293,4 +293,8 @@
   html {
     @apply font-sans;
   }
+  /* Figma icons are drawn at 1px on a 16px box, which is 1.5 on lucide's 24 grid. */
+  .lucide {
+    stroke-width: 1.5;
+  }
 }

@@ -67,7 +67,7 @@ export function GoogleAuthButton({ next }: { next?: string }) {
         Sign in with Google
       </Button>
       {error && (
-        <p role="alert" className="text-sm leading-6 text-danger">
+        <p role="alert" className="text-body-sm leading-6 text-danger">
           {error}
         </p>
       )}

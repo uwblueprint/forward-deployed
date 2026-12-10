@@ -255,7 +255,7 @@ function ShellNav({
             title={collapsed ? itemLabel : undefined}
             onClick={onNavigate}
             className={cn(
-              "flex h-9 w-full items-center gap-2 rounded-lg px-2 text-sm outline-none transition-colors",
+              "flex h-9 w-full items-center gap-2 rounded-lg px-2 text-body-sm outline-none transition-colors",
               "focus-visible:ring-3 focus-visible:ring-sidebar-ring/50 [&_svg]:size-4 [&_svg]:shrink-0",
               // Selected = brand tint (Figma bg/selected + text/brand); hover = neutral (bg/hover).
               active

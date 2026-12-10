@@ -57,7 +57,7 @@ const INITIAL_STEP_VALUES: unknown[] = [
 function FieldError({ id, message }: { id?: string; message?: string }) {
   if (!message) return null
   return (
-    <p id={id} role="alert" className="text-sm text-danger">
+    <p id={id} role="alert" className="text-body-sm text-danger">
       {message}
     </p>
   )
@@ -69,7 +69,7 @@ function errorId(name: string): string {
 
 /**
  * Shared field-sizing override. The shared Input component defaults to a
- * dense `h-8`/14px-on-desktop size (`md:text-sm`) meant for tighter admin
+ * dense `h-8`/14px-on-desktop size (`md:text-body-sm`) meant for tighter admin
  * tables elsewhere in the app - the frozen design's fields are taller
  * (40px) with 16px text at every width, so this cancels that downshift
  * rather than changing the shared component's default for every caller.
@@ -481,7 +481,7 @@ export function VolunteerOnboardingWizard({
                 </div>
                 <hr className="border-border-default" />
                 <fieldset className="flex flex-col gap-2">
-                  <legend className="inline-flex items-center gap-0.5 text-sm">
+                  <legend className="inline-flex items-center gap-0.5 text-body-sm">
                     Weekly availability
                     <Required />
                   </legend>
@@ -496,7 +496,7 @@ export function VolunteerOnboardingWizard({
                 </fieldset>
 
                 {submitError && (
-                  <p role="alert" className="text-sm text-danger">
+                  <p role="alert" className="text-body-sm text-danger">
                     {submitError}
                   </p>
                 )}
@@ -585,7 +585,7 @@ export function VolunteerOnboardingWizard({
                     <AlertDescription className="col-start-2 text-muted-foreground">
                       To prevent misidentification, please check that your responses are accurate.
                     </AlertDescription>
-                    <label className="col-span-2 mt-2.5 flex w-full items-center gap-2 rounded-[6px] bg-muted p-2 text-sm">
+                    <label className="col-span-2 mt-2.5 flex w-full items-center gap-2 rounded-[6px] bg-muted p-2 text-body-sm">
                       <Checkbox
                         checked={consent.agreedToTerms === true}
                         onCheckedChange={(checked) => wizard.setStepValue(3, { agreedToTerms: checked === true })}
@@ -599,7 +599,7 @@ export function VolunteerOnboardingWizard({
                   <FieldError id={errorId("agreedToTerms")} message={fieldError("agreedToTerms")} />
 
                   {submitError && (
-                    <p role="alert" className="text-sm text-danger">
+                    <p role="alert" className="text-body-sm text-danger">
                       {submitError}
                     </p>
                   )}

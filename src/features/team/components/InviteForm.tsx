@@ -64,7 +64,7 @@ export function InviteForm() {
             aria-describedby={emailError ? `${idPrefix}-email-error` : undefined}
           />
           {emailError && (
-            <p id={`${idPrefix}-email-error`} className="text-sm text-danger">
+            <p id={`${idPrefix}-email-error`} className="text-body-sm text-danger">
               {emailError}
             </p>
           )}
@@ -99,7 +99,7 @@ export function InviteForm() {
       </div>
 
       {status?.kind === "error" && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body-sm text-danger">
           {status.message}
         </p>
       )}

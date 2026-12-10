@@ -23,8 +23,8 @@ export function RoleExplainer() {
         <dl className="flex flex-col gap-3">
           {ROLES.map((role) => (
             <div key={role} className="flex flex-col gap-0.5">
-              <dt className="text-sm font-medium">{ROLE_LABELS[role]}</dt>
-              <dd className="text-sm text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</dd>
+              <dt className="text-body-sm font-medium">{ROLE_LABELS[role]}</dt>
+              <dd className="text-body-sm text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</dd>
             </div>
           ))}
         </dl>

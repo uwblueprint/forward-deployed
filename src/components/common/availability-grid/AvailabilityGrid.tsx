@@ -58,7 +58,7 @@ export function AvailabilityGrid({
 
   return (
     <div className="flex flex-col gap-4">
-      <table className="w-full table-fixed border-separate border-spacing-0.5 text-sm" {...rest}>
+      <table className="w-full table-fixed border-separate border-spacing-0.5 text-body-sm" {...rest}>
       <caption className="sr-only">Weekly availability</caption>
       <thead>
         <tr>

@@ -211,7 +211,7 @@ export function DataTable<TData extends RowData>({
           <p className="text-caption-md text-muted-foreground tabular-nums">
             {isLoading ? "Loading…" : `Showing ${rows.length} of ${matchCount} ${itemNoun}`}
           </p>
-          <nav aria-label="Pagination" className="flex items-center justify-end gap-2 text-sm">
+          <nav aria-label="Pagination" className="flex items-center justify-end gap-2 text-body-sm">
             <Button
               variant="outline"
               size="sm"

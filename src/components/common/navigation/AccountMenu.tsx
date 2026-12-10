@@ -47,7 +47,7 @@ export function AccountMenu({ name, email, onSignOut }: AccountMenuProps) {
       <DropdownMenuTrigger
         aria-label={`Account menu for ${name}`}
         className={cn(
-          "flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm outline-none transition-colors",
+          "flex w-full items-center gap-2 rounded-lg p-2 text-left text-body-sm outline-none transition-colors",
           "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-sidebar-ring/50",
           "group-data-[collapsed=true]/sidebar:justify-center group-data-[collapsed=true]/sidebar:px-0"
         )}

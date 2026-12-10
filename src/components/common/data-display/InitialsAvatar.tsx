@@ -18,7 +18,7 @@ export type InitialsAvatarProps = {
 const SIZES = {
   sm: "size-6 text-[0.625rem]",
   md: "size-8 text-xs",
-  lg: "size-10 text-sm",
+  lg: "size-10 text-body-sm",
 } as const
 
 /**

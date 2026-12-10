@@ -87,10 +87,10 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
           *
         </span>
       </Label>
-      <p className="text-sm text-muted-foreground">Attach your resume as a PDF, 5 MB or less.</p>
+      <p className="text-body-sm text-muted-foreground">Attach your resume as a PDF, 5 MB or less.</p>
 
       {value ? (
-        <div className="flex w-fit items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
+        <div className="flex w-fit items-center gap-2 rounded-md border border-border px-3 py-2 text-body-sm">
           <FileIcon className="size-4 text-muted-foreground" />
           <span>{selectedFile?.name ?? "resume.pdf"}</span>
           <span className="text-muted-foreground">PDF{selectedFile ? ` · ${formatSize(selectedFile.size)}` : ""}</span>
@@ -131,7 +131,7 @@ export function ResumeUpload({ volunteerId, value, onChange, disabled, error }: 
       />
 
       {message && (
-        <p id={errorId} role="alert" className="text-sm text-danger">
+        <p id={errorId} role="alert" className="text-body-sm text-danger">
           {message}
         </p>
       )}

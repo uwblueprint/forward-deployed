@@ -30,7 +30,7 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (view: View) => 
           aria-pressed={view === value}
           onClick={() => onChange(value)}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+            "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-body-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
             view === value && "bg-background text-foreground shadow-sm"
           )}
         >

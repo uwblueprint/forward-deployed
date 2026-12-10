@@ -22,7 +22,7 @@ export function PageHeader({ title, badge, description, breadcrumbs, actions, le
           {leading}
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-header-md wrap-anywhere">{title}</h1>
+              <h1 className="text-header-lg wrap-anywhere">{title}</h1>
               {badge}
             </div>
             {description && <p className="text-body-sm text-muted-foreground">{description}</p>}

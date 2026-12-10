@@ -135,7 +135,7 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
             const chosen = Array.isArray(values[question.id]) ? (values[question.id] as string[]) : []
             return (
               <fieldset key={question.id} className="flex flex-col gap-2" aria-describedby={errorId}>
-                <legend className="mb-2 flex items-center gap-2 text-sm font-medium">{label}</legend>
+                <legend className="mb-2 flex items-center gap-2 text-body-sm font-medium">{label}</legend>
                 {optionStrings(question.options).map((option) => (
                   <Label key={option} className="font-normal">
                     <Checkbox

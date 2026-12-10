@@ -33,7 +33,7 @@ export function CopyableLink({ link, label }: CopyableLinkProps) {
           {copied ? "Copied" : "Copy"}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">This link won&apos;t be shown again. Copy it now.</p>
+      <p className="text-body-sm text-muted-foreground">This link won&apos;t be shown again. Copy it now.</p>
     </div>
   )
 }

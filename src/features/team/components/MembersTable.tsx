@@ -152,7 +152,7 @@ function MemberRow({ member }: { member: TeamMember }) {
             </SelectContent>
           </Select>
           {!pendingChange && (
-            <p aria-live="polite" className="text-sm">
+            <p aria-live="polite" className="text-body-sm">
               {status?.kind === "success" && <span className="text-muted-foreground">{status.message}</span>}
               {status?.kind === "error" && <span className="text-danger">{status.message}</span>}
             </p>
@@ -175,7 +175,7 @@ function MemberRow({ member }: { member: TeamMember }) {
               </DialogDescription>
             </DialogHeader>
             {status?.kind === "error" && (
-              <p role="alert" className="text-sm text-danger">
+              <p role="alert" className="text-body-sm text-danger">
                 {status.message}
               </p>
             )}

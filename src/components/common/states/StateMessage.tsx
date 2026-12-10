@@ -44,7 +44,7 @@ export function StateMessage({
       <div className="flex max-w-sm flex-col gap-1">
         <Title className="text-base font-medium text-foreground">{title}</Title>
         {/* div, not p: description is a ReactNode and may hold block content. */}
-        {description && <div className="text-sm text-muted-foreground">{description}</div>}
+        {description && <div className="text-body-sm text-muted-foreground">{description}</div>}
       </div>
       {action && <div className="flex flex-wrap items-center justify-center gap-2">{action}</div>}
     </div>
