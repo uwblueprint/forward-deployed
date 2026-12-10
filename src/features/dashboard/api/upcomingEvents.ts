@@ -7,7 +7,7 @@ import type { DashboardCountsResult } from "./dashboardCounts"
 
 export type UpcomingEvent = Pick<
   Event,
-  "id" | "title" | "starts_at" | "ends_at" | "location" | "capacity" | "registration_count"
+  "id" | "title" | "starts_at" | "ends_at" | "location" | "capacity" | "registration_count" | "cover_image_path"
 >
 
 export interface DashboardUpcomingEvents {
@@ -50,7 +50,7 @@ export async function getDashboardUpcomingEvents({
 
   const { data, error, count } = await supabase
     .from("events")
-    .select("id, title, starts_at, ends_at, location, capacity, registration_count", { count: "exact" })
+    .select("id, title, starts_at, ends_at, location, capacity, registration_count, cover_image_path", { count: "exact" })
     .eq("status", "published")
     .gt("starts_at", nowIso)
     .order("starts_at")

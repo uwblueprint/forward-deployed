@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import {
   AccountMenu,
   AdminShell,
+  AppShellSkeleton,
   accountIdentity,
 } from "@/components/common/navigation";
 import { getUserRole, requireRole, signOutAction } from "@/features/auth";
@@ -29,13 +30,15 @@ async function AdminAccount() {
 }
 
 // Server component: route-level auth checks belong here, not inside AdminShell.
+// Loading, error and not-found UI for the pages renders inside the shell; this
+// fallback only covers the role check itself, and shows no links until it passes.
 export default function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <Suspense>
+    <Suspense fallback={<AppShellSkeleton />}>
       <AdminArea>{children}</AdminArea>
     </Suspense>
   );

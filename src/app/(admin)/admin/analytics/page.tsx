@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 
-import { ErrorState, LoadingState } from "@/components/common/states"
-import { AnalyticsReportView, getAnalyticsReport } from "@/features/analytics"
+import { ReloadErrorState } from "@/components/common/states"
+import { AnalyticsReportView, AnalyticsSkeleton, getAnalyticsReport } from "@/features/analytics"
 import { requireRole } from "@/features/auth"
 
 async function Analytics() {
@@ -10,7 +10,19 @@ async function Analytics() {
   const result = await getAnalyticsReport()
 
   if (!result.ok) {
-    return <ErrorState title="Couldn't load the report" description="Something went wrong. Refresh the page to try again." />
+    console.error("Failed to load the analytics report", result.error)
+    // Same state card as the dashboard's "Data unavailable" (Reporting has no error frame).
+    return (
+      <div className="flex min-h-full items-center justify-center md:p-2">
+        <ReloadErrorState
+          variant="card"
+          titleAs="h1"
+          className="max-w-167"
+          title="Couldn’t load the report"
+          description="Try again to load your organization’s completed events, volunteers, and hours."
+        />
+      </div>
+    )
   }
 
   return <AnalyticsReportView report={result.data} />
@@ -18,7 +30,7 @@ async function Analytics() {
 
 export default function AdminAnalyticsPage() {
   return (
-    <Suspense fallback={<LoadingState rows={3} />}>
+    <Suspense fallback={<AnalyticsSkeleton />}>
       <Analytics />
     </Suspense>
   )

@@ -1,4 +1,5 @@
 import { getUserRole } from "@/features/auth"
+import { creditedHours } from "@/lib/hours"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { backendError } from "@/lib/server-errors"
 
@@ -20,17 +21,18 @@ export interface CompletedEventRow {
   registered: number
   /** Of those, how many staff marked as attended. */
   attended: number
+  /** Credited hours (creditedHours) summed over this event's attended signups. */
+  volunteerHours: number
 }
 
 export interface AnalyticsReport {
   completedEvents: CompletedEventRow[]
   /** Approved volunteers, the same number the dashboard shows. */
   registeredVolunteers: number
-  /** Event length summed over signups marked attended (docs/role-model.md), for the completed events listed. */
+  /** Credited hours of every attended signup, for the completed events listed. */
   volunteerHours: number
 }
 
-const HOUR_MS = 60 * 60 * 1000
 // max_rows in supabase/config.toml.
 const PAGE_SIZE = 1000
 
@@ -65,7 +67,7 @@ export async function getAnalyticsReport(): Promise<AnalyticsReportResult<Analyt
     allRows((from, to) =>
       supabase
         .from("registrations")
-        .select("event_id")
+        .select("event_id, hours, attendance_status")
         .eq("status", "registered")
         .eq("attendance_status", "attended")
         .order("id")
@@ -76,21 +78,22 @@ export async function getAnalyticsReport(): Promise<AnalyticsReportResult<Analyt
   const failed = events.error ?? volunteers.error ?? attendance.error
   if (failed) return { ok: false, error: backendError("analytics/report", failed) }
 
-  const attendedByEvent = new Map<string, number>()
-  for (const row of attendance.data) {
-    attendedByEvent.set(row.event_id, (attendedByEvent.get(row.event_id) ?? 0) + 1)
-  }
-
-  const completedEvents = events.data.map(({ registration_count, ...event }) => ({
+  const completedEvents: CompletedEventRow[] = events.data.map(({ registration_count, ...event }) => ({
     ...event,
     registered: registration_count ?? 0,
-    attended: attendedByEvent.get(event.id) ?? 0,
+    attended: 0,
+    volunteerHours: 0,
   }))
+  const byId = new Map(completedEvents.map((event) => [event.id, event]))
+  for (const signup of attendance.data) {
+    // Signups for events that aren't completed are outside this report.
+    const event = byId.get(signup.event_id)
+    if (!event) continue
+    event.attended += 1
+    event.volunteerHours += creditedHours({ ...signup, starts_at: event.starts_at, ends_at: event.ends_at })
+  }
   // Summed over the events listed, so the total matches the table and the export.
-  const volunteerHours = completedEvents.reduce(
-    (total, event) => total + (event.attended * (Date.parse(event.ends_at) - Date.parse(event.starts_at))) / HOUR_MS,
-    0
-  )
+  const volunteerHours = completedEvents.reduce((total, event) => total + event.volunteerHours, 0)
 
   return { ok: true, data: { completedEvents, registeredVolunteers: volunteers.count ?? 0, volunteerHours } }
 }

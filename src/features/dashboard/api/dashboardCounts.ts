@@ -4,6 +4,8 @@ import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { isStaffRole } from "@/lib/roles"
 
+import { capacityState } from "../utils/capacity"
+
 export type DashboardCountsError =
   | { type: "unauthenticated" }
   | { type: "forbidden" }
@@ -19,10 +21,6 @@ export interface DashboardCounts {
   totalEvents: number
   nearFullEvents: number
 }
-
-// An upcoming event is "near full" once this many spots or fewer remain,
-// including already-full or over-capacity events.
-const NEAR_FULL_THRESHOLD = 2
 
 /**
  * Plain server-side function - not a Server Action. Call it from inside a
@@ -56,9 +54,11 @@ export async function getDashboardCounts(): Promise<DashboardCountsResult<Dashbo
   if (failed) return { ok: false, error: backendError("dashboard/dashboardCounts", failed) }
 
   const upcomingEvents = events.data ?? []
-  const nearFullEvents = upcomingEvents.filter(
-    (event) => event.capacity !== null && event.capacity - (event.registration_count ?? 0) <= NEAR_FULL_THRESHOLD
-  ).length
+  // Near full includes events already full or over capacity.
+  const nearFullEvents = upcomingEvents.filter((event) => {
+    const state = capacityState(event)
+    return state === "near-full" || state === "full"
+  }).length
 
   return {
     ok: true,
