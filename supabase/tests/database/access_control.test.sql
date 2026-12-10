@@ -81,10 +81,10 @@ insert into public.custom_fields (id, organization_id, entity_type, field_name, 
 select is((select count(*) from pg_tables where schemaname = 'public' and not rowsecurity), 0::bigint,
   'RLS is enabled on every public table');
 select is((select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'),
-  'create_invitation,decide_application,edit_applicant_message,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,set_user_role', 'the API schema exposes only the intended functions');
+  'create_invitation,decide_application,edit_applicant_message,pending_count,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,set_user_role', 'the API schema exposes only the intended functions');
 select is((select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
-  'create_invitation,decide_application,edit_applicant_message,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,set_user_role', 'signed-in users can call only those functions');
+  'create_invitation,decide_application,edit_applicant_message,pending_count,redeem_invitation,registration_count,reorder_custom_fields,revoke_invitation,set_user_role', 'signed-in users can call only those functions');
 select is((select (select count(*) from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public')
   + (select count(*) from information_schema.column_privileges where grantee = 'anon' and table_schema = 'public')
   + (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute'))),
@@ -105,18 +105,18 @@ select is((select string_agg(line, E'\n' order by line collate "C") from (
 application_drafts UPDATE: responses, volunteer_id
 application_notes INSERT: application_id, internal_note
 application_notes UPDATE: internal_note
-applications INSERT: responses, resume_path, volunteer_id
-custom_fields INSERT: entity_type, field_name, field_type, options, organization_id, position, required
-custom_fields UPDATE: entity_type, field_name, field_type, options, position, required
-events INSERT: capacity, category, description, ends_at, location, organization_id, registration_deadline, requirements, starts_at, status, title
-events UPDATE: capacity, category, description, ends_at, location, registration_deadline, requirements, starts_at, status, title
+applications INSERT: responses, resume_file_name, resume_file_size, resume_path, volunteer_id
+custom_fields INSERT: description, entity_type, field_name, field_type, options, organization_id, position, required
+custom_fields UPDATE: description, entity_type, field_name, field_type, options, position, required
+events INSERT: additional_directions, capacity, category, cover_image_path, description, ends_at, host_name, location, organization_id, registration_deadline, requirements, requires_approval, starts_at, status, title, waitlist_enabled
+events UPDATE: additional_directions, capacity, category, cover_image_path, description, ends_at, host_name, location, registration_deadline, requirements, requires_approval, starts_at, status, title, waitlist_enabled
 organizations UPDATE: default_rejection_message, logo_url, name, primary_color, secondary_color, settings
 registrations INSERT: custom_responses, event_id, status, volunteer_id
-registrations UPDATE: attendance_status, custom_responses, status
+registrations UPDATE: attendance_status, custom_responses, hours, status
 users UPDATE: first_name, last_name
 volunteer_availability INSERT: shift, volunteer_id, weekday
-volunteers INSERT: consent_accepted_at, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, phone, skills, user_id
-volunteers UPDATE: consent_accepted_at, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, phone, skills$grants$, 'signed-in users can write only these columns');
+volunteers INSERT: consent_accepted_at, date_of_birth, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, phone, skills, user_id
+volunteers UPDATE: consent_accepted_at, date_of_birth, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, location, phone, skills$grants$, 'signed-in users can write only these columns');
 select throws_ok($$ insert into public.memberships (user_id, organization_id) values ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000b') $$,
   '23505', null, 'a user belongs to at most one organization');
 select throws_ok($$ insert into public.events (organization_id, title, starts_at, ends_at, registration_deadline) values ('10000000-0000-0000-0000-00000000000a', 'x', now(), now() + interval '1 hour', now() + interval '1 day') $$,

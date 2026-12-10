@@ -53,14 +53,14 @@ isOneToOne: false
                   ]
                 },"applications": {
                   Row: {
-                    "applicant_message": string | null,"created_at": string,"id": string,"questions": NonNullable<Json>,"responses": NonNullable<Json>,"resume_path": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["volunteer_status"],"submitted_at": string,"updated_at": string,"volunteer_id": string
+                    "applicant_message": string | null,"created_at": string,"id": string,"questions": NonNullable<Json>,"responses": NonNullable<Json>,"resume_file_name": string | null,"resume_file_size": number | null,"resume_path": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["volunteer_status"],"submitted_at": string,"updated_at": string,"volunteer_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "applicant_message"?: string | null,"created_at"?: string,"id"?: string,"questions"?: NonNullable<Json>,"responses"?: NonNullable<Json>,"resume_path"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["volunteer_status"],"submitted_at"?: string,"updated_at"?: string,"volunteer_id": string
+                    "applicant_message"?: string | null,"created_at"?: string,"id"?: string,"questions"?: NonNullable<Json>,"responses"?: NonNullable<Json>,"resume_file_name"?: string | null,"resume_file_size"?: number | null,"resume_path"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["volunteer_status"],"submitted_at"?: string,"updated_at"?: string,"volunteer_id": string
                   }
                   Update: {
-                    "applicant_message"?: string | null,"created_at"?: string,"id"?: string,"questions"?: NonNullable<Json>,"responses"?: NonNullable<Json>,"resume_path"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["volunteer_status"],"submitted_at"?: string,"updated_at"?: string,"volunteer_id"?: string
+                    "applicant_message"?: string | null,"created_at"?: string,"id"?: string,"questions"?: NonNullable<Json>,"responses"?: NonNullable<Json>,"resume_file_name"?: string | null,"resume_file_size"?: number | null,"resume_path"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["volunteer_status"],"submitted_at"?: string,"updated_at"?: string,"volunteer_id"?: string
                   }
                   Relationships: [
                     {
@@ -93,14 +93,14 @@ isOneToOne: false
                   ]
                 },"custom_fields": {
                   Row: {
-                    "created_at": string,"entity_type": string,"field_name": string,"field_type": string,"id": string,"options": NonNullable<Json>,"organization_id": string,"position": number,"required": boolean,"updated_at": string
+                    "created_at": string,"description": string | null,"entity_type": string,"field_name": string,"field_type": string,"id": string,"options": NonNullable<Json>,"organization_id": string,"position": number,"required": boolean,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"entity_type": string,"field_name": string,"field_type": string,"id"?: string,"options"?: NonNullable<Json>,"organization_id": string,"position"?: number,"required"?: boolean,"updated_at"?: string
+                    "created_at"?: string,"description"?: string | null,"entity_type": string,"field_name": string,"field_type": string,"id"?: string,"options"?: NonNullable<Json>,"organization_id": string,"position"?: number,"required"?: boolean,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"entity_type"?: string,"field_name"?: string,"field_type"?: string,"id"?: string,"options"?: NonNullable<Json>,"organization_id"?: string,"position"?: number,"required"?: boolean,"updated_at"?: string
+                    "created_at"?: string,"description"?: string | null,"entity_type"?: string,"field_name"?: string,"field_type"?: string,"id"?: string,"options"?: NonNullable<Json>,"organization_id"?: string,"position"?: number,"required"?: boolean,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -113,14 +113,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "capacity": number | null,"category": string | null,"created_at": string,"description": string | null,"ends_at": string,"id": string,"location": string | null,"organization_id": string,"registration_deadline": string | null,"requirements": string | null,"starts_at": string,"status": Database["public"]['Enums']["event_status"],"title": string,"updated_at": string,"registration_count": number | null
+                    "additional_directions": string | null,"capacity": number | null,"category": string | null,"cover_image_path": string | null,"created_at": string,"description": string | null,"ends_at": string,"host_name": string | null,"id": string,"location": string | null,"organization_id": string,"registration_deadline": string | null,"requirements": string | null,"requires_approval": boolean,"starts_at": string,"status": Database["public"]['Enums']["event_status"],"title": string,"updated_at": string,"waitlist_enabled": boolean,"pending_count": number | null,"registration_count": number | null
                   }
-                  ComputedFields: "registration_count"
+                  ComputedFields: "pending_count" | "registration_count"
                   Insert: {
-                    "capacity"?: number | null,"category"?: string | null,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"location"?: string | null,"organization_id": string,"registration_deadline"?: string | null,"requirements"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["event_status"],"title": string,"updated_at"?: string
+                    "additional_directions"?: string | null,"capacity"?: number | null,"category"?: string | null,"cover_image_path"?: string | null,"created_at"?: string,"description"?: string | null,"ends_at": string,"host_name"?: string | null,"id"?: string,"location"?: string | null,"organization_id": string,"registration_deadline"?: string | null,"requirements"?: string | null,"requires_approval"?: boolean,"starts_at": string,"status"?: Database["public"]['Enums']["event_status"],"title": string,"updated_at"?: string,"waitlist_enabled"?: boolean
                   }
                   Update: {
-                    "capacity"?: number | null,"category"?: string | null,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"location"?: string | null,"organization_id"?: string,"registration_deadline"?: string | null,"requirements"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["event_status"],"title"?: string,"updated_at"?: string
+                    "additional_directions"?: string | null,"capacity"?: number | null,"category"?: string | null,"cover_image_path"?: string | null,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"host_name"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string,"registration_deadline"?: string | null,"requirements"?: string | null,"requires_approval"?: boolean,"starts_at"?: string,"status"?: Database["public"]['Enums']["event_status"],"title"?: string,"updated_at"?: string,"waitlist_enabled"?: boolean
                   }
                   Relationships: [
                     {
@@ -205,14 +205,14 @@ isOneToOne: true
                   ]
                 },"registrations": {
                   Row: {
-                    "attendance_status": string | null,"created_at": string,"custom_responses": NonNullable<Json>,"event_id": string,"id": string,"questions": NonNullable<Json>,"status": Database["public"]['Enums']["registration_status"],"updated_at": string,"volunteer_id": string
+                    "attendance_status": string | null,"created_at": string,"custom_responses": NonNullable<Json>,"event_id": string,"hours": number | null,"id": string,"questions": NonNullable<Json>,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["registration_status"],"updated_at": string,"volunteer_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attendance_status"?: string | null,"created_at"?: string,"custom_responses"?: NonNullable<Json>,"event_id": string,"id"?: string,"questions"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["registration_status"],"updated_at"?: string,"volunteer_id": string
+                    "attendance_status"?: string | null,"created_at"?: string,"custom_responses"?: NonNullable<Json>,"event_id": string,"hours"?: number | null,"id"?: string,"questions"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["registration_status"],"updated_at"?: string,"volunteer_id": string
                   }
                   Update: {
-                    "attendance_status"?: string | null,"created_at"?: string,"custom_responses"?: NonNullable<Json>,"event_id"?: string,"id"?: string,"questions"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["registration_status"],"updated_at"?: string,"volunteer_id"?: string
+                    "attendance_status"?: string | null,"created_at"?: string,"custom_responses"?: NonNullable<Json>,"event_id"?: string,"hours"?: number | null,"id"?: string,"questions"?: NonNullable<Json>,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["registration_status"],"updated_at"?: string,"volunteer_id"?: string
                   }
                   Relationships: [
                     {
@@ -220,6 +220,12 @@ isOneToOne: true
       columns: ["event_id"]
 isOneToOne: false
       referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "registrations_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "users"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "registrations_volunteer_id_fkey"
@@ -265,14 +271,14 @@ isOneToOne: false
                   ]
                 },"volunteers": {
                   Row: {
-                    "consent_accepted_at": string | null,"created_at": string,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"emergency_contact_relationship": string | null,"id": string,"location": string | null,"organization_id": string | null,"phone": string | null,"skills": (string)[],"status": Database["public"]['Enums']["volunteer_status"],"updated_at": string,"user_id": string
+                    "consent_accepted_at": string | null,"created_at": string,"date_of_birth": string | null,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"emergency_contact_relationship": string | null,"id": string,"location": string | null,"organization_id": string | null,"phone": string | null,"skills": (string)[],"status": Database["public"]['Enums']["volunteer_status"],"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "consent_accepted_at"?: string | null,"created_at"?: string,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string | null,"phone"?: string | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id": string
+                    "consent_accepted_at"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string | null,"phone"?: string | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "consent_accepted_at"?: string | null,"created_at"?: string,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string | null,"phone"?: string | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id"?: string
+                    "consent_accepted_at"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"emergency_contact_relationship"?: string | null,"id"?: string,"location"?: string | null,"organization_id"?: string | null,"phone"?: string | null,"skills"?: (string)[],"status"?: Database["public"]['Enums']["volunteer_status"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -307,6 +313,8 @@ isOneToOne: false
 "id": string,
 "questions": NonNullable<Json>,
 "responses": NonNullable<Json>,
+"resume_file_name": string | null,
+"resume_file_size": number | null,
 "resume_path": string | null,
 "reviewed_at": string | null,
 "reviewed_by": string | null,
@@ -328,6 +336,8 @@ isOneToOne: false
 "id": string,
 "questions": NonNullable<Json>,
 "responses": NonNullable<Json>,
+"resume_file_name": string | null,
+"resume_file_size": number | null,
 "resume_path": string | null,
 "reviewed_at": string | null,
 "reviewed_by": string | null,
@@ -342,6 +352,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"pending_count":
+{ Args: { "": Database["public"]['Tables']["events"]['Row'] }; Returns: { error: true } & "the function public.pending_count with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
+                           },
 "redeem_invitation":
 { Args: { "invitation_token": string }; Returns: string
                            },
@@ -359,7 +372,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "admin"|"manager"|"volunteer","event_status": "draft"|"published"|"cancelled"|"completed","registration_status": "registered"|"cancelled","shift": "morning"|"afternoon"|"evening","volunteer_status": "pending"|"approved"|"rejected","weekday": "monday"|"tuesday"|"wednesday"|"thursday"|"friday"|"saturday"|"sunday"
+            "app_role": "admin"|"manager"|"volunteer","event_status": "draft"|"published"|"cancelled"|"completed","registration_status": "registered"|"cancelled"|"pending"|"rejected","shift": "morning"|"afternoon"|"evening","volunteer_status": "pending"|"approved"|"rejected","weekday": "monday"|"tuesday"|"wednesday"|"thursday"|"friday"|"saturday"|"sunday"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -475,7 +488,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["admin", "manager", "volunteer"],"event_status": ["draft", "published", "cancelled", "completed"],"registration_status": ["registered", "cancelled"],"shift": ["morning", "afternoon", "evening"],"volunteer_status": ["pending", "approved", "rejected"],"weekday": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+            "app_role": ["admin", "manager", "volunteer"],"event_status": ["draft", "published", "cancelled", "completed"],"registration_status": ["registered", "cancelled", "pending", "rejected"],"shift": ["morning", "afternoon", "evening"],"volunteer_status": ["pending", "approved", "rejected"],"weekday": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
           }
         }
 } as const

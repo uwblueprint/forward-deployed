@@ -44,6 +44,7 @@ function volunteer(n: number, fields: Partial<Volunteer> & Pick<Volunteer, "orga
   return {
     id: `00000000-0000-4000-8001-${id}`,
     user_id: `00000000-0000-4000-8002-${id}`,
+    date_of_birth: null,
     phone: null,
     location: null,
     skills: [],
@@ -116,6 +117,12 @@ export const MOCK_USERS: Tables<"users">[] = MOCK_VOLUNTEERS.map((v, i) => {
 function event(n: number, fields: Pick<Event, "organization_id" | "status" | "title" | "starts_at" | "ends_at"> & Partial<Event>): Event {
   return {
     id: `00000000-0000-4000-8003-${n.toString().padStart(12, "0")}`,
+    cover_image_path: null,
+    host_name: null,
+    additional_directions: null,
+    requires_approval: false,
+    waitlist_enabled: false,
+    pending_count: 0,
     description: null,
     category: null,
     location: null,
