@@ -61,14 +61,21 @@ export interface StaffEventFilters extends EventFilters {
 }
 
 export interface MyEvents {
+  /** Held spots before staff complete the event, plus sign-ups waiting for staff or turned down. */
   upcoming: Event[]
   completed: Event[]
   cancelled: Event[]
+  /** Events in upcoming or completed where staff marked the caller attended. */
+  attended: string[]
+  /** Events in upcoming whose sign-up waits for staff: in review, or on the waitlist. */
+  pending: string[]
+  /** Events in upcoming whose sign-up staff turned down. */
+  rejected: string[]
 }
 
 // registration_count is a computed column, so it has to be asked for by name
 // (see src/lib/adapters/supabase/index.ts).
-const EVENT_COLUMNS = "*, registration_count"
+const EVENT_COLUMNS = "*, registration_count, pending_count"
 
 function isAvailable(event: Event, now: number): boolean {
   return deriveEventState(event, now).registration === "open"
@@ -128,6 +135,26 @@ export async function getOpportunities(
   return { ok: true, data: events.filter((event) => isAvailable(event, now)) }
 }
 
+export interface DiscoveryProfile {
+  /** Keys the locations this volunteer recently filtered by, which live in their browser. */
+  userId: string
+  /** The location they gave when applying (volunteers.location), offered first in the location filter. */
+  location: string | null
+}
+
+/**
+ * What the Find Events location filter needs about the signed-in volunteer.
+ * Someone who hasn't applied yet has no location, which is not an error.
+ */
+export async function getMyDiscoveryProfile(): Promise<Result<DiscoveryProfile, EventQueryError>> {
+  const { supabase, user } = await getSession()
+  if (!user) return { ok: false, error: { type: "unauthenticated" } }
+
+  const { data, error } = await supabase.from("volunteers").select("location").eq("user_id", user.id).maybeSingle()
+  if (error) return { ok: false, error: backendError("events/events", error) }
+  return { ok: true, data: { userId: user.id, location: data?.location?.trim() || null } }
+}
+
 const eventStatus = z.enum(["draft", "published", "cancelled", "completed"] satisfies Enums<"event_status">[])
 const timestamp = z.iso.datetime({ offset: true })
 
@@ -180,7 +207,10 @@ export async function getEvents(filters: StaffEventFilters = {}): Promise<EventQ
  * Bucketing: the volunteer's own cancellation always wins ("cancelled"),
  * then the event's own status - an event the organizer cancelled also
  * counts as "cancelled" even if the volunteer never cancelled their spot.
- * Everything else still published is "upcoming."
+ * Every other held spot ("registered") is "completed" once staff complete the
+ * event and "upcoming" before that; `attended` lists the ones staff marked attended.
+ * A sign-up still waiting for staff ("pending") or turned down ("rejected") is
+ * "upcoming" until the event is completed, and named in `pending` or `rejected`.
  */
 export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
   const { supabase, user } = await getSession()
@@ -204,17 +234,17 @@ export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
 
   const { data: registrations, error: registrationsError } = await supabase
     .from("registrations")
-    .select("status, event_id")
+    .select("status, event_id, attendance_status")
     .eq("volunteer_id", volunteer.id)
 
   if (registrationsError) {
     return { ok: false, error: backendError("events/events", registrationsError) }
   }
   if (!registrations || registrations.length === 0) {
-    return { ok: true, data: { upcoming: [], completed: [], cancelled: [] } }
+    return { ok: true, data: { upcoming: [], completed: [], cancelled: [], attended: [], pending: [], rejected: [] } }
   }
 
-  const registrationByEventId = new Map(registrations.map((r) => [r.event_id, r.status]))
+  const registrationByEventId = new Map(registrations.map((r) => [r.event_id, r]))
 
   const { data: events, error: eventsError } = await supabase
     .from("events")
@@ -226,12 +256,23 @@ export async function getMyEvents(): Promise<MyEventsResult<MyEvents>> {
     return { ok: false, error: backendError("events/events", eventsError) }
   }
 
-  const result: MyEvents = { upcoming: [], completed: [], cancelled: [] }
+  const result: MyEvents = { upcoming: [], completed: [], cancelled: [], attended: [], pending: [], rejected: [] }
   for (const event of events ?? []) {
-    const registrationStatus = registrationByEventId.get(event.id)
-    if (registrationStatus === "cancelled" || event.status === "cancelled") {
+    const registration = registrationByEventId.get(event.id)
+    if (registration?.status === "cancelled" || event.status === "cancelled") {
       result.cancelled.push(event)
-    } else if (event.status === "completed") {
+      continue
+    }
+    if (registration?.status === "pending" || registration?.status === "rejected") {
+      // Once the event is done, a request nobody accepted is no longer anything to show.
+      if (event.status === "completed") continue
+      result[registration.status].push(event.id)
+      result.upcoming.push(event)
+      continue
+    }
+    if (registration?.status !== "registered") continue
+    if (registration.attendance_status === "attended") result.attended.push(event.id)
+    if (event.status === "completed") {
       result.completed.push(event)
     } else {
       result.upcoming.push(event)

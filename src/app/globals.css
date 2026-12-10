@@ -52,8 +52,45 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  /* Figma Radius steps. Controls (rounded-lg, rounded-md) are 4px; cards and dialogs (rounded-xl) are 8px. */
-  --radius-sm: calc(var(--radius) * 0.5);
+  --color-canvas: var(--canvas);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-foreground: var(--tertiary-foreground);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-on-disabled: var(--on-disabled);
+  --color-border-default: var(--border-default);
+  --color-border-strong: var(--border-strong);
+  --color-danger: var(--danger);
+  --color-danger-border: var(--danger-border);
+  --color-success-icon: var(--success-icon);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-button-secondary-hover: var(--button-secondary-hover);
+  --color-button-secondary-pressed: var(--button-secondary-pressed);
+  --color-inverse-hover: var(--inverse-hover);
+  --color-inverse-pressed: var(--inverse-pressed);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-pressed: var(--destructive-pressed);
+  --color-button-success: var(--button-success);
+  --color-button-success-hover: var(--button-success-hover);
+  --color-button-success-pressed: var(--button-success-pressed);
+  --color-scrim: var(--scrim);
+  /* Figma effect styles (Drop shadows page). */
+  --shadow-slightly-elevated:
+    0 1px 1px #0a0a0a0d, 0 2px 1px #0a0a0a08, 0 4px 1px #0a0a0a03;
+  --shadow-elevated:
+    0 2px 5px #0000000d, 0 9px 9px #0000000a, 0 21px 12px #00000008,
+    0 37px 15px #00000003;
+  --shadow-pop-out:
+    0 11px 24px #0000001a, 0 43px 43px #00000017, 0 98px 59px #0000000d,
+    0 173px 69px #00000003;
+  /*
+   * Figma Radius steps. Controls (rounded-lg, rounded-md) are 4px (Radius/xs), rounded-sm
+   * is 6px (Radius/sm), cards and dialogs (rounded-xl) are 8px, then 12, 16 and 24.
+   */
+  --radius-sm: calc(var(--radius) * 1.5);
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 2);
@@ -63,8 +100,9 @@
 }
 
 /*
- * Values come from Figma "Design System [ShadCN]" (Semantic Color Tokens), converted
- * from hex to oklch. Comments name the Figma semantic token and the palette step.
+ * Values come from the live variables of Figma "Design System [ShadCN]" (Semantic Color
+ * Tokens), read 2026-12-09. Comments name the Figma semantic token and the palette step.
+ * The captions printed on the Colors page are older than the variables for some tokens.
  */
 :root {
   --background: oklch(0.985 0.001 106.423); /* bg/primary: stone/50 */
@@ -75,9 +113,9 @@
   --popover-foreground: oklch(0.216 0.006 56.043); /* text/primary: stone/900 */
   --primary: oklch(0.546 0.215 262.881); /* bg/brand: blue/600 */
   --primary-foreground: oklch(1 0 0); /* text/on-brand: white */
-  --secondary: oklch(0.97 0.001 106.424); /* bg/secondary: stone/100 */
+  --secondary: #f2f1f0; /* bg/secondary: stone/125 */
   --secondary-foreground: oklch(0.216 0.006 56.043); /* text/primary: stone/900 */
-  --muted: oklch(0.97 0.001 106.424); /* bg/secondary: stone/100 */
+  --muted: #f2f1f0; /* bg/secondary: stone/125 */
   --muted-foreground: oklch(0.444 0.01 73.639); /* text/secondary: stone/600 */
   --accent: oklch(0.923 0.003 48.717); /* bg/hover: stone/200 */
   --accent-foreground: oklch(0.216 0.006 56.043); /* text/primary: stone/900 */
@@ -89,16 +127,46 @@
   --ring: oklch(0.546 0.215 262.881); /* border/focus: blue/600 */
   /* Colours shadcn has no slot for. */
   --brand: oklch(0.488 0.217 264.376); /* text/brand: blue/700 */
-  --selected: oklch(0.932 0.032 255.585); /* bg/selected: blue/100 */
+  --selected: #eff6ff; /* bg/selected: blue/50 */
   --info: oklch(0.488 0.217 264.376); /* text/info: blue/700 */
   --info-muted: oklch(0.932 0.032 255.585); /* bg/info: blue/100 */
   --info-border: oklch(0.546 0.215 262.881); /* border/info: blue/600 */
   --success: oklch(0.527 0.137 150.069); /* text/success: green/700 */
   --success-muted: oklch(0.962 0.043 156.743); /* bg/success: green/100 */
-  --success-border: oklch(0.627 0.17 149.214); /* border/success: green/600 */
+  --success-border: #22c55e; /* border/success: green/500 */
   --warning: oklch(0.555 0.146 48.998); /* text/warning: amber/700 */
   --warning-muted: oklch(0.962 0.058 95.617); /* bg/warning: amber/100 */
-  --warning-border: oklch(0.666 0.157 58.318); /* border/warning: amber/600 */
+  --warning-border: #fcd34d; /* border/warning: amber/300 */
+  --canvas: #f5f5f4; /* bg/canvas: stone/100 (page, top bar, modal body) */
+  --tertiary: #e7e5e4; /* bg/tertiary: stone/200 */
+  --tertiary-foreground: #78716c; /* text/tertiary, icon/tertiary: stone/500 */
+  --disabled: #e7e5e4; /* bg/disabled, border/disabled, button/disabled/bg: stone/200 */
+  --disabled-foreground: #a8a29e; /* text/disabled, icon/disabled: stone/400 */
+  --on-disabled: #78716c; /* text/on-disabled, button/disabled/fg: stone/500 */
+  --border-default: #d6d3d1; /* border/default, button/secondary/border: stone/300 */
+  --border-strong: #78716c; /* border/strong: stone/500 */
+  --danger: #b91c1c; /* text/danger, icon/danger, invalid field border: red/700 */
+  --danger-border: #fca5a5; /* border/danger: red/300 */
+  --success-icon: #047857; /* icon/success, switch on: emerald/700 */
+  --inverse: #1c1917; /* bg/inverse, button/tertiary/bg/default: stone/900 */
+  --inverse-foreground: #fafaf9; /* text/inverse: stone/50 */
+  /* Button states. */
+  --primary-hover: #1d4ed8; /* button/primary/bg/hover: blue/700 */
+  --primary-pressed: #1e40af; /* button/primary/bg/pressed: blue/800 */
+  --button-secondary-hover: #f5f5f4; /* button/secondary/bg/hover: stone/100 */
+  --button-secondary-pressed: #e7e5e4; /* button/secondary/bg/pressed: stone/200 */
+  --inverse-hover: #292524; /* button/tertiary/bg/hover: stone/800 */
+  --inverse-pressed: #44403c; /* button/tertiary/bg/pressed: stone/700 */
+  --destructive-hover: #b91c1c; /* button/destructive/bg/hover: red/700 */
+  --destructive-pressed: #991b1b; /* button/destructive/bg/pressed: red/800 */
+  --button-success: #15803d; /* Success button: green/700 (raw in Figma) */
+  --button-success-hover: #166534; /* green/800 */
+  --button-success-pressed: #14532d; /* green/900 */
+  /*
+   * Behind dialogs, modals and flyouts. Figma announces a "Modal scrim" variable but none
+   * exists yet, so this keeps the value we already used (black at 10%) until it lands.
+   */
+  --scrim: oklch(0 0 0 / 10%);
   /* The design system has no chart palette yet; stock values kept. */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -106,13 +174,13 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.25rem; /* Radius/xs: buttons, inputs, menu and nav items */
-  --sidebar: oklch(0.97 0.001 106.424); /* bg/canvas: stone/100 */
+  --sidebar: oklch(0.985 0.001 106.423); /* bg/primary: stone/50 */
   --sidebar-foreground: oklch(0.216 0.006 56.043); /* text/primary: stone/900 */
   --sidebar-primary: oklch(0.546 0.215 262.881); /* bg/brand: blue/600 */
   --sidebar-primary-foreground: oklch(1 0 0); /* text/on-brand: white */
   --sidebar-accent: oklch(0.923 0.003 48.717); /* bg/hover: stone/200 */
   --sidebar-accent-foreground: oklch(0.216 0.006 56.043); /* text/primary: stone/900 */
-  --sidebar-border: oklch(0.869 0.004 56.366); /* border/default: stone/300 */
+  --sidebar-border: oklch(0.923 0.003 48.717); /* border/subtle: stone/200 */
   --sidebar-ring: oklch(0.546 0.215 262.881); /* border/focus: blue/600 */
 }
 
@@ -198,25 +266,41 @@
   --text-caption-md--line-height: 1.5rem;
   --text-caption-md--letter-spacing: var(--tracking-body);
   --text-caption-sm: 0.75rem;
-  --text-caption-sm--line-height: 1.5rem;
+  --text-caption-sm--line-height: 1.25rem;
   --text-caption-sm--letter-spacing: var(--tracking-body);
   --text-button: 0.875rem;
   --text-button--line-height: 1.5rem;
   --text-button--letter-spacing: var(--tracking-body);
   --text-button--font-weight: 500;
+  --text-button-sm: 0.75rem;
+  --text-button-sm--line-height: 1.5rem;
+  --text-button-sm--letter-spacing: var(--tracking-body);
+  --text-button-sm--font-weight: 500;
   --text-code: 0.875rem;
   --text-code--line-height: 1.25rem;
+  --text-code--letter-spacing: 0;
   --text-code--font-weight: 300;
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+  /*
+   * Tracking is a percentage of the font size in Figma. Setting it on every element
+   * (not once on html) keeps it proportional, since an inherited em value is already
+   * resolved to pixels.
+   */
+  *,
+  ::before,
+  ::after {
+    @apply border-border outline-ring/50 tracking-body;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-canvas text-foreground;
   }
   html {
-    @apply font-sans tracking-body;
+    @apply font-sans;
+  }
+  /* Figma icons are drawn at 1px on a 16px box, which is 1.5 on lucide's 24 grid. */
+  .lucide {
+    stroke-width: 1.5;
   }
 }

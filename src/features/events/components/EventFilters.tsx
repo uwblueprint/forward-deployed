@@ -1,18 +1,20 @@
 "use client"
 
-import { useEffect, useRef, useState, useTransition } from "react"
+import { useEffect, useId, useRef, useState, useTransition } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { CalendarIcon, MapPinIcon, SearchIcon, XIcon } from "lucide-react"
+import { CalendarIcon, ChevronDownIcon } from "lucide-react"
 
+import { SearchField } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { Label } from "@/components/ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { cn } from "@/lib/utils"
 
+import { formatDayRange, monthAround, weekAround } from "../utils/calendar"
 import type { EventFilterValues } from "../utils/eventFilters"
 import { EMPTY_EVENT_FILTERS, eventFiltersHref, hasEventFilters } from "../utils/eventFilters"
+import { LocationFilter } from "./LocationFilter"
+import { RangeCalendar } from "./RangeCalendar"
 
 const SEARCH_DEBOUNCE_MS = 300
 const ALL_CATEGORIES = "__all__"
@@ -21,27 +23,33 @@ interface EventFiltersProps {
   values: EventFilterValues
   categories: string[]
   locations: string[]
-}
-
-const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
-
-function dayLabel(day: string) {
-  return shortDay.format(new Date(`${day}T00:00:00Z`))
-}
-
-function dateButtonLabel({ from, to }: EventFilterValues) {
-  if (from && to) return `${dayLabel(from)} – ${dayLabel(to)}`
-  if (from) return `From ${dayLabel(from)}`
-  if (to) return `Until ${dayLabel(to)}`
-  return "Date"
+  /** "YYYY-MM-DD" on the organization's calendar, for "This week" and "This month". */
+  today: string
+  /** Page state every filter URL keeps (tab, view, month). */
+  keep?: Record<string, string>
+  /** Figma's calendar view has no Date button: the month is the date filter. */
+  showDate?: boolean
+  /** The volunteer's own location, suggested first in the location filter. */
+  profileLocation?: string | null
+  /** Keeps the location filter's "Recently used" list per account. */
+  userId?: string | null
 }
 
 /**
- * Figma "Find Events" bar: name search, date, location, plus a category
- * select. Every filter lives in the URL, so the server page re-queries
+ * Figma "Find Events" toolbar: name search, location, date, plus a category
+ * select (FOR-109). Every filter lives in the URL, so the server page re-queries
  * getOpportunities and links stay shareable.
  */
-export function EventFilters({ values, categories, locations }: EventFiltersProps) {
+export function EventFilters({
+  values,
+  categories,
+  locations,
+  today,
+  keep = {},
+  showDate = true,
+  profileLocation = null,
+  userId = null,
+}: EventFiltersProps) {
   const router = useRouter()
   const pathname = usePathname()
   const [pending, startTransition] = useTransition()
@@ -66,9 +74,6 @@ export function EventFilters({ values, categories, locations }: EventFiltersProp
     }
   }
 
-  const [locationQuery, setLocationQuery] = useState("")
-  const [locationOpen, setLocationOpen] = useState(false)
-
   // Filter changes made before the server's new props arrive. Each change
   // builds on the last one (not on stale props), so From-then-To keeps both.
   // Cleared once the props catch up to our latest URL, or move to a URL we
@@ -78,7 +83,7 @@ export function EventFilters({ values, categories, locations }: EventFiltersProp
   if (values !== syncedValues) {
     setSyncedValues(values)
     if (pendingNav) {
-      const href = eventFiltersHref(pathname, values)
+      const href = eventFiltersHref(pathname, values, keep)
       const { hrefs } = pendingNav
       if (href === hrefs[hrefs.length - 1] || !hrefs.includes(href)) setPendingNav(null)
     }
@@ -87,13 +92,15 @@ export function EventFilters({ values, categories, locations }: EventFiltersProp
 
   // For the debounce timer and back-to-back events, which can run before a re-render.
   const currentRef = useRef(current)
+  const keepRef = useRef(keep)
   useEffect(() => {
     currentRef.current = current
+    keepRef.current = keep
   })
 
   function apply(changes: Partial<EventFilterValues>) {
     const next = { ...currentRef.current, ...changes }
-    const href = eventFiltersHref(pathname, next)
+    const href = eventFiltersHref(pathname, next, keepRef.current)
     currentRef.current = next
     setPendingNav((prev) => ({ values: next, hrefs: [...(prev?.hrefs ?? []), href] }))
     startTransition(() => {
@@ -112,130 +119,41 @@ export function EventFilters({ values, categories, locations }: EventFiltersProp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query])
 
-  const locationMatches = locations.filter((location) =>
-    location.toLowerCase().includes(locationQuery.trim().toLowerCase())
-  )
-
   function clearAll() {
     setQuery("")
     setPushedQueries((prev) => [...prev, ""])
     apply(EMPTY_EVENT_FILTERS)
   }
 
-  function chooseLocation(location: string) {
-    apply({ location })
-    setLocationQuery("")
-    setLocationOpen(false)
-  }
-
   return (
-    <div className="flex flex-col gap-2" aria-busy={pending}>
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
-        <InputGroup className="h-9 bg-background sm:w-80">
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label="Search events by name"
-            placeholder="Search events by name"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </InputGroup>
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center" aria-busy={pending}>
+      <SearchField
+        size="lg"
+        className="sm:w-64"
+        aria-label="Search events by name"
+        placeholder="Search for an event"
+        value={query}
+        onValueChange={setQuery}
+      />
 
-        <Popover>
-          <PopoverTrigger render={<Button variant={current.from || current.to ? "default" : "outline"} size="lg" />}>
-            <CalendarIcon aria-hidden data-icon="inline-start" />
-            {dateButtonLabel(current)}
-          </PopoverTrigger>
-          <PopoverContent align="start" className="gap-3">
-            <p className="text-header-sm">Filter by date</p>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="event-filter-from">From</Label>
-              <Input
-                id="event-filter-from"
-                type="date"
-                value={current.from}
-                max={current.to || undefined}
-                onChange={(e) => apply({ from: e.target.value })}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="event-filter-to">To</Label>
-              <Input
-                id="event-filter-to"
-                type="date"
-                value={current.to}
-                min={current.from || undefined}
-                onChange={(e) => apply({ to: e.target.value })}
-              />
-            </div>
-            {(current.from || current.to) && (
-              <Button variant="ghost" size="sm" onClick={() => apply({ from: "", to: "" })}>
-                Clear dates
-              </Button>
-            )}
-          </PopoverContent>
-        </Popover>
+      <div className="flex flex-wrap items-center gap-2">
+        <LocationFilter
+          value={current.location}
+          eventLocations={locations}
+          profileLocation={profileLocation}
+          userId={userId}
+          onChoose={(location) => apply({ location })}
+        />
 
-        <Popover open={locationOpen} onOpenChange={setLocationOpen}>
-          <PopoverTrigger render={<Button variant={current.location ? "default" : "outline"} size="lg" />}>
-            <MapPinIcon aria-hidden data-icon="inline-start" />
-            {current.location || "Location"}
-          </PopoverTrigger>
-          <PopoverContent align="start" className="gap-1 p-1.5">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (locationQuery.trim()) chooseLocation(locationQuery.trim())
-              }}
-            >
-              <InputGroup className="h-9">
-                <InputGroupAddon>
-                  <SearchIcon aria-hidden />
-                </InputGroupAddon>
-                <InputGroupInput
-                  aria-label="Search locations"
-                  placeholder="Search"
-                  value={locationQuery}
-                  onChange={(e) => setLocationQuery(e.target.value)}
-                />
-              </InputGroup>
-            </form>
-            <ul className="flex max-h-60 flex-col overflow-y-auto">
-              {locationMatches.map((location) => (
-                <li key={location}>
-                  <Button
-                    variant="ghost"
-                    className="h-8 w-full justify-start font-normal"
-                    aria-pressed={current.location === location}
-                    onClick={() => chooseLocation(location)}
-                  >
-                    {location}
-                  </Button>
-                </li>
-              ))}
-              {locationMatches.length === 0 && (
-                <li className="px-2.5 py-1.5 text-caption-md text-muted-foreground">
-                  {locationQuery.trim() ? "Press Enter to search this location" : "No locations yet"}
-                </li>
-              )}
-            </ul>
-            {current.location && (
-              <Button variant="ghost" className="justify-start text-brand" onClick={() => chooseLocation("")}>
-                <XIcon aria-hidden data-icon="inline-start" />
-                Any location
-              </Button>
-            )}
-          </PopoverContent>
-        </Popover>
+        {showDate && (
+          <DateFilter from={current.from} to={current.to} today={today} onApply={(range) => apply(range)} />
+        )}
 
         <Select
           value={current.category || ALL_CATEGORIES}
           onValueChange={(value) => apply({ category: !value || value === ALL_CATEGORIES ? "" : String(value) })}
         >
-          <SelectTrigger aria-label="Category" className="h-9 bg-background data-[size=default]:h-9">
+          <SelectTrigger size="lg" aria-label="Category">
             <SelectValue>
               {(value: string | null) => (!value || value === ALL_CATEGORIES ? "All categories" : value)}
             </SelectValue>
@@ -249,13 +167,100 @@ export function EventFilters({ values, categories, locations }: EventFiltersProp
             ))}
           </SelectContent>
         </Select>
-      </div>
 
-      {hasEventFilters(current) && (
-        <Button variant="link" size="sm" className="self-center" onClick={clearAll}>
-          Clear filters
-        </Button>
-      )}
+        {hasEventFilters(current) && (
+          <Button variant="link" onClick={clearAll}>
+            Clear filters
+          </Button>
+        )}
+      </div>
     </div>
+  )
+}
+
+/**
+ * Figma "Filter by date": "This week" (with its days), "This month", and
+ * "Specific date range", which opens a month to pick the first and last day.
+ * Once applied the button fills and reads "Nov 17 → Nov 22".
+ */
+function DateFilter({
+  from,
+  to,
+  today,
+  onApply,
+}: {
+  from: string
+  to: string
+  today: string
+  onApply: (range: { from: string; to: string }) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [rangeOpen, setRangeOpen] = useState(false)
+  const rangeId = useId()
+
+  const week = weekAround(today)
+  const month = monthAround(today)
+  const isWeek = from === week.from && to === week.to
+  const isMonth = from === month.from && to === month.to
+  const isCustom = Boolean(from || to) && !isWeek && !isMonth
+  const label = formatDayRange(from, to)
+
+  function choose(range: { from: string; to: string }) {
+    onApply(range)
+    setOpen(false)
+  }
+
+  const row = (selected: boolean) =>
+    cn(
+      "h-10 w-full justify-between px-3 text-body-md font-normal",
+      selected && "bg-selected text-brand hover:bg-selected aria-expanded:bg-selected"
+    )
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        // Reopening with a picked range shows it in the month.
+        if (next) setRangeOpen(isCustom)
+      }}
+    >
+      <PopoverTrigger render={<Button variant={from || to ? "default" : "outline"} size="lg" />}>
+        <CalendarIcon aria-hidden data-icon="inline-start" />
+        {label || "Date"}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 gap-1 p-1.5">
+        <PopoverTitle className="sr-only">Filter by date</PopoverTitle>
+        <Button variant="ghost" aria-pressed={isWeek} className={row(isWeek)} onClick={() => choose(week)}>
+          This week{" "}
+          <span className="text-caption-md text-muted-foreground">
+            {formatDayRange(week.from, week.to).replace(" → ", " - ")}
+          </span>
+        </Button>
+        <Button variant="ghost" aria-pressed={isMonth} className={row(isMonth)} onClick={() => choose(month)}>
+          This month
+        </Button>
+        <Button
+          variant="ghost"
+          aria-expanded={rangeOpen}
+          aria-controls={rangeId}
+          className={row(isCustom || rangeOpen)}
+          onClick={() => setRangeOpen((value) => !value)}
+        >
+          {isCustom ? label : "Specific date range"}
+          <ChevronDownIcon aria-hidden className={cn("transition-transform", rangeOpen && "rotate-180")} />
+        </Button>
+        {rangeOpen && (
+          <div id={rangeId} className="border-t border-border px-1 pt-2">
+            <RangeCalendar from={from} to={to} today={today} onSelect={choose} />
+          </div>
+        )}
+        {(from || to) && (
+          <Button variant="link" className="self-start" onClick={() => choose({ from: "", to: "" })}>
+            Clear dates
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }

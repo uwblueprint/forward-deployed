@@ -12,8 +12,11 @@ type Status = Enums<"volunteer_status">
 export type ApplicationDecisionPanelProps = {
   applicationId: string
   applicantName: string
+  volunteerId: string
   status: Status
   applicantMessage: string | null
+  /** The organization's default rejection message, shown in the reject dialog. */
+  defaultMessage?: string | null
   /** Admins can write an internal note with the decision. */
   canWriteNote: boolean
   hasNote: boolean
@@ -21,14 +24,8 @@ export type ApplicationDecisionPanelProps = {
   nextApplicationId?: string | null
 }
 
-// Figma "Volunteer CRM" accept and reject buttons: tinted, not solid, so two
-// opposite decisions sit side by side without one shouting.
-const APPROVE_CLASS = "border-success-border/40 bg-success-muted text-success hover:bg-success-muted/70 hover:text-success"
-const REJECT_CLASS =
-  "border-destructive/30 bg-destructive-muted text-destructive hover:bg-destructive-muted/70 hover:text-destructive"
-
 /**
- * Approve, reject, change a decision, or fix a rejection's message. Each
+ * Accept, reject, change a decision, or fix a rejection's message. Each
  * opens a confirmation dialog. A decision only applies if the application
  * still has the status shown here, so two reviewers can't overwrite each
  * other without seeing it.
@@ -36,8 +33,10 @@ const REJECT_CLASS =
 export function ApplicationDecisionPanel({
   applicationId,
   applicantName,
+  volunteerId,
   status,
   applicantMessage,
+  defaultMessage = null,
   canWriteNote,
   hasNote,
   nextApplicationId = null,
@@ -46,12 +45,13 @@ export function ApplicationDecisionPanel({
 
   return (
     <div className="flex flex-wrap gap-2">
+      {/* Figma "Application Management": solid green Accept and red Reject beside the name. */}
       {status === "pending" && (
         <>
-          <Button variant="outline" className={APPROVE_CLASS} onClick={() => setMode("approved")}>
-            Approve
+          <Button variant="success" onClick={() => setMode("approved")}>
+            Accept
           </Button>
-          <Button variant="outline" className={REJECT_CLASS} onClick={() => setMode("rejected")}>
+          <Button variant="destructive" onClick={() => setMode("rejected")}>
             Reject
           </Button>
         </>
@@ -78,8 +78,10 @@ export function ApplicationDecisionPanel({
           mode={mode}
           applicationId={applicationId}
           applicantName={applicantName}
+          volunteerId={volunteerId}
           status={status}
           applicantMessage={applicantMessage}
+          defaultMessage={defaultMessage}
           canWriteNote={canWriteNote && mode !== "message"}
           hasNote={hasNote}
           nextApplicationId={nextApplicationId}

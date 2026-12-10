@@ -5,9 +5,11 @@ const {
   mockFrom,
   mockMembershipMaybeSingle,
   mockFieldsOrder,
+  mockFieldsIs,
   mockVolunteerMaybeSingle,
   mockApplicationMaybeSingle,
 } = vi.hoisted(() => ({
+  mockFieldsIs: vi.fn(),
   mockGetUser: vi.fn(),
   mockFrom: vi.fn(),
   mockMembershipMaybeSingle: vi.fn(),
@@ -24,7 +26,12 @@ vi.mock("@/lib/supabase/server", () => ({
         return { select: () => ({ eq: () => ({ maybeSingle: mockMembershipMaybeSingle }) }) }
       }
       if (table === "custom_fields") {
-        return { select: () => ({ eq: () => ({ eq: () => ({ order: () => ({ order: mockFieldsOrder }) }) }) }) }
+        // The organization's own questions only: `is("event_id", null)` leaves out every event's.
+        return {
+          select: () => ({
+            eq: () => ({ eq: () => ({ is: mockFieldsIs.mockReturnValue({ order: () => ({ order: mockFieldsOrder }) }) }) }),
+          }),
+        }
       }
       if (table === "volunteers") {
         return { select: () => ({ eq: () => ({ maybeSingle: mockVolunteerMaybeSingle }) }) }
@@ -89,6 +96,7 @@ describe("getApplicationQuestions", () => {
     mockFieldsOrder.mockResolvedValue({ data: [field], error: null })
 
     await expect(getApplicationQuestions()).resolves.toEqual({ ok: true, data: [field] })
+    expect(mockFieldsIs).toHaveBeenCalledWith("event_id", null)
   })
 })
 

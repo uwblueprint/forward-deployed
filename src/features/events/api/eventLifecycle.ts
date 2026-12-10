@@ -27,7 +27,7 @@ const inputSchema = z.object({
   status: z.enum(Object.keys(EVENT_TRANSITIONS) as [EventStatus, ...EventStatus[]]),
 })
 
-const EVENT_COLUMNS = "*, registration_count"
+const EVENT_COLUMNS = "*, registration_count, pending_count"
 const INVALID_STATE = "55000"
 
 /**

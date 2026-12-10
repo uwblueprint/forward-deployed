@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -14,8 +14,11 @@ vi.mock("next/navigation", () => ({
 const categories = ["Environment", "Food security"]
 const locations = ["Sunny Beach, Oceanfront Park", "Town Square, 456 Music Way"]
 
-function renderFilters(values = EMPTY_EVENT_FILTERS) {
-  return render(<EventFilters values={values} categories={categories} locations={locations} />)
+// A Thursday: its week runs Monday Nov 16 to Sunday Nov 22.
+const today = "2026-11-19"
+
+function renderFilters(values = EMPTY_EVENT_FILTERS, props: { keep?: Record<string, string>; showDate?: boolean } = {}) {
+  return render(<EventFilters values={values} categories={categories} locations={locations} today={today} {...props} />)
 }
 
 beforeEach(() => {
@@ -44,13 +47,17 @@ describe("EventFilters", () => {
     await vi.waitFor(() => expect(mockReplace).toHaveBeenLastCalledWith("/events?q=ab", { scroll: false }))
 
     // The slow "a" response arrives after "ab" was sent: the box must keep "ab".
-    rerender(<EventFilters values={{ ...EMPTY_EVENT_FILTERS, q: "a" }} categories={categories} locations={locations} />)
+    rerender(
+      <EventFilters values={{ ...EMPTY_EVENT_FILTERS, q: "a" }} categories={categories} locations={locations} today={today} />
+    )
     expect(box).toHaveValue("ab")
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(mockReplace).toHaveBeenLastCalledWith("/events?q=ab", { scroll: false })
 
     // A URL change we never made (back/forward) still updates the box.
-    rerender(<EventFilters values={{ ...EMPTY_EVENT_FILTERS, q: "lake" }} categories={categories} locations={locations} />)
+    rerender(
+      <EventFilters values={{ ...EMPTY_EVENT_FILTERS, q: "lake" }} categories={categories} locations={locations} today={today} />
+    )
     expect(box).toHaveValue("lake")
   })
 
@@ -84,38 +91,61 @@ describe("EventFilters", () => {
     expect(mockReplace).toHaveBeenLastCalledWith("/events?location=Kitchener", { scroll: false })
   })
 
-  it("filters by date range", async () => {
+  it("filters by this week or this month", async () => {
     const user = userEvent.setup()
     renderFilters()
 
     await user.click(screen.getByRole("button", { name: "Date" }))
-    fireEvent.change(await screen.findByLabelText("From"), { target: { value: "2026-11-20" } })
+    await user.click(await screen.findByRole("button", { name: "This week Nov 16 - Nov 22" }))
+    expect(mockReplace).toHaveBeenLastCalledWith("/events?from=2026-11-16&to=2026-11-22", { scroll: false })
 
-    expect(mockReplace).toHaveBeenCalledWith("/events?from=2026-11-20", { scroll: false })
+    // Applying closes the menu; the button now reads the range.
+    await user.click(screen.getByRole("button", { name: "Nov 16 → Nov 22" }))
+    expect(await screen.findByRole("button", { name: "This week Nov 16 - Nov 22" })).toHaveAttribute("aria-pressed", "true")
+    await user.click(screen.getByRole("button", { name: "This month" }))
+    expect(mockReplace).toHaveBeenLastCalledWith("/events?from=2026-11-01&to=2026-11-30", { scroll: false })
   })
 
-  it("keeps earlier changes when filters change faster than the page reloads", async () => {
+  it("picks a specific date range from the month", async () => {
     const user = userEvent.setup()
-    const { rerender } = renderFilters()
+    renderFilters()
 
     await user.click(screen.getByRole("button", { name: "Date" }))
-    fireEvent.change(await screen.findByLabelText("From"), { target: { value: "2026-11-20" } })
-    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-22" } })
+    const toggle = await screen.findByRole("button", { name: "Specific date range" })
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
 
-    expect(mockReplace).toHaveBeenLastCalledWith("/events?from=2026-11-20&to=2026-11-22", { scroll: false })
+    const month = screen.getByRole("grid", { name: "November 2026" })
+    // The second day picked can come first; the range still runs forward.
+    await user.click(within(month).getByRole("button", { name: "Sunday, November 22, 2026" }))
+    expect(mockReplace).not.toHaveBeenCalled()
+    await user.click(within(month).getByRole("button", { name: "Tuesday, November 17, 2026" }))
 
-    // The first navigation's props land while the second is still pending.
-    rerender(
-      <EventFilters
-        values={{ ...EMPTY_EVENT_FILTERS, from: "2026-11-20" }}
-        categories={categories}
-        locations={locations}
-      />
-    )
-    expect(screen.getByLabelText("To")).toHaveValue("2026-11-22")
-    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-21" } })
+    expect(mockReplace).toHaveBeenLastCalledWith("/events?from=2026-11-17&to=2026-11-22", { scroll: false })
+  })
 
-    expect(mockReplace).toHaveBeenLastCalledWith("/events?from=2026-11-21&to=2026-11-22", { scroll: false })
+  it("clears the dates on their own", async () => {
+    const user = userEvent.setup()
+    renderFilters({ ...EMPTY_EVENT_FILTERS, q: "beach", from: "2026-11-17", to: "2026-11-22" })
+
+    await user.click(screen.getByRole("button", { name: "Nov 17 → Nov 22" }))
+    await user.click(await screen.findByRole("button", { name: "Clear dates" }))
+
+    expect(mockReplace).toHaveBeenLastCalledWith("/events?q=beach", { scroll: false })
+  })
+
+  it("keeps the page's tab and view in every filter URL", async () => {
+    const user = userEvent.setup()
+    renderFilters(EMPTY_EVENT_FILTERS, { keep: { view: "calendar", month: "2026-12" }, showDate: false })
+
+    expect(screen.queryByRole("button", { name: "Date" })).not.toBeInTheDocument()
+    await user.click(screen.getByRole("combobox", { name: "Category" }))
+    await user.click(await screen.findByRole("option", { name: "Environment" }))
+
+    expect(mockReplace).toHaveBeenCalledWith("/events?view=calendar&month=2026-12&category=Environment", {
+      scroll: false,
+    })
   })
 
   it("shows the active filters and clears them all", async () => {
@@ -123,7 +153,7 @@ describe("EventFilters", () => {
     renderFilters({ q: "beach", category: "Environment", location: "Waterloo", from: "2026-11-20", to: "2026-11-22" })
 
     expect(screen.getByRole("searchbox", { name: "Search events by name" })).toHaveValue("beach")
-    expect(screen.getByRole("button", { name: "Nov 20 – Nov 22" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Nov 20 → Nov 22" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Waterloo" })).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Clear filters" }))

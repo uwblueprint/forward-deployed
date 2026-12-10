@@ -1,7 +1,6 @@
 import { Suspense } from "react"
 
-import { LoadingState } from "@/components/common/states"
-import { DashboardOverview } from "@/features/dashboard"
+import { DashboardOverview, DashboardSkeleton } from "@/features/dashboard"
 
 export default function AdminDashboardPage({
   searchParams,
@@ -9,7 +8,7 @@ export default function AdminDashboardPage({
   searchParams: Promise<{ page?: string }>
 }) {
   return (
-    <Suspense fallback={<LoadingState rows={3} />}>
+    <Suspense fallback={<DashboardSkeleton />}>
       <DashboardOverview searchParams={searchParams} />
     </Suspense>
   )

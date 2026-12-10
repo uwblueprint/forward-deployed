@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event"
 import { CalendarIcon } from "lucide-react"
 import { describe, expect, it, vi } from "vitest"
 
-import { EmptyState, ErrorState, LoadingState } from "."
+const { mockRefresh } = vi.hoisted(() => ({ mockRefresh: vi.fn() }))
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh }) }))
+
+import { EmptyState, ErrorState, LoadingState, ReloadErrorState } from "."
 
 describe("LoadingState", () => {
   it("announces a status with a default label", () => {
@@ -75,5 +79,43 @@ describe("ErrorState", () => {
     expect(screen.getByRole("heading", { name: "Couldn't load your events" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Go to dashboard" })).toBeInTheDocument()
+  })
+})
+
+describe("card variant (Figma state card)", () => {
+  it("shows an empty state's title, copy and action without an icon", () => {
+    const { container } = render(
+      <EmptyState
+        variant="card"
+        titleAs="h1"
+        title="Set up your dashboard"
+        description="Create an event to start tracking registrations."
+        action={<button type="button">Create Event</button>}
+      />
+    )
+    expect(screen.getByRole("heading", { level: 1, name: "Set up your dashboard" })).toBeInTheDocument()
+    expect(screen.getByText("Create an event to start tracking registrations.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Create Event" })).toBeInTheDocument()
+    expect(container.querySelector("svg")).toBeNull()
+  })
+
+  it("keeps an error card an alert with a Try again button", async () => {
+    const user = userEvent.setup()
+    const onRetry = vi.fn()
+    const { container } = render(<ErrorState variant="card" title="Couldn’t load the dashboard" onRetry={onRetry} />)
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load the dashboard")
+    expect(container.querySelector("svg")).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Try again" }))
+    expect(onRetry).toHaveBeenCalledOnce()
+  })
+})
+
+describe("ReloadErrorState", () => {
+  it("re-runs the page's server components from Try again", async () => {
+    const user = userEvent.setup()
+    render(<ReloadErrorState title="Couldn’t load the report" description="Try again." />)
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load the report")
+    await user.click(screen.getByRole("button", { name: "Try again" }))
+    expect(mockRefresh).toHaveBeenCalledOnce()
   })
 })

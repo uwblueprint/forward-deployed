@@ -1,11 +1,12 @@
-import { ChevronLeftIcon, ChevronRightIcon, PartyPopperIcon } from "lucide-react"
+import { PartyPopperIcon } from "lucide-react"
 import Link from "next/link"
 
+import { Pagination } from "@/components/common/pagination"
 import { buttonVariants } from "@/components/ui/button"
-import { formatEventDay } from "@/features/events"
 
 import { UpcomingEventRow } from "./UpcomingEventRow"
 import type { UpcomingEvent } from "../api/upcomingEvents"
+import { formatDayHeading } from "../utils/formatDay"
 
 export type UpcomingEventsSectionProps = {
   events: UpcomingEvent[]
@@ -19,7 +20,7 @@ export type UpcomingEventsSectionProps = {
 function groupByDay(events: UpcomingEvent[]) {
   const groups: { day: string; events: UpcomingEvent[] }[] = []
   for (const event of events) {
-    const day = formatEventDay(event)
+    const day = formatDayHeading(event.starts_at)
     const lastGroup = groups.at(-1)
     if (lastGroup?.day === day) lastGroup.events.push(event)
     else groups.push({ day, events: [event] })
@@ -29,16 +30,14 @@ function groupByDay(events: UpcomingEvent[]) {
 
 export function UpcomingEventsSection({ events, page, pageSize, totalCount }: UpcomingEventsSectionProps) {
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
-  const hasPrevious = page > 1
-  const hasNext = page < totalPages
 
   return (
-    <section aria-labelledby="upcoming-events" className="flex flex-col gap-3">
+    <section aria-labelledby="upcoming-events" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h2 id="upcoming-events" className="text-header-md">
           Upcoming Events
         </h2>
-        <Link href="/admin/events" className={buttonVariants({ variant: "outline", size: "sm" })}>
+        <Link href="/admin/events" className={buttonVariants({ variant: "outline" })}>
           <PartyPopperIcon aria-hidden />
           All Events
         </Link>
@@ -50,12 +49,12 @@ export function UpcomingEventsSection({ events, page, pageSize, totalCount }: Up
           {totalCount > 0 ? "No events on this page." : "No upcoming events."}
         </p>
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
           {groupByDay(events).map((group) => (
-            <div key={group.day} className="flex flex-col gap-2">
-              <span className="text-caption-md text-muted-foreground">{group.day}</span>
+            <div key={group.day} className="flex flex-col gap-2.5">
+              <h3 className="text-body-sm font-normal text-muted-foreground">{group.day}</h3>
               {/* Figma: one card per day, its events separated by rules. */}
-              <div className="flex flex-col divide-y overflow-hidden rounded-lg border bg-card">
+              <div className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card shadow-slightly-elevated">
                 {group.events.map((event) => (
                   <UpcomingEventRow key={event.id} event={event} />
                 ))}
@@ -66,41 +65,12 @@ export function UpcomingEventsSection({ events, page, pageSize, totalCount }: Up
       )}
 
       {(totalPages > 1 || page > totalPages) && (
-        <nav aria-label="Pagination" className="flex items-center justify-between">
-          <span className="text-caption-md text-muted-foreground tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-body-sm text-tertiary-foreground tabular-nums">
             Page {page} of {totalPages}
           </span>
-          <div className="flex items-center gap-1">
-            {hasPrevious ? (
-              <Link
-                href={`/admin/dashboard?page=${Math.min(page - 1, totalPages)}`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <ChevronLeftIcon />
-                Previous
-              </Link>
-            ) : (
-              <button type="button" disabled className={buttonVariants({ variant: "outline", size: "sm" })}>
-                <ChevronLeftIcon />
-                Previous
-              </button>
-            )}
-            {hasNext ? (
-              <Link
-                href={`/admin/dashboard?page=${page + 1}`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                Next
-                <ChevronRightIcon />
-              </Link>
-            ) : (
-              <button type="button" disabled className={buttonVariants({ variant: "outline", size: "sm" })}>
-                Next
-                <ChevronRightIcon />
-              </button>
-            )}
-          </div>
-        </nav>
+          <Pagination page={page} pageCount={totalPages} getPageHref={(target) => `/admin/dashboard?page=${target}`} />
+        </div>
       )}
     </section>
   )

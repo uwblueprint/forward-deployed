@@ -34,7 +34,7 @@ function formatDate(iso: string): string {
 /** Invites that haven't been used yet, each revocable. */
 export function InviteList({ invites }: InviteListProps) {
   if (invites.length === 0) {
-    return <p className="text-sm text-muted-foreground">No pending invites.</p>
+    return <p className="text-body-sm text-muted-foreground">No pending invites.</p>
   }
 
   return (
@@ -102,7 +102,7 @@ function InviteRow({ invite }: { invite: UnusedInvite }) {
               <DialogDescription>They won&apos;t be able to use this invite link anymore.</DialogDescription>
             </DialogHeader>
             {status?.kind === "error" && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-body-sm text-danger">
                 {status.message}
               </p>
             )}

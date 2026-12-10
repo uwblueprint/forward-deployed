@@ -57,6 +57,12 @@ function event(overrides: Partial<Event> = {}): Event {
     organization_id: "org-1",
     status: "draft",
     title: "Food drive",
+    cover_image_path: null,
+    host_name: null,
+    additional_directions: null,
+    requires_approval: false,
+    waitlist_enabled: false,
+    pending_count: 0,
     description: null,
     category: null,
     location: null,
@@ -65,6 +71,8 @@ function event(overrides: Partial<Event> = {}): Event {
     ends_at: "2099-01-01T12:00:00.000Z",
     capacity: 10,
     registration_deadline: null,
+    series_id: null,
+    waiver_path: null,
     registration_count: 0,
     created_at: "2026-11-01T00:00:00.000Z",
     updated_at: "2026-11-01T00:00:00.000Z",
@@ -126,7 +134,7 @@ describe("changeEventStatus", () => {
       ["update", [{ status: "published" }]],
       ["eq", ["id", ID]],
       ["eq", ["status", "draft"]],
-      ["select", ["*, registration_count"]],
+      ["select", ["*, registration_count, pending_count"]],
     ])
   })
 

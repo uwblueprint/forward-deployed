@@ -1,7 +1,9 @@
-import { VolunteerStatusChip } from "@/components/common/data-display"
+import { APPLICATION_STATUS_LABEL, ApplicationStatusChip } from "@/components/common/data-display"
 import type { Enums } from "@/lib/supabase/database.types"
 
-/** An application's status. Same chip as the volunteer's own status, so the two always match. */
+export { APPLICATION_STATUS_LABEL }
+
+/** An application's status ("New", "Approved", "Rejected"). The volunteer profile uses the same chip. */
 export function ApplicationStatusBadge({ status }: { status: Enums<"volunteer_status"> }) {
-  return <VolunteerStatusChip status={status} />
+  return <ApplicationStatusChip status={status} />
 }

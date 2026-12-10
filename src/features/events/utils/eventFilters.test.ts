@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest"
 
-import { eventFiltersHref, hasEventFilters, parseEventFilters, toOpportunityFilters } from "./eventFilters"
+import {
+  eventFiltersHref,
+  eventsPageHref,
+  eventsPageParams,
+  hasEventFilters,
+  parseEventFilters,
+  parseEventsPageState,
+  toOpportunityFilters,
+} from "./eventFilters"
 import { dayRangeToBounds, formatEventDay, formatEventTimeRange, spotsLeft } from "./formatEvent"
 
 describe("parseEventFilters", () => {
@@ -48,6 +56,40 @@ describe("eventFiltersHref", () => {
       "/events?q=beach+day"
     )
     expect(eventFiltersHref("/events", { q: "", category: "", location: "", from: "", to: "" })).toBe("/events")
+  })
+
+  it("keeps the page state it is given, before the filters", () => {
+    expect(
+      eventFiltersHref("/events", { q: "beach", category: "", location: "", from: "", to: "" }, { tab: "registered", view: "" })
+    ).toBe("/events?tab=registered&q=beach")
+  })
+})
+
+describe("events page state", () => {
+  it("reads the tab, view and month, falling back to the defaults", () => {
+    expect(parseEventsPageState({ tab: "registered", view: "calendar", month: "2026-12" })).toEqual({
+      tab: "registered",
+      view: "calendar",
+      month: "2026-12",
+    })
+    expect(parseEventsPageState({ tab: "other", view: "list", month: "December" })).toEqual({
+      tab: "discover",
+      view: "grid",
+      month: "",
+    })
+  })
+
+  it("writes only what differs from the defaults, and the month only in the calendar", () => {
+    expect(eventsPageParams({ tab: "discover", view: "grid", month: "2026-12" })).toEqual({})
+    expect(eventsPageParams({ tab: "registered", view: "calendar", month: "2026-12" })).toEqual({
+      tab: "registered",
+      view: "calendar",
+      month: "2026-12",
+    })
+    expect(eventsPageHref({ tab: "registered", view: "grid", month: "" })).toBe("/events?tab=registered")
+    expect(
+      eventsPageHref({ tab: "discover", view: "calendar", month: "" }, { q: "", category: "Food", location: "", from: "", to: "" })
+    ).toBe("/events?view=calendar&category=Food")
   })
 })
 

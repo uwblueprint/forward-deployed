@@ -7,8 +7,10 @@ import { useMemo } from "react"
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
 import type { Event } from "@/lib/adapters/types"
 import { formatDate } from "@/lib/format"
+import { publicFileUrl } from "@/lib/storage"
 
-import { formatEventTimeRange } from "../utils/formatEvent"
+import { formatCompactTimeRange } from "../utils/formatStaffEvent"
+import { EventThumbnail } from "./EventThumbnail"
 import { StaffEventStatusChip, staffEventStatus } from "./StaffEventStatusChip"
 
 export type StaffEventListProps = {
@@ -29,9 +31,24 @@ function columnsFor(now: number): DataTableColumnDef<Event>[] {
       header: "Event",
       accessorKey: "title",
       cell: ({ row }) => (
-        <Link href={`/admin/events/${row.original.id}`} className="font-medium underline-offset-4 hover:underline">
-          {row.original.title}
-        </Link>
+        <span className="flex items-center gap-3">
+          {/* No list frame exists; a small cover helps tell events apart, like the tiles. */}
+          <EventThumbnail
+            src={publicFileUrl("event-covers", row.original.cover_image_path)}
+            className="size-10 rounded-lg [&>svg]:size-4"
+          />
+          <span className="flex min-w-0 flex-col">
+            <Link
+              href={`/admin/events/${row.original.id}`}
+              className="font-medium underline-offset-4 hover:underline"
+            >
+              {row.original.title}
+            </Link>
+            {row.original.host_name && (
+              <span className="text-caption-md text-muted-foreground">{row.original.host_name}</span>
+            )}
+          </span>
+        </span>
       ),
     },
     {
@@ -42,7 +59,7 @@ function columnsFor(now: number): DataTableColumnDef<Event>[] {
       cell: ({ row }) => (
         <span className="flex flex-col">
           {formatDate(row.original.starts_at)}
-          <span className="text-caption-md text-muted-foreground">{formatEventTimeRange(row.original)}</span>
+          <span className="text-caption-md text-muted-foreground">{formatCompactTimeRange(row.original)}</span>
         </span>
       ),
     },

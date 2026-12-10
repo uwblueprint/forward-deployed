@@ -58,13 +58,13 @@ export function AvailabilityGrid({
 
   return (
     <div className="flex flex-col gap-4">
-      <table className="w-full table-fixed border-separate border-spacing-0.5 text-sm" {...rest}>
+      <table className="w-full table-fixed border-separate border-spacing-0.5 text-body-sm" {...rest}>
       <caption className="sr-only">Weekly availability</caption>
       <thead>
         <tr>
-          <th scope="col" className="w-16" />
+          <th scope="col" className="w-20" />
           {WEEKDAYS.map((day) => (
-            <th key={day} className="pb-1 text-center text-xs font-normal text-[#78716c] capitalize">
+            <th key={day} className="pb-1 text-center text-xs font-normal text-tertiary-foreground capitalize">
               {day.slice(0, 3)}
             </th>
           ))}
@@ -73,7 +73,7 @@ export function AvailabilityGrid({
       <tbody>
         {SHIFTS.map((shift, shiftIndex) => (
           <tr key={shift}>
-            <th scope="row" className="pr-3 text-left text-xs font-normal text-[#78716c] capitalize">
+            <th scope="row" className="pr-3 text-left text-xs font-normal text-tertiary-foreground capitalize">
               {shift}
             </th>
             {WEEKDAYS.map((day, dayIndex) => {
@@ -85,12 +85,14 @@ export function AvailabilityGrid({
                     role={readOnly ? undefined : "checkbox"}
                     aria-checked={readOnly ? undefined : selected}
                     aria-label={`${capitalize(day)} ${shift}`}
+                    // Read-only cells show availability by colour alone; this says it in words too.
+                    title={readOnly ? (selected ? "Available" : "Not available") : undefined}
                     disabled={readOnly}
                     onClick={() => toggle(day, shift)}
                     className={cn(
                       "h-[47px] w-full transition-colors",
                       cornerClass(dayIndex, shiftIndex) || "rounded-md",
-                      selected ? selectedClassName : "bg-[#f2f1f0]",
+                      selected ? selectedClassName : "bg-muted",
                       readOnly ? "cursor-default" : "cursor-pointer hover:opacity-80"
                     )}
                   />
@@ -104,12 +106,12 @@ export function AvailabilityGrid({
       {legend && (
         <div className="flex w-full items-center justify-center gap-4">
           <div className="flex items-center gap-2">
-            <div className="size-6 rounded-md bg-[#e7e5e4]" />
-            <span className="text-xs text-[#78716c]">Not available</span>
+            <div className="size-6 rounded-md bg-tertiary" />
+            <span className="text-xs text-tertiary-foreground">Not available</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="size-6 rounded-md bg-primary" />
-            <span className="text-xs text-[#78716c]">Available</span>
+            <span className="text-xs text-tertiary-foreground">Available</span>
           </div>
         </div>
       )}

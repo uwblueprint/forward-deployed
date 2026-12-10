@@ -24,6 +24,7 @@ export const cn = createCn({
             "caption-md",
             "caption-sm",
             "button",
+            "button-sm",
             "code",
           ],
         },

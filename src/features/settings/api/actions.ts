@@ -1,8 +1,17 @@
 "use server"
 
+import type { UploadSlot } from "@/lib/uploads"
+
 import type { OrganizationSettings } from "../schemas/settingsSchema"
 import type { CustomQuestion, SettingsResult } from "./adminContext"
 import { createCustomField, deleteCustomField, reorderCustomFields, updateCustomField } from "./customFields"
+import {
+  prepareOrganizationFileUpload,
+  removeOrganizationFile,
+  saveOrganizationFile,
+  type OrganizationFile,
+  type OrganizationFileKind,
+} from "./organizationFiles"
 import { updateOrganizationSettings } from "./organizationSettings"
 
 // Server Action wrappers so the settings forms can call these directly.
@@ -26,4 +35,16 @@ export async function deleteCustomFieldAction(id: string): Promise<SettingsResul
 
 export async function reorderCustomFieldsAction(input: unknown): Promise<SettingsResult<{ ids: string[] }>> {
   return reorderCustomFields(input)
+}
+
+export async function prepareOrganizationFileUploadAction(input: unknown): Promise<SettingsResult<UploadSlot>> {
+  return prepareOrganizationFileUpload(input)
+}
+
+export async function saveOrganizationFileAction(kind: unknown, path: unknown): Promise<SettingsResult<OrganizationFile>> {
+  return saveOrganizationFile(kind, path)
+}
+
+export async function removeOrganizationFileAction(kind: unknown): Promise<SettingsResult<{ kind: OrganizationFileKind }>> {
+  return removeOrganizationFile(kind)
 }

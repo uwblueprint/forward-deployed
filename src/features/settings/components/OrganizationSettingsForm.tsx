@@ -6,6 +6,7 @@ import { useState, useTransition, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 
 import { updateOrganizationSettingsAction } from "../api/actions"
@@ -23,6 +24,10 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
   const [message, setMessage] = useState(organization.defaultRejectionMessage ?? "")
   const [eventCategories, setEventCategories] = useState(organization.eventCategories)
   const [skills, setSkills] = useState(organization.skills)
+  const [contactEmail, setContactEmail] = useState(organization.contactEmail ?? "")
+  const [estimatedReviewTime, setEstimatedReviewTime] = useState(organization.estimatedReviewTime ?? "")
+  const [onboardingTagline, setOnboardingTagline] = useState(organization.onboardingTagline ?? "")
+  const [autoAccept, setAutoAccept] = useState(organization.autoAcceptApplications ?? false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
   const [status, setStatus] = useState<{ kind: "saved" } | { kind: "error"; message: string } | null>(null)
   const [pending, startTransition] = useTransition()
@@ -36,6 +41,10 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
         defaultRejectionMessage: message,
         eventCategories,
         skills,
+        contactEmail,
+        estimatedReviewTime,
+        onboardingTagline,
+        autoAcceptApplications: autoAccept,
       })
       if (result.ok) {
         // Show what was saved: trimmed, and a blank message cleared.
@@ -43,6 +52,9 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
         setMessage(result.data.defaultRejectionMessage ?? "")
         setEventCategories(result.data.eventCategories)
         setSkills(result.data.skills)
+        setContactEmail(result.data.contactEmail ?? "")
+        setEstimatedReviewTime(result.data.estimatedReviewTime ?? "")
+        setOnboardingTagline(result.data.onboardingTagline ?? "")
         setFieldErrors({})
         setStatus({ kind: "saved" })
         router.refresh()
@@ -71,6 +83,85 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
         />
         <FieldError id="org-name-error" message={error("name")} />
       </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="org-contactEmail">Contact email</Label>
+        <p id="org-contactEmail-help" className="text-body-sm text-muted-foreground">
+          Applicants waiting for a decision get a Contact Us button that writes here. Leave it blank to hide the button.
+        </p>
+        <Input
+          id="org-contactEmail"
+          type="email"
+          autoComplete="email"
+          className="max-w-md"
+          maxLength={320}
+          value={contactEmail}
+          onChange={(event) => setContactEmail(event.target.value)}
+          disabled={pending}
+          aria-invalid={error("contactEmail") ? true : undefined}
+          aria-describedby={["org-contactEmail-help", describedBy("contactEmail")].filter(Boolean).join(" ")}
+        />
+        <FieldError id="org-contactEmail-error" message={error("contactEmail")} />
+      </div>
+
+      <fieldset className="flex flex-col gap-6">
+        <legend className="mb-4 text-header-sm">Onboarding</legend>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="org-onboardingTagline">Tagline</Label>
+          <p id="org-onboardingTagline-help" className="text-body-sm text-muted-foreground">
+            Shown beside the onboarding steps. Leave it blank to use the built-in line.
+          </p>
+          <Textarea
+            id="org-onboardingTagline"
+            className="max-w-2xl"
+            rows={2}
+            maxLength={300}
+            value={onboardingTagline}
+            onChange={(event) => setOnboardingTagline(event.target.value)}
+            disabled={pending}
+            aria-invalid={error("onboardingTagline") ? true : undefined}
+            aria-describedby={["org-onboardingTagline-help", describedBy("onboardingTagline")].filter(Boolean).join(" ")}
+          />
+          <FieldError id="org-onboardingTagline-error" message={error("onboardingTagline")} />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="org-estimatedReviewTime">Estimated review time</Label>
+          <p id="org-estimatedReviewTime-help" className="text-body-sm text-muted-foreground">
+            Applicants see this while they wait, as you type it. Leave it blank to leave it out.
+          </p>
+          <Input
+            id="org-estimatedReviewTime"
+            className="max-w-xs"
+            maxLength={50}
+            placeholder="3-10 days"
+            value={estimatedReviewTime}
+            onChange={(event) => setEstimatedReviewTime(event.target.value)}
+            disabled={pending}
+            aria-invalid={error("estimatedReviewTime") ? true : undefined}
+            aria-describedby={["org-estimatedReviewTime-help", describedBy("estimatedReviewTime")].filter(Boolean).join(" ")}
+          />
+          <FieldError id="org-estimatedReviewTime-error" message={error("estimatedReviewTime")} />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label className="font-medium">
+            <Switch
+              checked={autoAccept}
+              onCheckedChange={setAutoAccept}
+              disabled={pending}
+              aria-describedby="org-autoAccept-help"
+            />
+            Accept applications automatically
+          </Label>
+          <p id="org-autoAccept-help" className="max-w-2xl text-body-sm text-muted-foreground">
+            When this is on, someone applying for the first time is accepted the moment they submit and can sign up
+            for events straight away. Nobody reviews their answers first. People you turned down before still wait
+            for a review when they apply again.
+          </p>
+        </div>
+      </fieldset>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="org-defaultRejectionMessage">Default rejection message</Label>
@@ -130,7 +221,7 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
         </Button>
         <p aria-live="polite" className="text-body-sm">
           {status?.kind === "saved" && <span className="text-muted-foreground">Saved.</span>}
-          {status?.kind === "error" && <span className="text-destructive">{status.message}</span>}
+          {status?.kind === "error" && <span className="text-danger">{status.message}</span>}
         </p>
       </div>
     </form>

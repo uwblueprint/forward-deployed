@@ -27,6 +27,8 @@ function field(overrides: Record<string, unknown>) {
     field_type: "text",
     required: false,
     options: [],
+    description: null,
+    event_id: null,
     position: 0,
     created_at: "2026-11-01T00:00:00Z",
     updated_at: "2026-11-01T00:00:00Z",
@@ -54,12 +56,18 @@ describe("getSettings", () => {
         name: "Waterloo Food Bank",
         default_rejection_message: null,
         settings: { event_categories: ["Food security"], skills: ["Driving", 3], theme: "dark" },
+        contact_email: "hello@foodbank.org",
+        estimated_review_time: "3-10 days",
+        onboarding_tagline: null,
+        onboarding_image_path: null,
+        auto_accept_applications: true,
+        waiver_path: `${ORG}/waiver.pdf`,
       },
       error: null,
     })
     db.respond("custom_fields.select", {
       data: [
-        field({ id: "a1", position: 0 }),
+        field({ id: "a1", position: 0, description: "This will not affect your application." }),
         field({ id: "r1", entity_type: "registration", field_type: "select", options: ["S", "M"], position: 0 }),
         field({ id: "a2", position: 1, required: true, field_type: "checkbox" }),
       ],
@@ -76,17 +84,53 @@ describe("getSettings", () => {
           defaultRejectionMessage: null,
           eventCategories: ["Food security"],
           skills: ["Driving"],
+          contactEmail: "hello@foodbank.org",
+          estimatedReviewTime: "3-10 days",
+          onboardingTagline: null,
+          autoAcceptApplications: true,
         },
+        onboardingImageUrl: null,
+        hasWaiver: true,
         applicationQuestions: [
-          { id: "a1", fieldName: "Why?", fieldType: "text", required: false, options: [], position: 0 },
-          { id: "a2", fieldName: "Why?", fieldType: "checkbox", required: true, options: [], position: 1 },
+          {
+            id: "a1",
+            fieldName: "Why?",
+            fieldType: "text",
+            required: false,
+            options: [],
+            description: "This will not affect your application.",
+            position: 0,
+          },
+          { id: "a2", fieldName: "Why?", fieldType: "checkbox", required: true, options: [], description: null, position: 1 },
         ],
         registrationQuestions: [
-          { id: "r1", fieldName: "Why?", fieldType: "select", required: false, options: ["S", "M"], position: 0 },
+          { id: "r1", fieldName: "Why?", fieldType: "select", required: false, options: ["S", "M"], description: null, position: 0 },
         ],
       },
     })
-    expect(argsOf(db.find("custom_fields.select")[0], "eq")).toEqual(["organization_id", ORG])
+    const questions = db.find("custom_fields.select")[0]
+    expect(argsOf(questions, "eq")).toEqual(["organization_id", ORG])
+    // Every event's own questions are left out of the organization's lists.
+    expect(questions.chain).toContainEqual(["is", ["event_id", null]])
+  })
+
+  it("links the onboarding photo by its public address", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321")
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon")
+    signedInAs("admin")
+    db.respond("organizations.select", {
+      data: { name: "Org", default_rejection_message: null, settings: {}, onboarding_image_path: `${ORG}/photo.jpg`, waiver_path: null },
+      error: null,
+    })
+    db.respond("custom_fields.select", { data: [], error: null })
+
+    const result = await getSettings()
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: { onboardingImageUrl: `http://127.0.0.1:54321/storage/v1/object/public/org-assets/${ORG}/photo.jpg`, hasWaiver: false },
+    })
+    vi.unstubAllEnvs()
   })
 
   it("treats missing lists as empty", async () => {
@@ -147,6 +191,53 @@ describe("updateOrganizationSettings", () => {
       },
     ])
     expect(argsOf(update, "eq")).toEqual(["id", ORG])
+  })
+
+  it("saves the onboarding values it was sent, blank ones as none", async () => {
+    signedInAs("admin")
+    db.respond("organizations.select", { data: { settings: {} }, error: null })
+    db.respond("organizations.update", { data: { id: ORG }, error: null })
+
+    await updateOrganizationSettings({
+      ...validInput,
+      contactEmail: " hello@foodbank.org ",
+      estimatedReviewTime: " ",
+      onboardingTagline: "We feed people.",
+      autoAcceptApplications: true,
+    })
+
+    expect(argsOf(db.find("organizations.update")[0], "update")).toEqual([
+      expect.objectContaining({
+        contact_email: "hello@foodbank.org",
+        estimated_review_time: null,
+        onboarding_tagline: "We feed people.",
+        auto_accept_applications: true,
+      }),
+    ])
+  })
+
+  it("leaves the onboarding values alone when they weren't sent", async () => {
+    signedInAs("admin")
+    db.respond("organizations.select", { data: { settings: {} }, error: null })
+    db.respond("organizations.update", { data: { id: ORG }, error: null })
+
+    await updateOrganizationSettings(validInput)
+
+    const [values] = argsOf(db.find("organizations.update")[0], "update") as [Record<string, unknown>]
+    expect(Object.keys(values).sort()).toEqual(["default_rejection_message", "name", "settings"])
+  })
+
+  it("maps a refused contact email to its field", async () => {
+    signedInAs("admin")
+    db.respond("organizations.select", { data: { settings: {} }, error: null })
+    db.respond("organizations.update", {
+      data: null,
+      error: { code: "23514", message: 'new row for relation "organizations" violates check constraint "organizations_contact_email_format"' },
+    })
+
+    const result = await updateOrganizationSettings({ ...validInput, contactEmail: "a@b" })
+
+    expect(result).toMatchObject({ ok: false, error: { type: "validation", fieldErrors: { contactEmail: expect.any(Array) } } })
   })
 
   it("stores a blank rejection message as none", async () => {

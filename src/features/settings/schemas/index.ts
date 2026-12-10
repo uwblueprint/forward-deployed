@@ -1,6 +1,7 @@
 export {
   CUSTOM_FIELD_ENTITY_TYPES,
   CUSTOM_FIELD_TYPES,
+  FILE_FIELD_TYPE,
   TYPES_WITH_OPTIONS,
   customFieldCreateSchema,
   customFieldOrderSchema,

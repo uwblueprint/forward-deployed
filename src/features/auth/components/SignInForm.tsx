@@ -1,17 +1,20 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/common/forms";
 import { fieldError } from "../api/fieldError";
 import { signInAction, type SignInActionState } from "../api/actions";
+import { INVALID_EMAIL_MESSAGE, looksLikeEmail } from "../utils/looksLikeEmail";
+import { EmailStepField } from "./EmailStepField";
 import { GoogleAuthButton } from "./GoogleAuthButton";
 import {
   AuthDivider,
   AuthLinks,
   AuthScreen,
+  authInvalidFieldClassName,
   authLinkClassName,
 } from "./AuthShell";
 
@@ -29,10 +32,19 @@ export function SignInForm({ next }: { next?: string }) {
   // The address the last attempt used: the resend link is only for that one.
   const [submittedEmail, setSubmittedEmail] = useState("");
   const [step, setStep] = useState<"email" | "password">("email");
-  const [state, formAction, pending] = useActionState(
+  // Step 1 never reaches the server, so the address is checked here before moving on.
+  const [emailStepError, setEmailStepError] = useState<string>();
+  const [state, formAction, actionPending] = useActionState(
     signInAction,
     initialState,
   );
+  // An invite link comes back to be loaded in full (see redirectAfterAuth);
+  // the button stays busy until the browser leaves.
+  const redirectTo = state.status === "redirect" ? state.to : undefined;
+  const pending = actionPending || Boolean(redirectTo);
+  useEffect(() => {
+    if (redirectTo) window.location.assign(redirectTo);
+  }, [redirectTo]);
 
   const emailError = fieldError(state.fieldErrors, "email");
   const passwordError = fieldError(state.fieldErrors, "password");
@@ -40,7 +52,7 @@ export function SignInForm({ next }: { next?: string }) {
   const links = (
     <AuthLinks>
       <p className="text-muted-foreground">
-        Don&apos;t have an account?{" "}
+        Don’t have an account?{" "}
         <Link
           href={
             next ? `/register?next=${encodeURIComponent(next)}` : "/register"
@@ -63,24 +75,29 @@ export function SignInForm({ next }: { next?: string }) {
           <GoogleAuthButton next={next} />
           <AuthDivider />
           <form
+            noValidate
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
+              if (!looksLikeEmail(email)) {
+                setEmailStepError(INVALID_EMAIL_MESSAGE);
+                return;
+              }
               setStep("password");
             }}
           >
-            <FormField
-              label="Email"
-              name="email"
-              type="email"
+            <EmailStepField
               autoComplete="email"
               placeholder="Enter email address"
-              hideLabel
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setEmailStepError(undefined);
+              }}
+              error={emailStepError}
             />
             <div className="flex flex-col gap-2">
-              <Button type="submit" className="h-10 w-full gap-2 px-4">
+              <Button type="submit" size="lg" className="w-full">
                 Continue
                 <ArrowRightIcon />
               </Button>
@@ -113,6 +130,7 @@ export function SignInForm({ next }: { next?: string }) {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={emailError}
+          className={authInvalidFieldClassName}
         />
         <FormField
           label="Password"
@@ -123,10 +141,11 @@ export function SignInForm({ next }: { next?: string }) {
           requiredMark
           autoFocus
           error={passwordError}
+          className={authInvalidFieldClassName}
         />
         <div className="flex flex-col gap-2">
           {state.status === "error" && state.message && (
-            <p role="alert" className="text-body-sm text-destructive">
+            <p role="alert" className="text-body-sm text-danger">
               {state.message}
               {state.unconfirmed && email === submittedEmail && (
                 <>
@@ -147,8 +166,9 @@ export function SignInForm({ next }: { next?: string }) {
           )}
           <Button
             type="submit"
+            size="lg"
             disabled={pending}
-            className="h-10 w-full gap-2 px-4"
+            className="w-full"
           >
             {pending ? "Signing in..." : "Continue"}
             {!pending && <ArrowRightIcon />}

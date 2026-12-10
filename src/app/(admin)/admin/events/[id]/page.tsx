@@ -1,34 +1,38 @@
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 
-import { Breadcrumbs, DetailList, DetailRow } from "@/components/common/data-display"
+import { Breadcrumbs } from "@/components/common/data-display"
 import { ErrorState, LoadingState } from "@/components/common/states"
 import { requireRole } from "@/features/auth"
 import {
+  EventCover,
   EventOverviewCard,
+  EventResourcesPanel,
+  EventSeriesLinks,
   EventStatusActions,
-  EventThumbnail,
-  formatEventTimeRange,
+  formatCompactTimeRange,
+  formatEventDate,
+  getEventBlasts,
   getEventRegistrationsAction,
+  getEventResources,
   getStaffEvent,
   StaffEventStatusChip,
   transitionBlocker,
 } from "@/features/events"
-import type { Event } from "@/lib/adapters/types"
-import { formatDate } from "@/lib/format"
+import { isEmailConfigured } from "@/lib/email"
 
-/** "Nov 21, 2026", or both days for an event that runs past midnight or longer. */
-function days(event: Event): string {
-  const start = formatDate(event.starts_at)
-  const end = formatDate(event.ends_at)
-  return start === end ? start : `${start} to ${end}`
-}
+const TRAIL = [{ label: "Events", href: "/admin/events" }, { label: "Manage Event" }]
 
 async function StaffEvent({ id }: { id: string }) {
   // Pages render alongside the layout, so the layout's check doesn't gate this fetch.
   await requireRole(["admin", "manager"])
 
-  const [eventResult, registrationsResult] = await Promise.all([getStaffEvent(id), getEventRegistrationsAction(id)])
+  const [eventResult, registrationsResult, resourcesResult, blastsResult] = await Promise.all([
+    getStaffEvent(id),
+    getEventRegistrationsAction(id),
+    getEventResources(id),
+    getEventBlasts(id),
+  ])
   if (!eventResult.ok) {
     // requireRole already handled signed-out and non-staff callers.
     if (eventResult.error.type !== "backend") notFound()
@@ -45,60 +49,70 @@ async function StaffEvent({ id }: { id: string }) {
 
   const registrations = registrationsResult.ok ? registrationsResult.data : null
   if (!registrationsResult.ok) console.error("Failed to load sign-ups", registrationsResult.error)
+  const resources = resourcesResult.ok ? resourcesResult.data : null
+  if (!resourcesResult.ok) console.error("Failed to load roles and documents", resourcesResult.error)
+  const blasts = blastsResult.ok ? blastsResult.data : null
+  if (!blastsResult.ok) console.error("Failed to load blasts", blastsResult.error)
 
   return (
-    <div className="flex flex-col gap-6">
-      <Breadcrumbs items={[{ label: "Events", href: "/admin/events" }, { label: "Manage Event" }]} />
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <EventThumbnail />
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-header-md wrap-anywhere">{event.title}</h1>
-              <StaffEventStatusChip event={event} now={now} />
-            </div>
-            <p className="text-body-sm text-muted-foreground">{days(event)}</p>
-            <p className="text-body-sm text-muted-foreground">{formatEventTimeRange(event)}</p>
-          </div>
-
-          {publishBlocker && (
-            <p className="text-body-sm text-muted-foreground">{publishBlocker}. Edit the start time to publish it.</p>
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,273px)_minmax(0,1fr)]">
+      {/* Figma `1495:113659`: artwork, the name and the date; the host sits under the name as
+          on the event tiles. The status and its changes (publish, complete, cancel), the
+          series, roles, documents and directions carry real function the frames give no
+          place for, so they sit in the room below. Location, description and the rest are
+          in View Event. */}
+      <div className="flex min-w-0 flex-col gap-4">
+        <EventCover event={event} className="size-25 rounded-sm" />
+        <div className="flex flex-col gap-1">
+          <h1 className="text-header-lg wrap-anywhere">{event.title}</h1>
+          {event.host_name && (
+            <p className="text-body-sm wrap-anywhere text-tertiary-foreground">Hosted by {event.host_name}</p>
           )}
-          {event.status === "published" && new Date(event.ends_at).getTime() <= now && (
-            <p className="text-body-sm text-muted-foreground">
-              This event has ended. Record attendance, then mark it completed.
-            </p>
-          )}
+          <p className="text-body-sm text-muted-foreground">{formatEventDate(event)}</p>
+          <p className="text-body-sm text-muted-foreground">{formatCompactTimeRange(event)}</p>
+        </div>
+        {resources?.series && <EventSeriesLinks series={resources.series} />}
+        <StaffEventStatusChip event={event} now={now} />
 
-          <div className="flex flex-col gap-2 *:w-full">
-            <EventStatusActions event={event} now={now} />
-          </div>
+        {publishBlocker && (
+          <p className="text-body-sm text-muted-foreground">{publishBlocker}. Edit the start time to publish it.</p>
+        )}
+        {event.status === "published" && new Date(event.ends_at).getTime() <= now && (
+          <p className="text-body-sm text-muted-foreground">
+            This event has ended. Record attendance, then mark it completed.
+          </p>
+        )}
 
-          <DetailList>
-            <DetailRow label="Location">{event.location}</DetailRow>
-            <DetailRow label="Category">{event.category}</DetailRow>
-            <DetailRow label="Capacity">{event.capacity == null ? "No limit" : String(event.capacity)}</DetailRow>
-            <DetailRow label="Sign-up deadline">
-              {event.registration_deadline ? formatDate(event.registration_deadline) : "When the event starts"}
-            </DetailRow>
-            <DetailRow label="Description">{event.description}</DetailRow>
-            <DetailRow label="Requirements">{event.requirements}</DetailRow>
-          </DetailList>
+        <div className="flex flex-col gap-2 *:w-full">
+          <EventStatusActions event={event} now={now} />
         </div>
 
-        <EventOverviewCard event={event} registrations={registrations} started={started} />
+        <EventResourcesPanel event={event} resources={resources} />
       </div>
+
+      <EventOverviewCard
+        event={event}
+        registrations={registrations}
+        started={started}
+        now={now}
+        roles={resources?.roles}
+        blasts={blasts}
+        emailConfigured={isEmailConfigured()}
+      />
     </div>
   )
 }
 
 export default function StaffEventPage({ params }: PageProps<"/admin/events/[id]">) {
   return (
-    <Suspense fallback={<LoadingState label="Loading event" />}>
-      {params.then(({ id }) => (
-        <StaffEvent id={id} />
-      ))}
-    </Suspense>
+    <div className="flex flex-col gap-6">
+      {/* Figma draws "‹ Events / Manage Event" in the top bar. */}
+      <Breadcrumbs placement="top-bar" items={TRAIL} />
+      <Suspense fallback={<LoadingState label="Loading event" />}>
+        {params.then(({ id }) => (
+          <StaffEvent id={id} />
+        ))}
+      </Suspense>
+    </div>
   )
 }

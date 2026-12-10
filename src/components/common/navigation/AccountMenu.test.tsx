@@ -20,6 +20,13 @@ describe("AccountMenu", () => {
     expect(screen.getByText("fwuong@uwblueprint.org")).toBeInTheDocument()
   })
 
+  it("shows the person's own photo in a circle when there is one", () => {
+    const { container } = render(
+      <AccountMenu name="Famay Wuong" email="fwuong@uwblueprint.org" onSignOut={signOut} avatarSrc="https://example.org/f.png" />
+    )
+    expect(container.querySelector('[data-slot="initials-avatar"]')).toBeInTheDocument()
+  })
+
   it("signs out and sends the user to /login", async () => {
     const user = userEvent.setup()
     render(<AccountMenu name="Famay Wuong" email="fwuong@uwblueprint.org" onSignOut={signOut} />)

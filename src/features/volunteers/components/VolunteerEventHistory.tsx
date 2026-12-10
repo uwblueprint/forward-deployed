@@ -10,12 +10,17 @@ export type VolunteerEventHistoryProps = {
   /** Every signup, latest event first. */
   events: VolunteerEventHistoryItem[]
   eventsAttended: number
-  /** Hours from signups that are still registered and marked attended. */
+  /** Credited hours from signups that are still registered and marked attended (src/lib/hours.ts). */
   hours: number
 }
 
 const hoursFormat = new Intl.NumberFormat("en-CA", { maximumFractionDigits: 1 })
-const REGISTRATION_LABEL = { registered: "Registered", cancelled: "Cancelled" } as const
+const REGISTRATION_LABEL = {
+  registered: "Registered",
+  cancelled: "Cancelled",
+  pending: "On waitlist",
+  rejected: "Not accepted",
+} as const
 const ATTENDANCE_LABEL = { attended: "Attended", no_show: "No-show" } as const
 
 const columns: DataTableColumnDef<VolunteerEventHistoryItem>[] = [
@@ -42,6 +47,13 @@ const columns: DataTableColumnDef<VolunteerEventHistoryItem>[] = [
     id: "attendance",
     header: "Attendance",
     accessorFn: (item) => (item.attendance ? ATTENDANCE_LABEL[item.attendance] : "—"),
+  },
+  {
+    // What the signup earned (src/lib/hours.ts): staff's figure, else the event's length; a dash unless attended.
+    id: "hours",
+    header: "Hours",
+    accessorFn: (item) => item.hours,
+    cell: ({ row }) => (row.original.attendance === "attended" ? hoursFormat.format(row.original.hours) : "—"),
   },
 ]
 

@@ -1,44 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const {
-  mockGetUser,
-  mockFrom,
-  mockVolunteerMaybeSingle,
-  mockUpdate,
-  mockUpdateEq,
-  mockUpdateMaybeSingle,
-  mockAvailabilityDeleteEq,
-  mockAvailabilityInsert,
-} = vi.hoisted(() => ({
+const { mockGetUser, mockFrom, mockVolunteerMaybeSingle, mockRpc } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
   mockFrom: vi.fn(),
   mockVolunteerMaybeSingle: vi.fn(),
-  mockUpdate: vi.fn(),
-  mockUpdateEq: vi.fn(),
-  mockUpdateMaybeSingle: vi.fn(),
-  mockAvailabilityDeleteEq: vi.fn(),
-  mockAvailabilityInsert: vi.fn(),
+  mockRpc: vi.fn(),
 }))
 
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(async () => ({
     auth: { getUser: mockGetUser },
+    rpc: mockRpc,
     from: mockFrom.mockImplementation((table: string) => {
       if (table === "volunteers") {
-        return {
-          select: () => ({ eq: () => ({ maybeSingle: mockVolunteerMaybeSingle }) }),
-          update: mockUpdate.mockImplementation(() => ({
-            eq: mockUpdateEq.mockImplementation(() => ({
-              select: () => ({ maybeSingle: mockUpdateMaybeSingle }),
-            })),
-          })),
-        }
-      }
-      if (table === "volunteer_availability") {
-        return {
-          delete: () => ({ eq: mockAvailabilityDeleteEq }),
-          insert: mockAvailabilityInsert,
-        }
+        return { select: () => ({ eq: () => ({ maybeSingle: mockVolunteerMaybeSingle }) }) }
       }
       throw new Error(`unexpected table: ${table}`)
     }),
@@ -48,6 +23,7 @@ vi.mock("@/lib/supabase/server", () => ({
 import { updateMyOnboardingDetails, updateMyVolunteerProfile, updateVolunteerProfile } from "./volunteerProfile"
 
 const user = { id: "user-1", email: "person@example.com" }
+const volunteerId = "30000000-0000-4000-8000-0000000000a1"
 const validPayload = {
   phone: "555-123-4567",
   location: "Waterloo",
@@ -60,8 +36,6 @@ const validPayload = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockAvailabilityDeleteEq.mockResolvedValue({ error: null })
-  mockAvailabilityInsert.mockResolvedValue({ error: null })
 })
 
 describe("updateVolunteerProfile", () => {
@@ -73,7 +47,7 @@ describe("updateVolunteerProfile", () => {
   })
 
   it("returns a validation error for a malformed payload", async () => {
-    const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", {})
+    const result = await updateVolunteerProfile(volunteerId, {})
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -85,39 +59,62 @@ describe("updateVolunteerProfile", () => {
   it("returns unauthenticated when there is no session", async () => {
     mockGetUser.mockResolvedValue({ data: { user: null } })
 
-    const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", validPayload)
+    const result = await updateVolunteerProfile(volunteerId, validPayload)
 
     expect(result).toEqual({ ok: false, error: { type: "unauthenticated" } })
+    expect(mockRpc).not.toHaveBeenCalled()
   })
 
-  it("updates only the editable profile columns - never status or consent_accepted_at", async () => {
+  it("saves the profile and its availability in one database call - never status or consent", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
-    mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "30000000-0000-4000-8000-0000000000a1" }, error: null })
+    mockRpc.mockResolvedValue({ data: volunteerId, error: null })
 
-    const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", validPayload)
+    const result = await updateVolunteerProfile(volunteerId, validPayload)
 
-    expect(result).toEqual({ ok: true, data: { id: "30000000-0000-4000-8000-0000000000a1" } })
-    expect(mockUpdateEq).toHaveBeenCalledWith("id", "30000000-0000-4000-8000-0000000000a1")
-    expect(mockUpdate).toHaveBeenCalledWith({
-      phone: "555-123-4567",
-      location: "Waterloo",
-      skills: ["First aid"],
-      emergency_contact_name: "Jamie",
-      emergency_contact_phone: "555-987-6543",
-      emergency_contact_relationship: "Friend",
+    expect(result).toEqual({ ok: true, data: { id: volunteerId } })
+    expect(mockRpc).toHaveBeenCalledTimes(1)
+    expect(mockRpc).toHaveBeenCalledWith("update_volunteer_profile", {
+      target_volunteer_id: volunteerId,
+      new_phone: "555-123-4567",
+      new_location: "Waterloo",
+      new_skills: ["First aid"],
+      new_availability: [{ weekday: "monday", shift: "morning" }],
+      new_emergency_contact_name: "Jamie",
+      new_emergency_contact_phone: "555-987-6543",
+      new_emergency_contact_relationship: "Friend",
     })
-    const sentColumns = Object.keys(mockUpdate.mock.calls[0][0])
-    expect(sentColumns).not.toContain("status")
-    expect(sentColumns).not.toContain("consent_accepted_at")
-    expect(sentColumns).not.toContain("availability_days")
-    expect(sentColumns).not.toContain("shift_preference")
+    const sentArgs = Object.keys(mockRpc.mock.calls[0][1])
+    expect(sentArgs.some((name) => /status|consent/.test(name))).toBe(false)
+    expect(mockFrom).not.toHaveBeenCalled()
   })
 
-  it("replaces the availability grid wholesale: deletes the old rows, then inserts the new selection", async () => {
+  it("leaves a blank emergency contact out, which the database stores as none, and saves no skills", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
-    mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "30000000-0000-4000-8000-0000000000a1" }, error: null })
+    mockRpc.mockResolvedValue({ data: volunteerId, error: null })
 
-    await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", {
+    const result = await updateVolunteerProfile(volunteerId, {
+      ...validPayload,
+      skills: [],
+      emergencyContactName: "",
+      emergencyContactPhone: " ",
+      emergencyContactRelationship: "",
+    })
+
+    expect(result.ok).toBe(true)
+    const args = mockRpc.mock.calls[0][1]
+    expect(args.new_skills).toEqual([])
+    expect(args.new_emergency_contact_name).toBeUndefined()
+    expect(args.new_emergency_contact_phone).toBeUndefined()
+    expect(args.new_emergency_contact_relationship).toBeUndefined()
+    // Undefined keys are dropped from the request, so the defaults (null) apply.
+    expect(JSON.parse(JSON.stringify(args))).not.toHaveProperty("new_emergency_contact_name")
+  })
+
+  it("sends the whole availability grid as day x shift pairs, to replace the old one", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockRpc.mockResolvedValue({ data: volunteerId, error: null })
+
+    await updateVolunteerProfile(volunteerId, {
       ...validPayload,
       availability: [
         { weekday: "saturday", shift: "morning" },
@@ -125,47 +122,26 @@ describe("updateVolunteerProfile", () => {
       ],
     })
 
-    expect(mockAvailabilityDeleteEq).toHaveBeenCalledWith("volunteer_id", "30000000-0000-4000-8000-0000000000a1")
-    expect(mockAvailabilityInsert).toHaveBeenCalledWith([
-      { volunteer_id: "30000000-0000-4000-8000-0000000000a1", weekday: "saturday", shift: "morning" },
-      { volunteer_id: "30000000-0000-4000-8000-0000000000a1", weekday: "tuesday", shift: "evening" },
+    expect(mockRpc.mock.calls[0][1].new_availability).toEqual([
+      { weekday: "saturday", shift: "morning" },
+      { weekday: "tuesday", shift: "evening" },
     ])
   })
 
-  it("doesn't touch availability at all when the volunteers row update fails (not-found)", async () => {
+  it("returns not-found when the database saves nothing (not self, not staff-in-org, or missing)", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
-    mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: null })
-
-    await updateVolunteerProfile("30000000-0000-4000-8000-0000000000b2", validPayload)
-
-    expect(mockAvailabilityDeleteEq).not.toHaveBeenCalled()
-    expect(mockAvailabilityInsert).not.toHaveBeenCalled()
-  })
-
-  it("returns not-found when RLS filters the row out (not self, not staff-in-org, or missing)", async () => {
-    mockGetUser.mockResolvedValue({ data: { user } })
-    mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: null })
+    mockRpc.mockResolvedValue({ data: null, error: null })
 
     const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000b2", validPayload)
 
     expect(result).toEqual({ ok: false, error: { type: "not-found" } })
   })
 
-  it("returns a backend error when the profile update query fails", async () => {
+  it("returns a backend error, without the database's message, when the save fails (a bad slot undoes all of it)", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
-    mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: { message: "boom" } })
+    mockRpc.mockResolvedValue({ data: null, error: { code: "22P02", message: "invalid input value for enum weekday" } })
 
-    const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", validPayload)
-
-    expect(result).toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
-  })
-
-  it("returns a backend error when replacing availability fails", async () => {
-    mockGetUser.mockResolvedValue({ data: { user } })
-    mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "30000000-0000-4000-8000-0000000000a1" }, error: null })
-    mockAvailabilityInsert.mockResolvedValue({ error: { message: "boom" } })
-
-    const result = await updateVolunteerProfile("30000000-0000-4000-8000-0000000000a1", validPayload)
+    const result = await updateVolunteerProfile(volunteerId, validPayload)
 
     expect(result).toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
   })
@@ -189,23 +165,21 @@ describe("updateMyVolunteerProfile", () => {
       ok: false,
       error: { type: "no-profile" },
     })
+    expect(mockRpc).not.toHaveBeenCalled()
   })
 
-  it("resolves the caller's own volunteer_id and updates just their phone, leaving status/consent alone", async () => {
+  it("resolves the caller's own volunteer_id and saves their profile with it", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
-    mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: "30000000-0000-4000-8000-0000000000a1" }, error: null })
-    mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "30000000-0000-4000-8000-0000000000a1" }, error: null })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: volunteerId }, error: null })
+    mockRpc.mockResolvedValue({ data: volunteerId, error: null })
 
     const result = await updateMyVolunteerProfile({ ...validPayload, phone: "555-000-0000" })
 
-    expect(result).toEqual({ ok: true, data: { id: "30000000-0000-4000-8000-0000000000a1" } })
-    expect(mockUpdateEq).toHaveBeenCalledWith("id", "30000000-0000-4000-8000-0000000000a1")
-    expect(mockUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ phone: "555-000-0000" })
+    expect(result).toEqual({ ok: true, data: { id: volunteerId } })
+    expect(mockRpc).toHaveBeenCalledWith(
+      "update_volunteer_profile",
+      expect.objectContaining({ target_volunteer_id: volunteerId, new_phone: "555-000-0000" })
     )
-    const sentColumns = Object.keys(mockUpdate.mock.calls[0][0])
-    expect(sentColumns).not.toContain("status")
-    expect(sentColumns).not.toContain("consent_accepted_at")
   })
 })
 
@@ -229,33 +203,57 @@ describe("updateMyOnboardingDetails", () => {
     mockGetUser.mockResolvedValue({ data: { user: null } })
 
     expect(await updateMyOnboardingDetails(details)).toEqual({ ok: false, error: { type: "unauthenticated" } })
-    expect(mockUpdate).not.toHaveBeenCalled()
+    expect(mockRpc).not.toHaveBeenCalled()
   })
 
-  it("reports no profile, and leaves availability alone, when the caller has none", async () => {
+  it("reports no profile when the database finds none for the caller", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
-    mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: null })
+    mockRpc.mockResolvedValue({ data: null, error: null })
 
     expect(await updateMyOnboardingDetails(details)).toEqual({ ok: false, error: { type: "no-profile" } })
-    expect(mockAvailabilityDeleteEq).not.toHaveBeenCalled()
   })
 
-  it("saves only phone, location and availability on the caller's own profile", async () => {
+  it("saves phone, location and availability on the caller's own profile in one database call", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
-    mockUpdateMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1" }, error: null })
+    mockRpc.mockResolvedValue({ data: "volunteer-1", error: null })
 
     expect(await updateMyOnboardingDetails(details)).toEqual({ ok: true, data: { id: "volunteer-1" } })
-    expect(mockUpdate).toHaveBeenCalledWith({ phone: "555-123-4567", location: "Waterloo" })
-    expect(mockUpdateEq).toHaveBeenCalledWith("user_id", "user-1")
-    expect(mockAvailabilityDeleteEq).toHaveBeenCalledWith("volunteer_id", "volunteer-1")
-    expect(mockAvailabilityInsert).toHaveBeenCalledWith([
-      { volunteer_id: "volunteer-1", weekday: "tuesday", shift: "evening" },
-    ])
+    expect(mockRpc).toHaveBeenCalledTimes(1)
+    expect(mockRpc).toHaveBeenCalledWith("update_my_onboarding_details", {
+      new_phone: "555-123-4567",
+      new_location: "Waterloo",
+      new_availability: [{ weekday: "tuesday", shift: "evening" }],
+    })
+    expect(mockFrom).not.toHaveBeenCalled()
+  })
+
+  it("saves the wizard's date of birth as a date, and leaves it out when My Profile sends none", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockRpc.mockResolvedValue({ data: "volunteer-1", error: null })
+
+    expect(await updateMyOnboardingDetails({ ...details, dateOfBirth: "25/12/1990" })).toEqual({
+      ok: true,
+      data: { id: "volunteer-1" },
+    })
+    expect(mockRpc.mock.calls[0][1]).toEqual(expect.objectContaining({ new_date_of_birth: "1990-12-25" }))
+
+    await updateMyOnboardingDetails(details)
+    expect(mockRpc.mock.calls[1][1]).not.toHaveProperty("new_date_of_birth")
+  })
+
+  it("refuses a date of birth outside the database's range", async () => {
+    const result = await updateMyOnboardingDetails({ ...details, dateOfBirth: "01/01/1900" })
+
+    expect(result).toEqual({
+      ok: false,
+      error: { type: "validation", fieldErrors: { dateOfBirth: ["Enter a date after 1 January 1900"] } },
+    })
+    expect(mockGetUser).not.toHaveBeenCalled()
   })
 
   it("hides the database's own message when the save fails", async () => {
     mockGetUser.mockResolvedValue({ data: { user } })
-    mockUpdateMaybeSingle.mockResolvedValue({ data: null, error: { message: "column secret does not exist" } })
+    mockRpc.mockResolvedValue({ data: null, error: { message: "column secret does not exist" } })
 
     expect(await updateMyOnboardingDetails(details)).toEqual({
       ok: false,

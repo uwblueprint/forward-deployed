@@ -1,11 +1,6 @@
-import type { Json } from "@/lib/supabase/database.types"
+import { fullName } from "@/lib/format"
 
-export function formatAnswer(answer: Json | null): string {
-  if (answer === null || answer === "" || (Array.isArray(answer) && answer.length === 0)) return "No answer"
-  if (typeof answer === "boolean") return answer ? "Yes" : "No"
-  if (Array.isArray(answer)) return answer.map(String).join(", ")
-  return String(answer)
-}
+import type { ApplicationSummary } from "../api/applicationReview"
 
 /**
  * The pending application to open after deciding `currentId`: the next one
@@ -27,6 +22,9 @@ export function nextPendingApplicationId(
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** A pending application is overdue once it has waited longer than this. */
+export const OVERDUE_AFTER_DAYS = 7
+
 /** Whole days between `iso` and `now`, never negative. */
 export function daysSince(iso: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(iso)) / DAY_MS))
@@ -35,4 +33,18 @@ export function daysSince(iso: string, now: number): number {
 export function formatDays(days: number): string {
   if (days === 0) return "Today"
   return days === 1 ? "1 day" : `${days} days`
+}
+
+/** "Today", "1 day ago", "9 days ago". */
+export function formatDaysAgo(days: number): string {
+  return days === 0 ? "Today" : `${formatDays(days)} ago`
+}
+
+/** Still waiting on a decision after more than OVERDUE_AFTER_DAYS. */
+export function isOverdue(application: Pick<ApplicationSummary, "status" | "submittedAt">, now: number): boolean {
+  return application.status === "pending" && daysSince(application.submittedAt, now) > OVERDUE_AFTER_DAYS
+}
+
+export function applicantName(application: Pick<ApplicationSummary, "applicant">): string {
+  return fullName(application.applicant) || application.applicant?.email || "Unknown applicant"
 }

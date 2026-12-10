@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { isGoogleSignInAvailable } from "../utils/googleAvailability";
 
 const GOOGLE_ERROR = "Couldn't start Google sign-in. Try again.";
+const GOOGLE_OFF = "Google sign-in isn't set up here. Use your email instead.";
 
 export function GoogleAuthButton({ next }: { next?: string }) {
   const [pending, setPending] = useState(false);
@@ -15,6 +17,12 @@ export function GoogleAuthButton({ next }: { next?: string }) {
     setError(null);
 
     try {
+      if (!(await isGoogleSignInAvailable())) {
+        setError(GOOGLE_OFF);
+        setPending(false);
+        return;
+      }
+
       const supabase = createBrowserSupabaseClient();
       const callbackUrl = `${window.location.origin}/auth/callback`;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
@@ -42,9 +50,10 @@ export function GoogleAuthButton({ next }: { next?: string }) {
       <Button
         type="button"
         variant="outline"
+        size="lg"
         disabled={pending}
         onClick={handleClick}
-        className="h-10 w-full gap-2 bg-background px-4"
+        className="w-full"
       >
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <path
@@ -67,7 +76,7 @@ export function GoogleAuthButton({ next }: { next?: string }) {
         Sign in with Google
       </Button>
       {error && (
-        <p role="alert" className="text-sm leading-6 text-destructive">
+        <p role="alert" className="text-body-sm leading-6 text-danger">
           {error}
         </p>
       )}

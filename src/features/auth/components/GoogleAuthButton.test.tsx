@@ -12,13 +12,36 @@ vi.mock("@/lib/supabase/client", () => ({
   }),
 }));
 
+const { isGoogleSignInAvailable } = vi.hoisted(() => ({ isGoogleSignInAvailable: vi.fn() }));
+
+vi.mock("../utils/googleAvailability", () => ({
+  isGoogleSignInAvailable: () => isGoogleSignInAvailable(),
+}));
+
 import { GoogleAuthButton } from "./GoogleAuthButton";
 
 beforeEach(() => {
   signInWithOAuth.mockReset();
+  isGoogleSignInAvailable.mockReset();
+  isGoogleSignInAvailable.mockResolvedValue(true);
 });
 
 describe("GoogleAuthButton", () => {
+  it("says Google sign-in is not set up, and does not leave the page, when the provider is off", async () => {
+    isGoogleSignInAvailable.mockResolvedValue(false);
+
+    const user = userEvent.setup();
+    render(<GoogleAuthButton />);
+
+    await user.click(screen.getByRole("button", { name: "Sign in with Google" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Google sign-in isn't set up here. Use your email instead.",
+    );
+    expect(signInWithOAuth).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeEnabled();
+  });
+
   it("starts the Google OAuth flow with the callback redirect", async () => {
     signInWithOAuth.mockResolvedValue({ error: null });
 

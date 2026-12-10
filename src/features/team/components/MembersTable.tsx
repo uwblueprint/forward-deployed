@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 
-import { Badge } from "@/components/ui/badge"
+import { StatusChip } from "@/components/common/data-display"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -131,9 +131,9 @@ function MemberRow({ member }: { member: TeamMember }) {
       <TableCell>
         {name}
         {member.isCurrentUser && (
-          <Badge variant="secondary" className="ml-2">
+          <StatusChip tone="neutral" className="ml-2">
             You
-          </Badge>
+          </StatusChip>
         )}
       </TableCell>
       <TableCell>{member.email}</TableCell>
@@ -152,9 +152,9 @@ function MemberRow({ member }: { member: TeamMember }) {
             </SelectContent>
           </Select>
           {!pendingChange && (
-            <p aria-live="polite" className="text-sm">
+            <p aria-live="polite" className="text-body-sm">
               {status?.kind === "success" && <span className="text-muted-foreground">{status.message}</span>}
-              {status?.kind === "error" && <span className="text-destructive">{status.message}</span>}
+              {status?.kind === "error" && <span className="text-danger">{status.message}</span>}
             </p>
           )}
         </div>
@@ -175,7 +175,7 @@ function MemberRow({ member }: { member: TeamMember }) {
               </DialogDescription>
             </DialogHeader>
             {status?.kind === "error" && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-body-sm text-danger">
                 {status.message}
               </p>
             )}

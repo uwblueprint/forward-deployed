@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import {
   AccountMenu,
   AdminShell,
+  AppShellSkeleton,
   accountIdentity,
 } from "@/components/common/navigation";
 import { getUserRole, requireRole, signOutAction } from "@/features/auth";
@@ -9,6 +10,8 @@ import { getCurrentUser } from "@/lib/supabase/require-user";
 
 async function AdminArea({ children }: { children: React.ReactNode }) {
   // Admin area policy (admin + manager) is pending team confirmation.
+  // src/proxy.ts already answers other roles with the not-found page before
+  // anything here renders; this check stays as the second line.
   const user = await requireRole(["admin", "manager"]);
   // Cached per request, so this reuses requireRole's lookup.
   const role = await getUserRole(user);
@@ -29,13 +32,15 @@ async function AdminAccount() {
 }
 
 // Server component: route-level auth checks belong here, not inside AdminShell.
+// Loading, error and not-found UI for the pages renders inside the shell; this
+// fallback only covers the role check itself, and shows no links until it passes.
 export default function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <Suspense>
+    <Suspense fallback={<AppShellSkeleton />}>
       <AdminArea>{children}</AdminArea>
     </Suspense>
   );

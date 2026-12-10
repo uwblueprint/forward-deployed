@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { ArrowRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/common/forms";
+import { cn } from "@/lib/utils";
 import { fieldError } from "../api/fieldError";
 import {
   requestPasswordResetAction,
@@ -11,28 +12,57 @@ import {
   verifyResetCodeAction,
   type ResetFlowActionState,
 } from "../api/actions";
-import { AuthScreen } from "./AuthShell";
+import {
+  AuthScreen,
+  authInvalidFieldClassName,
+  authLinkClassName,
+} from "./AuthShell";
+import { CodeInput } from "./CodeInput";
+import { EmailStepField } from "./EmailStepField";
 import { ResendButton } from "./ResendButton";
 
 const initialState: ResetFlowActionState = { status: "idle" };
 
-const submitClassName = "h-10 w-full gap-2 px-4";
+/**
+ * Supabase Auth mails six-digit codes (`otp_length` in supabase/config.toml).
+ * Figma draws four boxes as a sketch; the boxes follow the real code length.
+ */
+const RESET_CODE_LENGTH = 6;
 
-function FormMessage({ state }: { state: ResetFlowActionState }) {
+function FormMessage({
+  state,
+  onStartOver,
+}: {
+  state: ResetFlowActionState;
+  /** A way back to the email step, for steps that have no Back button. */
+  onStartOver?: () => void;
+}) {
   if (state.status !== "error" || !state.message) {
     return null;
   }
 
   return (
-    <p role="alert" className="text-body-sm text-destructive">
-      {state.message}
-    </p>
+    <div className="flex flex-col items-start gap-1">
+      <p role="alert" className="text-body-sm text-danger">
+        {state.message}
+      </p>
+      {onStartOver && (
+        <button
+          type="button"
+          onClick={onStartOver}
+          className={cn("text-body-sm", authLinkClassName)}
+        >
+          Start over
+        </button>
+      )}
+    </div>
   );
 }
 
 /**
  * Figma "Reset password" row: email (585:1468), code (585:3816), new password
- * (585:3892), invalid email (585:3589). "Back" on a later step starts over.
+ * (585:3892), invalid email (585:3589). "Back" on the code step starts over;
+ * the new-password step has no Back, as drawn.
  */
 function ForgotPasswordFlowInner({
   onStartOver,
@@ -71,15 +101,11 @@ function ForgotPasswordFlowInner({
         description="Enter your email to reset your password."
         back={{ href: "/login" }}
       >
-        <form action={requestAction} className="flex flex-col gap-6">
-          <FormField
-            label="Email"
-            name="email"
-            type="email"
+        {/* noValidate: the browser's own bubble would replace the drawn invalid state. */}
+        <form noValidate action={requestAction} className="flex flex-col gap-6">
+          <EmailStepField
             autoComplete="email"
             placeholder="Email"
-            hideLabel={!emailError}
-            requiredMark={Boolean(emailError)}
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             error={emailError}
@@ -87,8 +113,9 @@ function ForgotPasswordFlowInner({
           <FormMessage state={requestState} />
           <Button
             type="submit"
+            size="lg"
             disabled={requestPending}
-            className={submitClassName}
+            className="w-full"
           >
             {requestPending ? "Sending code..." : "Continue"}
             {!requestPending && <ArrowRightIcon />}
@@ -110,29 +137,23 @@ function ForgotPasswordFlowInner({
         <form action={verifyAction} className="flex flex-col gap-6">
           <input type="hidden" name="email" value={email} />
           <div className="flex flex-col gap-1.5">
-            <FormField
-              label="Code"
+            <CodeInput
+              length={RESET_CODE_LENGTH}
               name="code"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={10}
+              label="Code"
               requiredMark
               autoFocus
-              value={code}
-              onChange={(event) =>
-                setCode(event.target.value.replace(/\D/g, ""))
-              }
+              onChange={setCode}
               error={codeError}
-              className="h-[69px] max-w-[240px] text-center font-mono text-2xl tracking-[0.5em] md:text-2xl"
             />
             <ResendButton action={requestPasswordResetAction} email={email} />
           </div>
           <FormMessage state={verifyState} />
           <Button
             type="submit"
-            disabled={verifyPending || code.length === 0}
-            className={submitClassName}
+            size="lg"
+            disabled={verifyPending || code.length < RESET_CODE_LENGTH}
+            className="w-full"
           >
             {verifyPending ? "Verifying..." : "Continue"}
             {!verifyPending && <ArrowRightIcon />}
@@ -149,11 +170,7 @@ function ForgotPasswordFlowInner({
   );
 
   return (
-    <AuthScreen
-      title="Reset Password"
-      description="Enter your new password."
-      back={{ onClick: onStartOver }}
-    >
+    <AuthScreen title="Reset Password" description="Enter your new password.">
       <form action={updateAction} className="flex flex-col gap-6">
         <FormField
           label="Password"
@@ -162,7 +179,9 @@ function ForgotPasswordFlowInner({
           autoComplete="new-password"
           placeholder="Password"
           requiredMark
+          autoFocus
           error={passwordError}
+          className={authInvalidFieldClassName}
         />
         <FormField
           label="Verify Password"
@@ -172,14 +191,16 @@ function ForgotPasswordFlowInner({
           placeholder="Password"
           requiredMark
           error={confirmPasswordError}
+          className={authInvalidFieldClassName}
         />
-        <FormMessage state={updateState} />
+        <FormMessage state={updateState} onStartOver={onStartOver} />
         <Button
           type="submit"
+          size="lg"
           disabled={updatePending}
-          className={submitClassName}
+          className="w-full"
         >
-          {updatePending ? "Resetting password..." : "Reset password"}
+          {updatePending ? "Resetting password..." : "Continue"}
           {!updatePending && <ArrowRightIcon />}
         </Button>
       </form>

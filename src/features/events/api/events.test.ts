@@ -42,7 +42,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }))
 
-import { getMyEvents, getOpportunities } from "./events"
+import { getMyDiscoveryProfile, getMyEvents, getOpportunities } from "./events"
 
 const user = { id: "user-1", email: "person@example.com" }
 
@@ -178,7 +178,7 @@ describe("getMyEvents", () => {
 
     await expect(getMyEvents()).resolves.toEqual({
       ok: true,
-      data: { upcoming: [], completed: [], cancelled: [] },
+      data: { upcoming: [], completed: [], cancelled: [], attended: [], pending: [], rejected: [] },
     })
   })
 
@@ -249,5 +249,95 @@ describe("getMyEvents", () => {
     if (result.ok) {
       expect(result.data.upcoming).toHaveLength(1)
     }
+  })
+
+  it("lists the events the volunteer attended", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1" }, error: null })
+    mockRegistrationsEq.mockResolvedValue({
+      data: [{ status: "registered", event_id: "event-1", attendance_status: "attended" }],
+      error: null,
+    })
+    mockEventsQuery.resolved = { data: [event({ status: "completed" })], error: null }
+
+    const result = await getMyEvents()
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.completed).toHaveLength(1)
+      expect(result.data.attended).toEqual(["event-1"])
+    }
+  })
+
+  it.each(["pending", "rejected"] as const)("lists a %s sign-up under upcoming, marked by its id", async (status) => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1" }, error: null })
+    mockRegistrationsEq.mockResolvedValue({ data: [{ status, event_id: "event-1" }], error: null })
+    const published = event({ status: "published" })
+    mockEventsQuery.resolved = { data: [published], error: null }
+
+    const result = await getMyEvents()
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        upcoming: [published],
+        completed: [],
+        cancelled: [],
+        attended: [],
+        pending: status === "pending" ? ["event-1"] : [],
+        rejected: status === "rejected" ? ["event-1"] : [],
+      },
+    })
+  })
+
+  it("drops a sign-up nobody accepted once the event is completed", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1" }, error: null })
+    mockRegistrationsEq.mockResolvedValue({ data: [{ status: "pending", event_id: "event-1" }], error: null })
+    mockEventsQuery.resolved = { data: [event({ status: "completed" })], error: null }
+
+    const result = await getMyEvents()
+
+    expect(result).toEqual({
+      ok: true,
+      data: { upcoming: [], completed: [], cancelled: [], attended: [], pending: [], rejected: [] },
+    })
+  })
+})
+
+describe("getMyDiscoveryProfile", () => {
+  it("returns unauthenticated when there is no session", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null } })
+
+    await expect(getMyDiscoveryProfile()).resolves.toEqual({ ok: false, error: { type: "unauthenticated" } })
+  })
+
+  it("returns the user and the location from their volunteer profile, trimmed", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: { location: "  Waterloo, ON " }, error: null })
+
+    await expect(getMyDiscoveryProfile()).resolves.toEqual({
+      ok: true,
+      data: { userId: "user-1", location: "Waterloo, ON" },
+    })
+  })
+
+  it("has no location before the volunteer has a profile, or with a blank one", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValueOnce({ data: null, error: null })
+    mockVolunteerMaybeSingle.mockResolvedValueOnce({ data: { location: "   " }, error: null })
+
+    await expect(getMyDiscoveryProfile()).resolves.toEqual({ ok: true, data: { userId: "user-1", location: null } })
+    await expect(getMyDiscoveryProfile()).resolves.toEqual({ ok: true, data: { userId: "user-1", location: null } })
+  })
+
+  it("returns a backend error when the lookup fails", async () => {
+    mockGetUser.mockResolvedValue({ data: { user } })
+    mockVolunteerMaybeSingle.mockResolvedValue({ data: null, error: { message: "boom", code: "XX000" } })
+
+    const result = await getMyDiscoveryProfile()
+    expect(result.ok).toBe(false)
+    expect(!result.ok && result.error.type).toBe("backend")
   })
 })

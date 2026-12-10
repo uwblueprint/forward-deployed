@@ -25,11 +25,23 @@ const organization = {
   defaultRejectionMessage: null,
   eventCategories: ["Tutoring"],
   skills: ["Driving"],
+  contactEmail: null,
+  estimatedReviewTime: null,
+  onboardingTagline: null,
+  autoAcceptApplications: false,
 }
 
 const questions: CustomQuestion[] = [
-  { id: "q1", fieldName: "Why do you want to volunteer?", fieldType: "textarea", required: true, options: [], position: 0 },
-  { id: "q2", fieldName: "T-shirt size", fieldType: "select", required: false, options: ["S", "M"], position: 1 },
+  {
+    id: "q1",
+    fieldName: "Why do you want to volunteer?",
+    fieldType: "textarea",
+    required: true,
+    options: [],
+    description: "This will not affect your application.",
+    position: 0,
+  },
+  { id: "q2", fieldName: "T-shirt size", fieldType: "select", required: false, options: ["S", "M"], description: null, position: 1 },
 ]
 
 beforeEach(() => {
@@ -49,14 +61,40 @@ describe("OrganizationSettingsForm", () => {
     await user.click(screen.getByRole("button", { name: "Remove Driving" }))
     await user.click(screen.getByRole("button", { name: "Save changes" }))
 
-    expect(actions.updateOrganizationSettingsAction).toHaveBeenCalledWith({
-      name: "Waterloo Food Bank",
-      defaultRejectionMessage: "Thanks for applying.",
-      eventCategories: ["Tutoring", "Environment"],
-      skills: [],
-    })
+    expect(actions.updateOrganizationSettingsAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Waterloo Food Bank",
+        defaultRejectionMessage: "Thanks for applying.",
+        eventCategories: ["Tutoring", "Environment"],
+        skills: [],
+      })
+    )
     expect(await screen.findByText("Saved.")).toBeInTheDocument()
     expect(refresh).toHaveBeenCalled()
+  })
+
+  it("saves the contact email and the onboarding values, with auto-accept explained", async () => {
+    const user = userEvent.setup()
+    actions.updateOrganizationSettingsAction.mockImplementation(async (input) => ({ ok: true, data: input }))
+    render(<OrganizationSettingsForm organization={organization} />)
+
+    await user.type(screen.getByLabelText("Contact email"), "hello@foodbank.org")
+    const onboarding = screen.getByRole("group", { name: "Onboarding" })
+    await user.type(within(onboarding).getByLabelText("Tagline"), "We feed Waterloo.")
+    await user.type(within(onboarding).getByLabelText("Estimated review time"), "1-2 weeks")
+    const autoAccept = within(onboarding).getByRole("switch", { name: "Accept applications automatically" })
+    expect(autoAccept).toHaveAccessibleDescription(/accepted the moment they submit/)
+    await user.click(autoAccept)
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+    expect(actions.updateOrganizationSettingsAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contactEmail: "hello@foodbank.org",
+        onboardingTagline: "We feed Waterloo.",
+        estimatedReviewTime: "1-2 weeks",
+        autoAcceptApplications: true,
+      })
+    )
   })
 
   it("doesn't add the same entry twice", async () => {
@@ -94,6 +132,7 @@ describe("CustomQuestionsEditor", () => {
     expect(items[0]).toHaveTextContent("1. Why do you want to volunteer?Paragraph")
     expect(items[1]).toHaveTextContent("2. T-shirt sizeDropdown (pick one)")
     expect(within(items[0]).getByText("Required")).toBeInTheDocument()
+    expect(within(items[0]).getByText("This will not affect your application.")).toBeInTheDocument()
     expect(within(items[1]).getByText("Options: S, M")).toBeInTheDocument()
   })
 
@@ -118,6 +157,7 @@ describe("CustomQuestionsEditor", () => {
     await user.click(screen.getByRole("button", { name: "Add question" }))
     const dialog = await screen.findByRole("dialog")
     await user.type(within(dialog).getByLabelText("Question"), "Dietary restrictions")
+    await user.type(within(dialog).getByLabelText("Helper text (optional)"), "We plan the snacks around these.")
     await user.click(within(dialog).getByRole("checkbox", { name: "Required" }))
     await user.click(within(dialog).getByRole("button", { name: "Add question" }))
 
@@ -127,6 +167,7 @@ describe("CustomQuestionsEditor", () => {
       fieldType: "text",
       required: true,
       options: [],
+      description: "We plan the snacks around these.",
     })
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(refresh).toHaveBeenCalled()
@@ -151,8 +192,43 @@ describe("CustomQuestionsEditor", () => {
       fieldType: "select",
       required: false,
       options: [],
+      description: "",
     })
     expect(await within(dialog).findByText("Add at least one option")).toBeInTheDocument()
+  })
+
+  it("works on one event's questions when given its id, and offers a file answer only when allowed", async () => {
+    const user = userEvent.setup()
+    actions.createCustomFieldAction.mockResolvedValue({ ok: true, data: { ...questions[0], id: "q3" } })
+    actions.reorderCustomFieldsAction.mockResolvedValue({ ok: true, data: { ids: ["q2", "q1"] } })
+    render(<CustomQuestionsEditor entityType="registration" eventId="e1" allowFileType questions={questions} />)
+
+    await user.click(screen.getByRole("button", { name: 'Move "Why do you want to volunteer?" down' }))
+    expect(actions.reorderCustomFieldsAction).toHaveBeenCalledWith({ entityType: "registration", eventId: "e1", ids: ["q2", "q1"] })
+
+    await user.click(screen.getByRole("button", { name: "Add question" }))
+    const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByLabelText("Answer type"))
+    expect(await screen.findByRole("option", { name: "File upload" })).toBeInTheDocument()
+    await user.keyboard("{Escape}")
+    await user.type(within(dialog).getByLabelText("Question"), "Signed permission slip")
+    await user.click(within(dialog).getByRole("button", { name: "Add question" }))
+
+    expect(actions.createCustomFieldAction).toHaveBeenCalledWith(
+      expect.objectContaining({ entityType: "registration", eventId: "e1", fieldName: "Signed permission slip" })
+    )
+  })
+
+  it("doesn't offer a file answer for the organization's questions", async () => {
+    const user = userEvent.setup()
+    render(<CustomQuestionsEditor entityType="application" questions={[]} />)
+
+    expect(screen.getByText("No application questions yet.")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Add question" }))
+    const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByLabelText("Answer type"))
+    expect(await screen.findByRole("option", { name: "Paragraph" })).toBeInTheDocument()
+    expect(screen.queryByRole("option", { name: "File upload" })).not.toBeInTheDocument()
   })
 
   it("removes a question after confirming", async () => {

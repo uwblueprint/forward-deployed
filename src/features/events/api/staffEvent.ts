@@ -14,7 +14,7 @@ export type StaffEventError =
 export type StaffEventResult<T> = { ok: true; data: T } | { ok: false; error: StaffEventError }
 
 // registration_count is a computed column, so it has to be asked for by name.
-const EVENT_COLUMNS = "*, registration_count"
+const EVENT_COLUMNS = "*, registration_count, pending_count"
 
 async function staffClient() {
   const supabase = await createServerSupabaseClient()

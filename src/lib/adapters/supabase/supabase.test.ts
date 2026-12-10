@@ -74,7 +74,7 @@ describe("SupabaseEventRepository", () => {
   it("asks for the computed registration_count", async () => {
     const { factory, calls } = fakeClient({ data: [], error: null })
     await new SupabaseEventRepository(factory).getAll()
-    expect(calls).toContainEqual(["select", ["*, registration_count"]])
+    expect(calls).toContainEqual(["select", ["*, registration_count, pending_count"]])
   })
 
   it("reports no registrations for a new event", async () => {

@@ -28,7 +28,7 @@ function FieldError({ name, errors }: { name: string; errors: FieldErrors }) {
   const message = errors[name]?.[0]
   if (!message) return null
   return (
-    <p id={`${name}-error`} role="alert" className="text-body-sm text-destructive">
+    <p id={`${name}-error`} role="alert" className="text-body-sm text-danger">
       {message}
     </p>
   )
@@ -222,7 +222,7 @@ export function VolunteerProfileForm({
       </fieldset>
 
       {formError && (
-        <p role="alert" className="text-body-sm text-destructive">
+        <p role="alert" className="text-body-sm text-danger">
           {formError}
         </p>
       )}

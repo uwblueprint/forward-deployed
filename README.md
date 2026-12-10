@@ -332,10 +332,14 @@ Not configured for local Supabase; test against a hosted project.
 
 ## Installed UI primitives
 
-`alert`, `badge`, `button`, `card`, `checkbox`, `dialog`, `dropdown-menu`,
-`input`, `input-group`, `label`, `popover`, `select`, `skeleton`, `table`,
-`tabs`, `textarea`. All are exported from `src/components/ui/index.ts`. Add
-others with the shadcn CLI when a screen needs them.
+`alert`, `banner`, `button`, `card`, `checkbox`, `dialog`, `dropdown-menu`,
+`input`, `input-group`, `label`, `popover`, `radio-group`, `select`, `separator`,
+`sheet` (the Figma Flyout), `skeleton`, `switch`, `table`, `tabs`, `textarea`,
+`toast` (mounted once in the root layout; call `toast()`), `tooltip`. `dialog`
+also holds the Figma Modal parts (`ModalContent`, `ModalHeader`, ...). All are exported from `src/components/ui/index.ts`. Add
+others with the shadcn CLI when a screen needs them. There is no `badge`: every
+pill is `StatusChip` (counts on tabs: `CountBadge`) from
+`@/components/common/data-display`.
 
 Not installed on purpose: `sidebar`. The admin and volunteer shells are
 hand-rolled on one `AppShell` in `src/components/common/navigation/` and already

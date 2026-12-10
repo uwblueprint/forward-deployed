@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 import type { CustomField } from "@/lib/customFieldAnswers"
 import type { Json } from "@/lib/supabase/database.types"
 
@@ -41,26 +42,58 @@ interface CustomFieldQuestionsProps {
   errors: Record<string, string[]>
   disabled?: boolean
   onChange: (id: string, value: string | boolean | string[]) => void
+  /** Placeholder for long-answer questions. */
+  textareaPlaceholder?: string
+  /**
+   * The "*" and "(optional)" markers after each question. Screens drawn without
+   * them (onboarding 1182:2168) turn them off; required questions still say so
+   * to assistive technology through aria-required.
+   */
+  showRequiredMarkers?: boolean
+  /** Extra classes for the list (e.g. its spacing). */
+  className?: string
+  /** Extra classes for each text, long-answer and select control. */
+  controlClassName?: string
 }
 
 /** An organization's custom questions (for an application or a registration), rendered by type. */
-export function CustomFieldQuestions({ questions, values, errors, disabled, onChange }: CustomFieldQuestionsProps) {
+export function CustomFieldQuestions({
+  questions,
+  values,
+  errors,
+  disabled,
+  onChange,
+  textareaPlaceholder = "Type your answer here",
+  showRequiredMarkers = true,
+  className,
+  controlClassName,
+}: CustomFieldQuestionsProps) {
   return (
-    <div className="flex flex-col gap-5">
+    <div className={cn("flex flex-col gap-5", className)}>
       {questions.map((question) => {
         const id = `question-${question.id}`
         const error = errors[question.id]?.[0]
         const errorId = error ? `${id}-error` : undefined
+        // The organisation's helper line under a question, e.g. "This will not affect your application."
+        const description = question.description?.trim() || null
+        const descriptionId = description ? `${id}-description` : undefined
+        const describedBy = [descriptionId, errorId].filter(Boolean).join(" ") || undefined
+        const helper = description ? (
+          <p id={descriptionId} className="text-body-sm text-muted-foreground">
+            {description}
+          </p>
+        ) : null
         const label = (
           <>
             {question.field_name}
-            {question.required ? (
-              <span aria-hidden className="text-destructive">
-                *
-              </span>
-            ) : (
-              <span className="font-normal text-muted-foreground">(optional)</span>
-            )}
+            {showRequiredMarkers &&
+              (question.required ? (
+                <span aria-hidden className="text-danger">
+                  *
+                </span>
+              ) : (
+                <span className="font-normal text-muted-foreground">(optional)</span>
+              ))}
           </>
         )
         const common = {
@@ -73,7 +106,7 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
           // for whether a question is actually required.
           "aria-required": question.required,
           "aria-invalid": error ? true : undefined,
-          "aria-describedby": errorId,
+          "aria-describedby": describedBy,
         }
         const text = typeof values[question.id] === "string" ? (values[question.id] as string) : ""
 
@@ -83,7 +116,8 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
             control = (
               <Textarea
                 {...common}
-                placeholder="Type your answer here"
+                placeholder={textareaPlaceholder}
+                className={controlClassName}
                 value={text}
                 onChange={(e) => onChange(question.id, e.target.value)}
               />
@@ -96,6 +130,7 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
               <Input
                 {...common}
                 type={question.field_type}
+                className={controlClassName}
                 value={text}
                 onChange={(e) => onChange(question.id, e.target.value)}
               />
@@ -112,13 +147,14 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
                   />
                   {label}
                 </Label>
+                {helper}
                 <FieldError id={errorId} message={error} />
               </div>
             )
           case "select":
             control = (
               <Select value={text || null} onValueChange={(value) => onChange(question.id, value ? String(value) : "")}>
-                <SelectTrigger {...common} className="w-full">
+                <SelectTrigger {...common} className={cn("w-full", controlClassName)}>
                   <SelectValue placeholder="Choose an option" />
                 </SelectTrigger>
                 <SelectContent>
@@ -134,8 +170,8 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
           case "multiselect": {
             const chosen = Array.isArray(values[question.id]) ? (values[question.id] as string[]) : []
             return (
-              <fieldset key={question.id} className="flex flex-col gap-2" aria-describedby={errorId}>
-                <legend className="mb-2 flex items-center gap-2 text-sm font-medium">{label}</legend>
+              <fieldset key={question.id} className="flex flex-col gap-2" aria-describedby={describedBy}>
+                <legend className="mb-2 flex items-center gap-2 text-body-sm font-medium">{label}</legend>
                 {optionStrings(question.options).map((option) => (
                   <Label key={option} className="font-normal">
                     <Checkbox
@@ -151,6 +187,7 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
                     {option}
                   </Label>
                 ))}
+                {helper}
                 <FieldError id={errorId} message={error} />
               </fieldset>
             )
@@ -161,8 +198,11 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
 
         return (
           <div key={question.id} className="flex flex-col gap-1.5">
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} className={question.required ? "gap-0.5" : undefined}>
+              {label}
+            </Label>
             {control}
+            {helper}
             <FieldError id={errorId} message={error} />
           </div>
         )
@@ -174,7 +214,7 @@ export function CustomFieldQuestions({ questions, values, errors, disabled, onCh
 function FieldError({ id, message }: { id?: string; message?: string }) {
   if (!message) return null
   return (
-    <p id={id} className="text-caption-md text-destructive">
+    <p id={id} className="text-caption-md text-danger">
       {message}
     </p>
   )

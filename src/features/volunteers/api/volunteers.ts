@@ -4,9 +4,10 @@ import { backendError } from "@/lib/server-errors"
 import { getSession } from "@/lib/supabase/session"
 import type { Result } from "@/lib/result"
 
-import { availabilitySchema, personalDetailsSchema } from "../schemas/volunteerSchema"
+import { availabilitySchema, parseDateOfBirth, stepOneSchema } from "../schemas/volunteerSchema"
 
-const profileSchema = personalDetailsSchema.merge(availabilitySchema)
+// Basic Info (phone, location, date of birth) and Availability, as the wizard checked them.
+const profileSchema = stepOneSchema.extend(availabilitySchema.shape)
 
 export type VolunteerOnboardingError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -19,20 +20,16 @@ function validationError(fieldErrors: Record<string, string[]>): VolunteerOnboar
   return { type: "validation", fieldErrors }
 }
 
-// The guard_volunteer_consent trigger stamps the authoritative time itself
-// on insert/update; this constant only needs to be non-null to signal
-// "consent given now" and is never read back as the real timestamp, so it
-// isn't derived from the client's clock.
-const CONSENT_GIVEN_SIGNAL = new Date(0).toISOString()
-
 /**
  * Plain server-side function — not a Server Action. Call it from inside a
  * Server Action or Route Handler; do not add "use server" to this file.
  *
- * Writes the wizard's first two steps (Details, Availability) to
- * `public.volunteers` (phone, location, consent) and
+ * Writes the wizard's first two steps (Basic Info, Availability) to
+ * `public.volunteers` (phone, location, date_of_birth) and
  * `public.volunteer_availability` (one row per selected day x shift cell)
- * for the current authenticated user. Re-validates server-side via the same
+ * for the current authenticated user, in one database call
+ * (public.create_my_volunteer_profile, which runs as the caller under the
+ * same policies as a direct insert). Re-validates server-side via the same
  * schema the wizard already validated those two steps against - never trust
  * client validation alone.
  *
@@ -51,9 +48,8 @@ const CONSENT_GIVEN_SIGNAL = new Date(0).toISOString()
  * Field mapping notes (see supabase/migrations/20261027220355_create_tables.sql,
  * .../20261104002935_access_control.sql, and
  * .../20261127021941_availability_grid_and_resume.sql):
- * - `agreedToTerms` (boolean) -> `consent_accepted_at` (timestamptz): the
- *   guard_volunteer_consent trigger stamps the authoritative time itself on
- *   insert/update, so any non-null timestamp here just signals "yes, now."
+ * - Consent is not written here. The volunteer only sees the terms on the
+ *   wizard's last step, so `submitVolunteerApplication` records it at submit.
  * - `first_name`/`last_name` aren't written here at all: they're collected at
  *   registration (#19) and this form only displays them read-only. `email`
  *   isn't submitted either - it's mirrored onto `users.email` from
@@ -75,29 +71,22 @@ export async function submitVolunteerOnboarding(
   }
 
   const payload = parsed.data
+  const dateOfBirth = parseDateOfBirth(payload.dateOfBirth)
+  // The schema has already refused a date it can't read; this only narrows the type.
+  if (!dateOfBirth) return { ok: false, error: validationError({ dateOfBirth: ["Enter a real date as DD/MM/YYYY"] }) }
 
-  const { data: volunteer, error: volunteersError } = await supabase
-    .from("volunteers")
-    .insert({
-      user_id: user.id,
-      phone: payload.phone,
-      location: payload.location,
-      consent_accepted_at: CONSENT_GIVEN_SIGNAL,
-    })
-    .select("id")
-    .single()
+  // One call, so a failed availability insert leaves no profile behind for
+  // the next attempt to collide with.
+  const { data: volunteerId, error } = await supabase.rpc("create_my_volunteer_profile", {
+    new_phone: payload.phone,
+    new_location: payload.location,
+    new_date_of_birth: dateOfBirth,
+    new_availability: payload.availability.map(({ weekday, shift }) => ({ weekday, shift })),
+  })
 
-  if (volunteersError) {
-    return { ok: false, error: backendError("volunteers/volunteers", volunteersError) }
+  if (error || !volunteerId) {
+    return { ok: false, error: backendError("volunteers/volunteers", error ?? "no profile id came back") }
   }
 
-  const { error: availabilityError } = await supabase.from("volunteer_availability").insert(
-    payload.availability.map((slot) => ({ volunteer_id: volunteer.id, weekday: slot.weekday, shift: slot.shift }))
-  )
-
-  if (availabilityError) {
-    return { ok: false, error: backendError("volunteers/volunteers", availabilityError) }
-  }
-
-  return { ok: true, data: { id: volunteer.id } }
+  return { ok: true, data: { id: volunteerId } }
 }

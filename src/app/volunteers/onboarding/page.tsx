@@ -1,9 +1,11 @@
+import { redirect } from "next/navigation"
 import { Suspense } from "react"
 
 import {
   ApplicationStatusScreen,
   getApplicationQuestionsAction,
   getApplicationStatusAction,
+  getOnboardingOrganization,
   loadDraftAction,
   OnboardingLayout,
   splitOnboardingDraft,
@@ -16,42 +18,65 @@ import { getSession } from "@/lib/supabase/session"
  * Reads cookies() (via the Supabase client) and can't be statically
  * prerendered, so it's isolated in its own component behind <Suspense>,
  * same pattern as RequireSession/VolunteerDashboard elsewhere in the app.
- *
- * A signed-out visit renders the wizard with blank display fields and no
- * volunteer id - submitting then fails with the wizard's own
- * "session has expired" message, same as the rest of this page's not-yet
- * auth-gated behavior.
+ * The proxy already sends signed-out visitors to /login; the page checks
+ * again because the proxy is only a convenience.
  */
-/** Where "Contact Us" writes to. Unset, the button isn't shown: there is nobody to write to. */
-function contactEmail(): string | null {
+/**
+ * Where "Contact Us" writes to: the organization's contact email, else the
+ * deployment's. Unset, the button isn't shown: there is nobody to write to.
+ */
+function contactEmail(organizationEmail: string | null | undefined): string | null {
+  if (organizationEmail) return organizationEmail
   const value = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim()
   return value && value.includes("@") ? value : null
 }
 
 async function OnboardingContent({ reapply }: { reapply: boolean }) {
   const { supabase, user } = await getSession()
+  if (!user) redirect("/login")
 
-  const status = await getApplicationStatusAction()
+  const [status, organizationResult] = await Promise.all([getApplicationStatusAction(), getOnboardingOrganization()])
+  // Without it onboarding shows the built-in tagline and photo, and asks for no waiver.
+  if (!organizationResult.ok && organizationResult.error.type === "backend") {
+    console.error("Failed to load the organization for onboarding", organizationResult.error)
+  }
+  const organization = organizationResult.ok ? organizationResult.data : null
   // A rejected volunteer who asked to apply again gets the wizard back. Anyone
   // else with an application sees where it stands; the database refuses a
   // second open application and one from an approved volunteer either way.
   const applyingAgain = reapply && status.ok && status.data?.status === "rejected"
   if (status.ok && status.data && !applyingAgain) {
-    // Its own full-page layout (not OnboardingLayout's wizard sidebar), per Figma.
-    return <ApplicationStatusScreen status={status.data} contactEmail={contactEmail()} />
+    // Its own full-page layout (not OnboardingLayout's wizard sidebar), per Figma. The organisation
+    // the volunteer belongs to names itself on "You're in!" and sets the review time and contact.
+    return (
+      <ApplicationStatusScreen
+        status={status.data}
+        contactEmail={contactEmail(organization?.contactEmail)}
+        email={user?.email ?? null}
+        organizationName={organization?.name ?? null}
+        estimatedReviewTime={organization?.estimatedReviewTime ?? null}
+        imageUrl={organization?.imageUrl ?? null}
+      />
+    )
   }
 
   let firstName = ""
   let lastName = ""
   let email = ""
   let volunteerId: string | null = null
-  let existingProfile: { phone: string; location: string; availability: VolunteerAvailabilitySlot[] } | null = null
+  let existingProfile: {
+    phone: string
+    location: string
+    /** YYYY-MM-DD, or empty for a profile saved before the field existed. */
+    dateOfBirth: string
+    availability: VolunteerAvailabilitySlot[]
+  } | null = null
   if (user) {
     const [{ data: profile }, { data: volunteer }] = await Promise.all([
       supabase.from("users").select("first_name, last_name, email").eq("id", user.id).maybeSingle(),
       supabase
         .from("volunteers")
-        .select("id, phone, location, availability:volunteer_availability(weekday, shift)")
+        .select("id, phone, location, date_of_birth, availability:volunteer_availability(weekday, shift)")
         .eq("user_id", user.id)
         .maybeSingle(),
     ])
@@ -63,6 +88,7 @@ async function OnboardingContent({ reapply }: { reapply: boolean }) {
       existingProfile = {
         phone: volunteer.phone ?? "",
         location: volunteer.location ?? "",
+        dateOfBirth: volunteer.date_of_birth ?? "",
         availability: volunteer.availability,
       }
     }
@@ -73,7 +99,7 @@ async function OnboardingContent({ reapply }: { reapply: boolean }) {
   const draft = draftResult.ok && draftResult.data ? splitOnboardingDraft(draftResult.data.responses) : null
 
   return (
-    <OnboardingLayout>
+    <OnboardingLayout tagline={organization?.tagline} imageUrl={organization?.imageUrl}>
       <VolunteerOnboardingWizard
         displayFirstName={firstName}
         displayLastName={lastName}
@@ -83,6 +109,7 @@ async function OnboardingContent({ reapply }: { reapply: boolean }) {
         initialProfile={existingProfile}
         questions={questions}
         initialDraft={draft}
+        requiresWaiver={organization?.hasWaiver ?? false}
       />
     </OnboardingLayout>
   )

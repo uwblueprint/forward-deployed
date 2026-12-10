@@ -5,7 +5,8 @@ import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { RLS_VIOLATION, UNIQUE_VIOLATION } from "@/lib/pg-errors"
 
-import { resumeSchema } from "../schemas/volunteerSchema"
+import { consentSchema, resumeFileSchema, resumeSchema } from "../schemas/volunteerSchema"
+import { recordOrganizationWaiver } from "./onboardingWaiver"
 
 export type VolunteerApplicationError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -16,6 +17,12 @@ export type VolunteerApplicationError =
   | { type: "backend"; message: string }
 
 export type VolunteerApplicationResult<T> = Result<T, VolunteerApplicationError>
+
+/** A submitted application. Approved straight away when the organization accepts applications automatically. */
+export interface SubmittedApplication {
+  id: string
+  status: "pending" | "approved" | "rejected"
+}
 
 // Postgres SQLSTATEs the applications RLS/unique-index layer can raise here
 // (see supabase/migrations/20261027220355_create_tables.sql,
@@ -30,6 +37,10 @@ export type VolunteerApplicationResult<T> = Result<T, VolunteerApplicationError>
 //   answer. It applies the same rules as the check below, so this only
 //   happens if the organization's questions changed in between.
 const INVALID_ANSWERS = "22023"
+
+// The guard_volunteer_consent trigger sets the real time itself; this only has
+// to be non-null to say "consent given now", so it does not use any clock.
+const CONSENT_GIVEN_SIGNAL = new Date(0).toISOString()
 
 /**
  * Plain server-side function - not a Server Action. Call it from inside a
@@ -57,15 +68,52 @@ const INVALID_ANSWERS = "22023"
  * `resumePath` is the storage path of a resume already uploaded to the
  * `resumes` bucket - upload first, then submit the resulting path. Required,
  * per the frozen onboarding design (FOR-105).
+ *
+ * `agreedToTerms` is the confirm checkbox on the wizard's last step. Consent is
+ * recorded here, at submit, and not when the profile row is first saved: that
+ * happens two steps earlier, before the volunteer has seen the terms.
+ *
+ * `resumeFile` is the original file name and size, so staff see what the
+ * applicant attached rather than the stored file's random name. Optional (an
+ * older draft may not have it), and only ever saved with `resumePath`.
+ *
+ * `signedWaiver` is `{ path, name }`: the applicant's signed copy of the
+ * organization's waiver, uploaded through prepareSignedWaiverUpload.
+ * Required when the organization has a waiver, and recorded (with no event)
+ * before the application; ignored when it has none.
+ *
+ * The result carries the application's status as the database left it: an
+ * organization that accepts applications automatically approves a first
+ * application as it is inserted, so it is read back after the insert.
  */
 export async function submitVolunteerApplication(
   responses: unknown = {},
-  resumePath?: unknown
-): Promise<VolunteerApplicationResult<{ id: string }>> {
+  resumePath?: unknown,
+  agreedToTerms?: unknown,
+  resumeFile?: unknown,
+  signedWaiver?: unknown
+): Promise<VolunteerApplicationResult<SubmittedApplication>> {
+  const parsedConsent = consentSchema.safeParse({ agreedToTerms })
+  if (!parsedConsent.success) {
+    return {
+      ok: false,
+      error: { type: "validation", fieldErrors: { agreedToTerms: ["You must accept the terms to continue"] } },
+    }
+  }
+
   const parsedResume = resumeSchema.safeParse({ resumePath })
   if (!parsedResume.success) {
     return { ok: false, error: { type: "validation", fieldErrors: { resumePath: ["Attach your resume as a PDF"] } } }
   }
+
+  const parsedFile = resumeFile == null ? null : resumeFileSchema.safeParse(resumeFile)
+  if (parsedFile && !parsedFile.success) {
+    const issue = parsedFile.error.issues[0]?.message ?? "Attach your resume again"
+    return { ok: false, error: { type: "validation", fieldErrors: { resumeFile: [issue] } } }
+  }
+  const fileColumns = parsedFile
+    ? { resume_file_name: parsedFile.data.name, resume_file_size: parsedFile.data.size }
+    : {}
 
   const { supabase, user } = await getSession()
 
@@ -75,7 +123,7 @@ export async function submitVolunteerApplication(
 
   const { data: volunteer, error: volunteerError } = await supabase
     .from("volunteers")
-    .select("id, organization_id")
+    .select("id, organization_id, consent_accepted_at")
     .eq("user_id", user.id)
     .maybeSingle()
 
@@ -86,19 +134,26 @@ export async function submitVolunteerApplication(
     return { ok: false, error: { type: "no-profile" } }
   }
 
-  // A profile saved before its owner joined an organization has no questions to answer.
+  // A profile saved before its owner joined an organization has no questions to answer, and no waiver.
   let fields: CustomField[] = []
+  let hasWaiver = false
   if (volunteer.organization_id) {
-    const { data, error: fieldsError } = await supabase
-      .from("custom_fields")
-      .select("*")
-      .eq("organization_id", volunteer.organization_id)
-      .eq("entity_type", "application")
+    const [fieldsResult, organizationResult] = await Promise.all([
+      supabase
+        .from("custom_fields")
+        .select("*")
+        .eq("organization_id", volunteer.organization_id)
+        .eq("entity_type", "application")
+        .is("event_id", null),
+      supabase.from("organizations").select("waiver_path").eq("id", volunteer.organization_id).maybeSingle(),
+    ])
 
-    if (fieldsError) {
-      return { ok: false, error: backendError("volunteers/applications", fieldsError) }
+    const readError = fieldsResult.error ?? organizationResult.error
+    if (readError) {
+      return { ok: false, error: backendError("volunteers/applications", readError) }
     }
-    fields = data ?? []
+    fields = fieldsResult.data ?? []
+    hasWaiver = Boolean(organizationResult.data?.waiver_path)
   }
 
   const validated = validateCustomFieldAnswers(fields, responses)
@@ -106,9 +161,33 @@ export async function submitVolunteerApplication(
     return { ok: false, error: { type: "validation", fieldErrors: validated.fieldErrors } }
   }
 
+  if (hasWaiver) {
+    if (signedWaiver == null) {
+      return { ok: false, error: { type: "validation", fieldErrors: { waiver: ["Attach the signed waiver"] } } }
+    }
+    const recorded = await recordOrganizationWaiver(supabase, volunteer.id, signedWaiver)
+    if (!recorded.ok) return recorded
+  }
+
+  if (!volunteer.consent_accepted_at) {
+    const { error: consentError } = await supabase
+      .from("volunteers")
+      .update({ consent_accepted_at: CONSENT_GIVEN_SIGNAL })
+      .eq("id", volunteer.id)
+
+    if (consentError) {
+      return { ok: false, error: backendError("volunteers/applications", consentError) }
+    }
+  }
+
   const { data: application, error: applicationError } = await supabase
     .from("applications")
-    .insert({ volunteer_id: volunteer.id, responses: validated.data, resume_path: parsedResume.data.resumePath })
+    .insert({
+      volunteer_id: volunteer.id,
+      responses: validated.data,
+      resume_path: parsedResume.data.resumePath,
+      ...fileColumns,
+    })
     .select("id")
     .single()
 
@@ -125,5 +204,13 @@ export async function submitVolunteerApplication(
     return { ok: false, error: backendError("volunteers/applications", applicationError) }
   }
 
-  return { ok: true, data: { id: application.id } }
+  // Auto-accept approves in the same transaction, after the row is returned: read it back.
+  const { data: saved, error: readBackError } = await supabase
+    .from("applications")
+    .select("status")
+    .eq("id", application.id)
+    .maybeSingle()
+  if (readBackError) console.error("[volunteers/applications] couldn't read the new application back", readBackError)
+
+  return { ok: true, data: { id: application.id, status: saved?.status ?? "pending" } }
 }

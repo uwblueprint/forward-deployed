@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { InitialsAvatar } from "@/components/common/data-display/InitialsAvatar"
 import { clearAllDrafts } from "@/components/common/forms"
 import { cn } from "@/lib/utils"
 
@@ -17,6 +18,8 @@ type AccountMenuProps = {
   email: string
   // Server Action from the auth feature (signOutAction), passed in by the layout.
   onSignOut: () => Promise<{ ok: boolean }>
+  /** The person's own photo, shown in a circle in place of the initials tile. */
+  avatarSrc?: string | null
 }
 
 function initials(name: string) {
@@ -25,9 +28,9 @@ function initials(name: string) {
   return letters.toUpperCase()
 }
 
-// Sidebar footer from the Figma "AppSidebar" (avatar, name, email, chevrons).
-// Inside the collapsed desktop rail only the avatar shows.
-export function AccountMenu({ name, email, onSignOut }: AccountMenuProps) {
+// Sidebar footer from the Figma "Sidebar" (SidebarFooter: 32px avatar tile with 8px
+// radius, name 14/24 Medium, email 12/20, chevrons; 44px tall).
+export function AccountMenu({ name, email, onSignOut, avatarSrc }: AccountMenuProps) {
   const router = useRouter()
 
   async function signOut() {
@@ -47,22 +50,25 @@ export function AccountMenu({ name, email, onSignOut }: AccountMenuProps) {
       <DropdownMenuTrigger
         aria-label={`Account menu for ${name}`}
         className={cn(
-          "flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm outline-none transition-colors",
-          "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-sidebar-ring/50",
-          "group-data-[collapsed=true]/sidebar:justify-center group-data-[collapsed=true]/sidebar:px-0"
+          "flex h-11 w-full items-center gap-2 rounded-lg pr-1 pl-2 text-left outline-none transition-colors",
+          "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-sidebar-ring/50"
         )}
       >
-        <span
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-xs font-medium text-sidebar-accent-foreground"
-        >
-          {initials(name)}
+        {avatarSrc ? (
+          <InitialsAvatar name={name} src={avatarSrc} />
+        ) : (
+          <span
+            aria-hidden
+            className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-tertiary text-body-sm text-foreground"
+          >
+            {initials(name)}
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-body-sm font-medium">{name}</span>
+          <span className="truncate text-caption-sm text-muted-foreground">{email}</span>
         </span>
-        <span className="grid min-w-0 flex-1 leading-tight group-data-[collapsed=true]/sidebar:hidden">
-          <span className="truncate font-medium">{name}</span>
-          <span className="truncate text-xs text-muted-foreground">{email}</span>
-        </span>
-        <ChevronsUpDownIcon className="size-4 shrink-0 group-data-[collapsed=true]/sidebar:hidden" />
+        <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="min-w-56">
         <DropdownMenuItem onClick={signOut}>

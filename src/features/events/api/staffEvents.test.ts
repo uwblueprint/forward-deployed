@@ -43,6 +43,12 @@ function event(overrides: Partial<Event> = {}): Event {
     organization_id: "org-1",
     status: "published",
     title: "Food drive",
+    cover_image_path: null,
+    host_name: null,
+    additional_directions: null,
+    requires_approval: false,
+    waitlist_enabled: false,
+    pending_count: 0,
     description: null,
     category: null,
     location: null,
@@ -51,6 +57,8 @@ function event(overrides: Partial<Event> = {}): Event {
     ends_at: "2026-12-05T17:00:00.000Z",
     capacity: 10,
     registration_deadline: null,
+    series_id: null,
+    waiver_path: null,
     registration_count: 2,
     created_at: "2026-11-01T00:00:00.000Z",
     updated_at: "2026-11-01T00:00:00.000Z",
@@ -72,7 +80,7 @@ describe("getEvents", () => {
     result.value = { data: rows, error: null }
     await expect(getEvents()).resolves.toEqual({ ok: true, data: rows })
     expect(calls).toEqual([
-      ["select", ["*, registration_count"]],
+      ["select", ["*, registration_count, pending_count"]],
       ["order", ["starts_at"]],
     ])
   })

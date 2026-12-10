@@ -1,4 +1,4 @@
-const PROTECTED_PREFIXES = ["/dashboard", "/admin"];
+const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/volunteers/onboarding"];
 
 /**
  * Matches real URL paths, not the `(admin)`/`(volunteer)` route-group

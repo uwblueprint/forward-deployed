@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -8,9 +8,16 @@ import {
   DEFAULT_ADMIN_UTILITY_NAV_ITEMS,
 } from "./AdminShell"
 
+const { mockPathname } = vi.hoisted(() => ({ mockPathname: vi.fn(() => "/admin/dashboard") }))
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/admin/dashboard",
+  usePathname: () => mockPathname(),
 }))
+
+// The desktop sidebar; the closed mobile drawer is not in the DOM.
+function sidebarNav() {
+  return screen.getByRole("navigation", { name: "Admin" })
+}
 
 describe("AdminShell", () => {
   it("renders nav links and children in the main area", () => {
@@ -20,15 +27,37 @@ describe("AdminShell", () => {
       </AdminShell>
     )
 
-    const nav = screen.getByRole("navigation", { name: "Admin" })
-    for (const item of [...DEFAULT_ADMIN_NAV_ITEMS, ...DEFAULT_ADMIN_UTILITY_NAV_ITEMS]) {
-      expect(screen.getByRole("link", { name: item.label })).toHaveAttribute(
-        "href",
-        item.href
-      )
+    const items = [...DEFAULT_ADMIN_NAV_ITEMS, ...DEFAULT_ADMIN_UTILITY_NAV_ITEMS].flatMap((item) => [
+      item,
+      ...(item.children ?? []),
+    ])
+    for (const item of items) {
+      expect(within(sidebarNav()).getByRole("link", { name: item.label })).toHaveAttribute("href", item.href)
     }
-    expect(nav).toBeInTheDocument()
     expect(screen.getByRole("main")).toHaveTextContent("Placeholder content")
+  })
+
+  it("lists the links under a Pages label, in the newest Figma order", () => {
+    render(<AdminShell isAdmin>x</AdminShell>)
+    const pages = within(sidebarNav()).getByRole("list", { name: "Pages" })
+    expect(within(pages).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Homepage",
+      "Volunteers",
+      "All Volunteers",
+      "Applications",
+      "Events",
+      "Reporting & Analytics",
+    ])
+    expect(within(pages).queryByRole("link", { name: "Settings" })).toBeNull()
+    expect(within(sidebarNav()).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/admin/settings")
+  })
+
+  it("nests All Volunteers and Applications under Volunteers", () => {
+    render(<AdminShell>x</AdminShell>)
+    const volunteers = within(sidebarNav()).getByRole("link", { name: "Volunteers" }).closest("li")!
+    const nested = within(volunteers).getByRole("list")
+    expect(within(nested).getByRole("link", { name: "All Volunteers" })).toHaveAttribute("href", "/admin/volunteers/directory")
+    expect(within(nested).getByRole("link", { name: "Applications" })).toHaveAttribute("href", "/admin/applications")
   })
 
   it("hides admin-only links like Settings unless the viewer is an admin", () => {
@@ -43,27 +72,43 @@ describe("AdminShell", () => {
     expect(screen.getByRole("link", { name: "Create Event" })).toHaveAttribute("href", "/admin/events/new")
   })
 
-  it("matches the Figma admin nav order", () => {
-    expect(DEFAULT_ADMIN_NAV_ITEMS.map((item) => item.label)).toEqual([
-      "Homepage",
-      "Volunteers",
-      "Applications",
-      "Events",
-      "Reporting & Analytics",
-    ])
-    expect(DEFAULT_ADMIN_UTILITY_NAV_ITEMS.map((item) => item.label)).toEqual(["Settings"])
+  it("marks the current route link and names the top bar 'Home' on the dashboard", () => {
+    render(<AdminShell>x</AdminShell>)
+    expect(screen.getByRole("banner")).toHaveTextContent("Home")
+    expect(screen.getByRole("banner")).not.toHaveTextContent("Homepage")
+    expect(screen.getByRole("link", { name: "Homepage" })).toHaveAttribute("aria-current", "page")
+    expect(screen.getByRole("link", { name: "Events" })).not.toHaveAttribute("aria-current")
   })
 
-  it("marks the current route link and titles the header with it", () => {
+  it("marks the directory as current on its own page and the section on the CRM home", () => {
+    mockPathname.mockReturnValue("/admin/volunteers/directory")
+    const { unmount } = render(<AdminShell>x</AdminShell>)
+    expect(screen.getByRole("link", { name: "All Volunteers" })).toHaveAttribute("aria-current", "page")
+    expect(screen.getByRole("link", { name: "Volunteers" })).not.toHaveAttribute("aria-current")
+    expect(screen.getByRole("banner")).toHaveTextContent("All Volunteers")
+    unmount()
+
+    mockPathname.mockReturnValue("/admin/volunteers")
     render(<AdminShell>x</AdminShell>)
-    expect(screen.getByRole("banner")).toHaveTextContent("Homepage")
-    expect(screen.getByRole("link", { name: "Homepage" })).toHaveAttribute(
-      "aria-current",
-      "page"
-    )
-    expect(screen.getByRole("link", { name: "Events" })).not.toHaveAttribute(
-      "aria-current"
-    )
+    expect(screen.getByRole("link", { name: "Volunteers" })).toHaveAttribute("aria-current", "page")
+    expect(screen.getByRole("link", { name: "All Volunteers" })).not.toHaveAttribute("aria-current")
+    mockPathname.mockReturnValue("/admin/dashboard")
+  })
+
+  it("keeps Applications current on an application's own page", () => {
+    mockPathname.mockReturnValue("/admin/applications/abc")
+    render(<AdminShell>x</AdminShell>)
+    expect(screen.getByRole("link", { name: "Applications" })).toHaveAttribute("aria-current", "page")
+    expect(screen.getByRole("link", { name: "All Volunteers" })).not.toHaveAttribute("aria-current")
+    expect(screen.getByRole("banner")).toHaveTextContent("Applications")
+    mockPathname.mockReturnValue("/admin/dashboard")
+  })
+
+  it("titles the header for a manager on an admin-only page, without showing its link", () => {
+    mockPathname.mockReturnValueOnce("/admin/settings/team")
+    render(<AdminShell>x</AdminShell>)
+    expect(screen.getByRole("banner")).toHaveTextContent("Settings")
+    expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument()
   })
 
   it("accepts custom nav items", () => {
@@ -76,28 +121,51 @@ describe("AdminShell", () => {
     expect(screen.queryByRole("link", { name: "Homepage" })).toBeNull()
   })
 
+  it("hides admin-only sub-items from managers", () => {
+    render(
+      <AdminShell
+        navItems={[
+          {
+            label: "People",
+            href: "/admin/people",
+            children: [
+              { label: "Everyone", href: "/admin/people" },
+              { label: "Audit", href: "/admin/audit", adminOnly: true },
+            ],
+          },
+        ]}
+      >
+        x
+      </AdminShell>
+    )
+    expect(screen.getByRole("link", { name: "Everyone" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Audit" })).toBeNull()
+  })
+
   it("renders the account slot in the sidebar footer", () => {
     render(<AdminShell account={<p>Account probe</p>}>x</AdminShell>)
     expect(screen.getByText("Account probe")).toBeInTheDocument()
   })
 
-  it("toggles the desktop sidebar by click and keyboard", async () => {
+  it("hides the sidebar from its own button and brings it back from the top bar, moving focus along", async () => {
     const user = userEvent.setup()
     render(<AdminShell>x</AdminShell>)
 
-    const toggle = screen.getByRole("button", { name: "Collapse sidebar" })
-    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    const collapse = screen.getByRole("button", { name: "Collapse sidebar" })
+    const sidebar = document.getElementById(collapse.getAttribute("aria-controls")!)!
+    expect(collapse).toHaveAttribute("aria-expanded", "true")
+    expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull()
 
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute("aria-expanded", "false")
-    expect(toggle).toHaveAccessibleName("Expand sidebar")
+    await user.click(collapse)
+    expect(sidebar).toHaveClass("invisible", "w-0")
+    const expand = screen.getByRole("button", { name: "Expand sidebar" })
+    expect(expand).toHaveAttribute("aria-expanded", "false")
+    expect(expand).toHaveFocus()
 
-    toggle.focus()
     await user.keyboard("{Enter}")
-    expect(toggle).toHaveAttribute("aria-expanded", "true")
-
-    await user.keyboard(" ")
-    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    expect(sidebar).not.toHaveClass("invisible")
+    expect(screen.queryByRole("button", { name: "Expand sidebar" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toHaveFocus()
   })
 
   it("opens and closes the mobile drawer", async () => {
@@ -128,6 +196,7 @@ describe("AdminShell", () => {
     await user.click(open)
     const drawer = await screen.findByRole("dialog")
     await waitFor(() => expect(drawer).toContainElement(document.activeElement as HTMLElement))
+    expect(within(drawer).getByRole("link", { name: "Applications" })).toBeInTheDocument()
 
     await user.keyboard("{Escape}")
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())

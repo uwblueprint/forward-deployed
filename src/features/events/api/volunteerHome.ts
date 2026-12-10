@@ -1,4 +1,5 @@
 import type { Event } from "@/lib/adapters/types"
+import { creditedHours } from "@/lib/hours"
 import type { Enums } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
@@ -13,20 +14,34 @@ export type VolunteerHomeResult<T> = Result<T, VolunteerHomeError>
 export interface VolunteerHome {
   /** Null before onboarding: someone with no profile can still browse. */
   volunteerStatus: Enums<"volunteer_status"> | null
-  /** Events they are signed up for that haven't ended, soonest first. */
+  /** Events they are signed up for (or waiting on, or turned down for) that haven't ended, soonest first. */
   upcoming: Event[]
-  /** Published events they could still join and haven't, soonest first. */
+  /** Events in `upcoming` whose sign-up waits for staff: in review, or on the waitlist. */
+  pending: string[]
+  /** Events in `upcoming` whose sign-up staff turned down. */
+  rejected: string[]
+  /** Published events they could still join and haven't asked to, soonest first. */
   discover: Event[]
-  /** Event length summed over signups marked attended - the same rule staff see (docs/role-model.md). */
+  /** Credited hours over signups marked attended (creditedHours, the rule staff and event_impact use). */
   hours: number
   eventsAttended: number
+  /** volunteers.avatar_path, for the Impact card's photo. */
+  avatarPath: string | null
+  /** The one-line bio under their name on the Impact card. */
+  bio: string | null
 }
 
 // registration_count is a computed column, so it has to be asked for by name.
-const EVENT_COLUMNS = "*, registration_count"
-const HOUR_MS = 60 * 60 * 1000
+const EVENT_COLUMNS = "*, registration_count, pending_count"
 // Open events read for the Discover row. Full ones are dropped afterwards, so read a few extra.
 const DISCOVER_FETCH = 24
+
+type Signup = {
+  status: Enums<"registration_status">
+  attendance_status: string | null
+  hours: number | null
+  event_id: string
+}
 
 /**
  * Plain server-side function - not a Server Action. Call it from a Server
@@ -45,18 +60,18 @@ export async function getVolunteerHome(now?: number): Promise<VolunteerHomeResul
 
   const { data: volunteer, error: volunteerError } = await supabase
     .from("volunteers")
-    .select("id, status")
+    .select("id, status, avatar_path, bio")
     .eq("user_id", user.id)
     .maybeSingle()
   if (volunteerError) {
     return { ok: false, error: backendError("events/volunteerHome", volunteerError) }
   }
 
-  let registrations: { status: Enums<"registration_status">; attendance_status: string | null; event_id: string }[] = []
+  let registrations: Signup[] = []
   if (volunteer) {
     const { data, error } = await supabase
       .from("registrations")
-      .select("status, attendance_status, event_id")
+      .select("status, attendance_status, hours, event_id")
       .eq("volunteer_id", volunteer.id)
     if (error) {
       return { ok: false, error: backendError("events/volunteerHome", error) }
@@ -66,8 +81,9 @@ export async function getVolunteerHome(now?: number): Promise<VolunteerHomeResul
 
   // Read the clock only after the request-bound reads above (Cache Components).
   const at = now ?? Date.now()
+  // Every sign-up but a cancelled one: a cancelled spot can be taken up again, so that event is offered like any other.
   const mine = new Map(
-    registrations.filter((registration) => registration.status === "registered").map((r) => [r.event_id, r])
+    registrations.filter((registration) => registration.status !== "cancelled").map((r) => [r.event_id, r])
   )
 
   // Two bounded reads instead of every event: the volunteer's own, and the next few open ones.
@@ -89,18 +105,24 @@ export async function getVolunteerHome(now?: number): Promise<VolunteerHomeResul
   }
 
   const upcoming: Event[] = []
+  const pending: string[] = []
+  const rejected: string[] = []
   let hours = 0
   let eventsAttended = 0
   for (const event of mineResult.data ?? []) {
+    const signup = mine.get(event.id)
+    if (!signup) continue
     // The staff rule (docs/role-model.md): still signed up and marked attended, whatever the event's status.
-    if (mine.get(event.id)?.attendance_status === "attended") {
-      hours += (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / HOUR_MS
+    if (signup.status === "registered" && signup.attendance_status === "attended") {
+      hours += creditedHours({ ...signup, starts_at: event.starts_at, ends_at: event.ends_at })
       eventsAttended += 1
     }
-    if (event.status === "published" && deriveEventState(event, at).phase !== "ended") upcoming.push(event)
+    if (event.status !== "published" || deriveEventState(event, at).phase === "ended") continue
+    upcoming.push(event)
+    if (signup.status === "pending") pending.push(event.id)
+    if (signup.status === "rejected") rejected.push(event.id)
   }
 
-  // A cancelled signup can be taken up again, so that event is offered like any other.
   const discover = (openResult.data ?? [])
     .filter((event) => !mine.has(event.id) && deriveEventState(event, at).registration === "open")
     .slice(0, DISCOVER_FETCH)
@@ -110,9 +132,13 @@ export async function getVolunteerHome(now?: number): Promise<VolunteerHomeResul
     data: {
       volunteerStatus: volunteer?.status ?? null,
       upcoming,
+      pending,
+      rejected,
       discover,
       hours,
       eventsAttended,
+      avatarPath: volunteer?.avatar_path ?? null,
+      bio: volunteer?.bio ?? null,
     },
   }
 }

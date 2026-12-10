@@ -60,7 +60,7 @@ export class SupabaseVolunteerRepository implements VolunteerRepository {
 }
 
 // registration_count is a computed column, so it has to be asked for by name.
-const EVENT_COLUMNS = "*, registration_count"
+const EVENT_COLUMNS = "*, registration_count, pending_count"
 
 /** Events through Supabase. RLS decides which rows the signed-in user can read or change. */
 export class SupabaseEventRepository implements EventRepository {

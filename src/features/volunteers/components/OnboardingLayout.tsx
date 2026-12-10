@@ -3,51 +3,56 @@ import type { ReactNode } from "react"
 
 export interface OnboardingLayoutProps {
   children: ReactNode
+  /** The organization's line under the logo; Blueprint's own when unset. */
+  tagline?: string | null
+  /** The organization's one photo for the panel, shown desaturated; the built-in team photo when unset. */
+  imageUrl?: string | null
 }
 
 /**
- * The frozen design's split layout: a brand panel on the left (logo,
- * tagline, team photo, grain texture - assets pulled from the Figma file
- * itself via its MCP server, not redrawn), the active screen (wizard step
- * or status screen) on the right. Used for both the wizard and the
- * post-submit status screens, same as the Figma frames.
+ * The wizard's split layout: the same brand panel as the sign-in screens on
+ * the left (logo, tagline, team photo, grain texture), the active step on the
+ * right. Figma draws the panel identically on both pages, so its positions
+ * match AuthShell: the frame starts at y=-18, putting the logo at 86, the
+ * tagline at 159 and the photo at 282.
  *
  * The left panel is a fixed 670px (the frame's own width at its 1440px
- * canvas) rather than a percentage - Figma's intent is a constant-width
- * brand panel with the content side absorbing any extra window width, not
- * a panel that keeps growing on wide monitors.
+ * canvas): the content side absorbs any extra window width. The organisation
+ * can set the tagline and the photo (Settings > Organization); note 607:8687
+ * says the one image fills the panel's width and is shown black and white.
+ * Unset, both are the Blueprint ones the frames show.
  */
-export function OnboardingLayout({ children }: OnboardingLayoutProps) {
+export function OnboardingLayout({ children, tagline = null, imageUrl = null }: OnboardingLayoutProps) {
   return (
     <div className="flex h-screen w-full overflow-y-auto">
       <div className="relative hidden w-[670px] shrink-0 overflow-hidden bg-primary lg:block">
-        {/*
-          Photo occupies the bottom ~72% of the panel (300/1060 down from the top) - the top is
-          solid brand color behind the logo. The image itself is sized and positioned at Figma's
-          exact fixed pixel box (1014x761 at left:-164) rather than `fill`+`object-cover`, which
-          would instead crop based on the *container's* height - since the panel is a fixed 670px
-          width but the viewport height varies, that let the zoom level drift with window height.
-          Locking the box to Figma's own numbers keeps the crop/zoom identical at every height.
-        */}
-        <div className="absolute inset-x-0 bottom-0 top-[28.3%] overflow-hidden">
-          <div className="absolute left-[-164px] top-0 h-[761px] w-[1014px]">
-            <Image src="/onboarding/team-photo.png" alt="" fill sizes="1014px" className="object-cover" priority />
+        {imageUrl ? (
+          // The organisation's photo, full panel width, desaturated by the app. A storage URL, so a plain img.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={imageUrl} alt="" className="absolute top-[282px] left-0 h-[calc(100%-282px)] w-full object-cover object-top grayscale" />
+        ) : (
+          // Drawn at 1014x761 from x=-164; it stretches down on taller screens rather than leaving a strip.
+          <div className="absolute top-[282px] bottom-0 left-[-164px] min-h-[761px] w-[1014px]">
+            <Image src="/onboarding/team-photo.png" alt="" fill sizes="1014px" className="object-cover object-top" priority />
           </div>
-        </div>
-        {/* Fades the solid header color into the photo. */}
-        <div className="absolute inset-x-0 top-[28.3%] h-[41.3%] bg-gradient-to-b from-primary to-transparent" />
-        {/* A flat brand-color wash over the photo for legibility. */}
-        <div className="absolute inset-x-0 bottom-0 top-[41%] bg-primary opacity-40" />
-        {/* Grain texture, screen-blended over everything. */}
-        <div className="pointer-events-none absolute inset-0 mix-blend-color-dodge opacity-50">
-          <Image src="/onboarding/texture.jpg" alt="" fill sizes="670px" className="object-cover" />
-        </div>
-        <div className="absolute inset-0 flex flex-col p-14 text-primary-foreground">
-          <Image src="/onboarding/logo.png" alt="Blueprint" width={205} height={87} priority />
-          <p className="text-body-lg mt-4 max-w-xs">
-            Blueprint is a design team that builds bespoke tech for local and global nonprofits.
-          </p>
-        </div>
+        )}
+        {/* Fades the solid header colour into the photo. */}
+        <div className="absolute inset-x-0 top-[282px] h-[438px] bg-linear-to-b from-primary to-primary/0" />
+        {/* A flat brand-colour wash over the photo for legibility. */}
+        <div className="absolute inset-x-0 top-[416px] bottom-0 bg-primary opacity-40" />
+        {/* Grain texture, stretched over the whole panel and colour-dodged. */}
+        <div className="pointer-events-none absolute inset-0 bg-[url(/onboarding/texture.jpg)] bg-size-[100%_100%] opacity-50 mix-blend-color-dodge" />
+        <Image
+          src="/auth/blueprint-logo.png"
+          alt="Blueprint"
+          width={205}
+          height={47}
+          priority
+          className="absolute top-[86px] left-[59px] h-[47px] w-[205px]"
+        />
+        <p className="absolute top-[159px] left-[59px] max-w-[317px] text-body-lg text-primary-foreground">
+          {tagline ?? "Blueprint is a design team that builds bespoke tech for local and global nonprofits."}
+        </p>
       </div>
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </div>

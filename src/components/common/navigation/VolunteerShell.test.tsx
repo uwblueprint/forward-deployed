@@ -1,12 +1,8 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import {
-  DEFAULT_VOLUNTEER_NAV_ITEMS,
-  DEFAULT_VOLUNTEER_UTILITY_NAV_ITEMS,
-  VolunteerShell,
-} from "./VolunteerShell"
+import { VOLUNTEER_NAV, VolunteerShell } from "./VolunteerShell"
 
 const pathname = vi.hoisted(() => ({ current: "/dashboard" }))
 
@@ -19,31 +15,38 @@ describe("VolunteerShell", () => {
     pathname.current = "/dashboard"
   })
 
-  it("links to Dashboard, Events, My events, and Profile", () => {
+  it("links to Homepage and Events under Pages, with Settings pinned below", () => {
     render(
       <VolunteerShell>
         <p>Placeholder content</p>
       </VolunteerShell>
     )
 
-    const items = [...DEFAULT_VOLUNTEER_NAV_ITEMS, ...DEFAULT_VOLUNTEER_UTILITY_NAV_ITEMS]
+    const items = [...VOLUNTEER_NAV.items, ...VOLUNTEER_NAV.utility]
     expect(items.map(({ label, href }) => [label, href])).toEqual([
-      ["Dashboard", "/dashboard"],
+      ["Homepage", "/dashboard"],
       ["Events", "/events"],
-      ["My events", "/my-events"],
-      ["Profile", "/profile"],
+      ["Settings", "/profile"],
     ])
-    expect(screen.getByRole("navigation", { name: "Volunteer" })).toBeInTheDocument()
+    const nav = screen.getByRole("navigation", { name: "Volunteer" })
     for (const item of items) {
-      expect(screen.getByRole("link", { name: item.label })).toHaveAttribute("href", item.href)
+      expect(within(nav).getByRole("link", { name: item.label })).toHaveAttribute("href", item.href)
     }
+    expect(within(nav).getByRole("list", { name: "Pages" })).not.toContainElement(
+      within(nav).getByRole("link", { name: "Settings" })
+    )
     expect(screen.getByRole("main")).toHaveTextContent("Placeholder content")
   })
 
-  it("marks the current route link and titles the header with it", () => {
+  it("has no staff action", () => {
     render(<VolunteerShell>x</VolunteerShell>)
-    expect(screen.getByRole("banner")).toHaveTextContent("Dashboard")
-    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page")
+    expect(screen.queryByRole("link", { name: "Create Event" })).toBeNull()
+  })
+
+  it("marks the current route link and names the top bar 'Home' on the homepage", () => {
+    render(<VolunteerShell>x</VolunteerShell>)
+    expect(screen.getByRole("banner")).toHaveTextContent("Home")
+    expect(screen.getByRole("link", { name: "Homepage" })).toHaveAttribute("aria-current", "page")
     expect(screen.getByRole("link", { name: "Events" })).not.toHaveAttribute("aria-current")
   })
 
@@ -51,15 +54,16 @@ describe("VolunteerShell", () => {
     pathname.current = "/events/123"
     render(<VolunteerShell>x</VolunteerShell>)
     expect(screen.getByRole("link", { name: "Events" })).toHaveAttribute("aria-current", "page")
-    expect(screen.getByRole("link", { name: "My events" })).not.toHaveAttribute("aria-current")
+    expect(screen.getByRole("link", { name: "Homepage" })).not.toHaveAttribute("aria-current")
     expect(screen.getByRole("banner")).toHaveTextContent("Events")
   })
 
-  it("marks the Profile utility link active on /profile", () => {
+  it("marks the Settings utility link active on /profile", () => {
     pathname.current = "/profile"
     render(<VolunteerShell>x</VolunteerShell>)
-    expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page")
-    expect(screen.getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current")
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page")
+    expect(screen.getByRole("link", { name: "Homepage" })).not.toHaveAttribute("aria-current")
+    expect(screen.getByRole("banner")).toHaveTextContent("Settings")
   })
 
   it("renders the account slot in the sidebar footer", () => {
@@ -76,20 +80,20 @@ describe("VolunteerShell", () => {
     expect(sidebar).not.toHaveClass("invisible")
 
     await user.click(toggle)
-    expect(toggle).toHaveAttribute("aria-expanded", "false")
     expect(sidebar).toHaveClass("invisible", "w-0")
-    expect(sidebar).toHaveAttribute("data-collapsed", "false")
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false")
   })
 
-  it("opens the mobile drawer from the header's trailing menu button", async () => {
+  it("opens the mobile drawer from the top bar's trailing menu button", async () => {
     const user = userEvent.setup()
     render(<VolunteerShell>x</VolunteerShell>)
 
     const open = screen.getByRole("button", { name: "Open navigation" })
-    expect(open).toHaveClass("ml-auto")
+    // Figma page-header Mobile: title first, menu button at the end.
+    expect(screen.getByRole("banner").lastElementChild).toBe(open)
     await user.click(open)
     expect(open).toHaveAttribute("aria-expanded", "true")
     const drawer = await screen.findByRole("dialog")
-    expect(drawer).toHaveTextContent("My events")
+    expect(within(drawer).getByRole("link", { name: "Events" })).toBeInTheDocument()
   })
 })

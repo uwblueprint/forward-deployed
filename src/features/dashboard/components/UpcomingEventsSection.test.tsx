@@ -1,8 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
-import { formatEventDay } from "@/features/events"
-
 import { UpcomingEventsSection } from "./UpcomingEventsSection"
 import type { UpcomingEvent } from "../api/upcomingEvents"
 
@@ -15,6 +13,7 @@ function event(overrides: Partial<UpcomingEvent> = {}): UpcomingEvent {
     location: "Eastside Community Hub",
     capacity: 10,
     registration_count: 8,
+    cover_image_path: null,
     ...overrides,
   }
 }
@@ -38,10 +37,11 @@ describe("UpcomingEventsSection", () => {
 
     render(<UpcomingEventsSection events={[sameDay1, sameDay2, otherDay]} page={1} pageSize={5} totalCount={3} />)
 
-    const day1 = formatEventDay(sameDay1)
-    const day2 = formatEventDay(otherDay)
-    expect(screen.getAllByText(day1)).toHaveLength(1)
-    expect(screen.getAllByText(day2)).toHaveLength(1)
+    // Figma day headings: month and ordinal day, on the organization's clock.
+    expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      "February 1st",
+      "February 8th",
+    ])
     expect(screen.getByText("Morning Shift")).toBeInTheDocument()
     expect(screen.getByText("Afternoon Shift")).toBeInTheDocument()
     expect(screen.getByText("Next Week Event")).toBeInTheDocument()
@@ -58,6 +58,13 @@ describe("UpcomingEventsSection", () => {
       expect(screen.getByText("Page 1 of 3")).toBeInTheDocument()
       expect(screen.getByRole("button", { name: /Previous/ })).toBeDisabled()
       expect(screen.getByRole("link", { name: /Next/ })).toHaveAttribute("href", "/admin/dashboard?page=2")
+    })
+
+    it("links every page number and marks the current one", () => {
+      render(<UpcomingEventsSection events={[event()]} page={2} pageSize={1} totalCount={3} />)
+      expect(screen.getByRole("link", { name: "Page 1" })).toHaveAttribute("href", "/admin/dashboard?page=1")
+      expect(screen.getByRole("link", { name: "Page 3" })).toHaveAttribute("href", "/admin/dashboard?page=3")
+      expect(screen.getByRole("link", { name: "Page 2" })).toHaveAttribute("aria-current", "page")
     })
 
     it("disables Next on the last page", () => {

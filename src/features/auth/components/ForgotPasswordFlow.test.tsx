@@ -22,6 +22,10 @@ const SENT = {
   message: "If an account exists for that email, we've sent a code.",
 };
 
+function codeBoxes() {
+  return screen.getAllByRole("textbox", { name: /^Digit \d of 6$/ });
+}
+
 beforeEach(() => {
   requestPasswordResetAction.mockReset();
   verifyResetCodeAction.mockReset();
@@ -58,7 +62,8 @@ describe("ForgotPasswordFlow", () => {
     await goToCodeStep(user);
 
     expect(requestPasswordResetAction).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText("Code")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Code" })).toBeInTheDocument();
+    expect(codeBoxes()).toHaveLength(6);
     expect(
       screen.getByRole("button", { name: /^Resend in \d+s$/ }),
     ).toBeDisabled();
@@ -75,17 +80,19 @@ describe("ForgotPasswordFlow", () => {
 
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(
-      await screen.findByText("Enter a valid email address."),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Email")).toHaveAttribute(
-      "aria-invalid",
-      "true",
+    // Figma 585:3589: the label itself reads "Invalid Email"; the message is for screen readers.
+    const field = await screen.findByLabelText("Invalid Email");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("Enter a valid email address.");
+    expect(screen.getByText("Enter a valid email address.")).toHaveClass(
+      "sr-only",
     );
-    expect(screen.queryByLabelText("Code")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Code" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("keeps Continue disabled until a code is typed, digits only", async () => {
+  it("keeps Continue disabled until all six digits are typed, digits only", async () => {
     const user = userEvent.setup();
     render(<ForgotPasswordFlow />);
 
@@ -93,12 +100,62 @@ describe("ForgotPasswordFlow", () => {
 
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
 
-    await user.type(screen.getByLabelText("Code"), "12ab34");
+    await user.type(codeBoxes()[0], "12ab34");
 
-    expect(screen.getByLabelText("Code")).toHaveValue("1234");
+    expect(codeBoxes().map((box) => (box as HTMLInputElement).value)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "",
+      "",
+    ]);
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+
+    await user.keyboard("56");
+
     expect(
       screen.getByRole("button", { name: "Continue" }),
     ).not.toBeDisabled();
+  });
+
+  it("spreads a pasted code across the boxes and submits it as one value", async () => {
+    verifyResetCodeAction.mockResolvedValue({ status: "success" });
+
+    const user = userEvent.setup();
+    render(<ForgotPasswordFlow />);
+
+    await goToCodeStep(user);
+    await user.click(codeBoxes()[2]);
+    await user.paste("123 456");
+
+    expect(codeBoxes().map((box) => (box as HTMLInputElement).value)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    const formData = verifyResetCodeAction.mock.calls[0][1] as FormData;
+    expect(formData.get("code")).toBe("123456");
+    expect(formData.get("email")).toBe("person@example.com");
+  });
+
+  it("moves back a box on Backspace from an empty box", async () => {
+    const user = userEvent.setup();
+    render(<ForgotPasswordFlow />);
+
+    await goToCodeStep(user);
+    await user.type(codeBoxes()[0], "12");
+    await user.keyboard("{Backspace}");
+
+    expect(codeBoxes()[1]).toHaveFocus();
+    expect((codeBoxes()[1] as HTMLInputElement).value).toBe("");
+    expect((codeBoxes()[0] as HTMLInputElement).value).toBe("1");
   });
 
   it("shows a code error without advancing", async () => {
@@ -111,12 +168,15 @@ describe("ForgotPasswordFlow", () => {
     render(<ForgotPasswordFlow />);
 
     await goToCodeStep(user);
-    await user.type(screen.getByLabelText("Code"), "000000");
+    await user.type(codeBoxes()[0], "000000");
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(
       await screen.findByText("That code is incorrect or has expired."),
     ).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Code" })).toHaveAccessibleDescription(
+      "That code is incorrect or has expired.",
+    );
     expect(
       screen.queryByText("Enter your new password."),
     ).not.toBeInTheDocument();
@@ -129,7 +189,7 @@ describe("ForgotPasswordFlow", () => {
     render(<ForgotPasswordFlow />);
 
     await goToCodeStep(user);
-    await user.type(screen.getByLabelText("Code"), "123456");
+    await user.type(codeBoxes()[0], "123456");
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(
@@ -137,6 +197,33 @@ describe("ForgotPasswordFlow", () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
     expect(screen.getByLabelText("Verify Password")).toBeInTheDocument();
+    // Figma 585:3892: an empty top bar and a "Continue" button.
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  it("offers a way to start over when the reset session has expired", async () => {
+    verifyResetCodeAction.mockResolvedValue({ status: "success" });
+    updatePasswordAction.mockResolvedValue({
+      status: "error",
+      message: "Your reset session has expired. Start over.",
+    });
+
+    const user = userEvent.setup();
+    render(<ForgotPasswordFlow />);
+
+    await goToCodeStep(user);
+    await user.type(codeBoxes()[0], "123456");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByText("Enter your new password.");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await screen.findByText("Your reset session has expired. Start over.");
+    await user.click(screen.getByRole("button", { name: "Start over" }));
+
+    expect(
+      screen.getByText("Enter your email to reset your password."),
+    ).toBeInTheDocument();
   });
 
   it("returns to the email step when Back is clicked on the code step", async () => {
@@ -149,7 +236,9 @@ describe("ForgotPasswordFlow", () => {
     expect(
       screen.getByText("Enter your email to reset your password."),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Code")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Code" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveValue("");
   });
 
