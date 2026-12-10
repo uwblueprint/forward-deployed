@@ -9,7 +9,11 @@ import { buttonVariants } from "@/components/ui/button"
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import type { VolunteerWithUser } from "@/lib/adapters"
 
-import { getVolunteerDetailsAction } from "../api/actions"
+import {
+  addVolunteerApplicationNoteAction,
+  deleteVolunteerApplicationNoteAction,
+  getVolunteerDetailsAction,
+} from "../api/actions"
 import type { VolunteerDetails, VolunteerDetailsResult } from "../api/volunteerDetails"
 import { VolunteerProfileContent } from "./VolunteerProfileContent"
 
@@ -18,6 +22,8 @@ export type VolunteerProfileFlyoutProps = {
   volunteerId: string | null
   /** Their row from the list, shown at once while the rest loads. */
   preview?: VolunteerWithUser
+  /** Their Last Active from the list (null for never), shown while the rest loads. */
+  previewLastActive?: string | null
   onClose: () => void
 }
 
@@ -27,7 +33,7 @@ type Loaded = { id: string; result: VolunteerDetailsResult<VolunteerDetails> | "
  * Figma "Volunteer Directory / Profile" flyout: the profile over the
  * directory, with an expand button to the full page and a close button.
  */
-export function VolunteerProfileFlyout({ volunteerId, preview, onClose }: VolunteerProfileFlyoutProps) {
+export function VolunteerProfileFlyout({ volunteerId, preview, previewLastActive, onClose }: VolunteerProfileFlyoutProps) {
   // Keep showing the last volunteer while the flyout animates closed.
   const [shownId, setShownId] = useState(volunteerId)
   if (volunteerId !== null && volunteerId !== shownId) setShownId(volunteerId)
@@ -53,6 +59,7 @@ export function VolunteerProfileFlyout({ volunteerId, preview, onClose }: Volunt
   const volunteer = details?.volunteer ?? fromList
   const user = details ? details.user : (fromList?.user ?? null)
 
+  const application = details?.latestApplication
   let body
   if (volunteer) {
     body = (
@@ -61,6 +68,18 @@ export function VolunteerProfileFlyout({ volunteerId, preview, onClose }: Volunt
         user={user}
         application={details ? details.latestApplication : failed ? null : undefined}
         applicationError={failed ? "Couldn't load the application. Close this and try again." : null}
+        lastActive={details ? details.lastActive : fromList ? previewLastActive : undefined}
+        hours={details?.hours}
+        signedWaivers={details?.signedWaivers}
+        notes={
+          details?.canManageNotes && application
+            ? {
+                entries: details.notes,
+                onAdd: (body) => addVolunteerApplicationNoteAction(application.id, body),
+                onDelete: deleteVolunteerApplicationNoteAction,
+              }
+            : undefined
+        }
       />
     )
   } else if (failed) {

@@ -7,6 +7,7 @@ import {
   labelAnswers,
   questionSnapshot,
   responsesObject,
+  withQuestionDescriptions,
   type ApplicationAnswer,
 } from "@/lib/applicationAnswers"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
@@ -14,6 +15,9 @@ import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { isStaffRole } from "@/lib/roles"
+
+import { readSignedWaivers, resumeFileOf, type ResumeFile, type SignedWaiverDocument } from "./applicantDocuments"
+import { readNoteThread, type ApplicationNoteEntry } from "./applicationNoteEntries"
 
 type ApplicationStatus = Enums<"volunteer_status">
 type Person = Pick<Tables<"users">, "first_name" | "last_name" | "email">
@@ -64,10 +68,16 @@ export interface ApplicationReview {
   answers: ApplicationAnswer[]
   /** A resume was submitted with this application. Open it at the application's /resume address. */
   hasResume: boolean
+  /** The resume's own name and size, when the applicant's browser sent them. */
+  resumeFile: ResumeFile | null
+  /** Waivers the volunteer has signed, newest first. */
+  signedWaivers: SignedWaiverDocument[]
   /** The caller can read and write internal notes (admins only, never on their own application). */
   canManageNote: boolean
-  /** Always null for managers. */
+  /** The old single note (application_notes), which a decision's note replaces. Always null for managers. */
   note: string | null
+  /** The internal notes thread, newest first, the old note among them. Empty for managers. */
+  notes: ApplicationNoteEntry[]
   volunteer: VolunteerWithUser
   /** The volunteer's other applications, newest first. */
   otherApplications: PastApplication[]
@@ -76,7 +86,7 @@ export interface ApplicationReview {
 const PAGE_SIZE = 1000
 
 const REVIEW_COLUMNS =
-  "id, status, submitted_at, reviewed_at, applicant_message, questions, responses, resume_path, volunteer_id, reviewer:users!applications_reviewed_by_fkey(first_name, last_name), volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))"
+  "id, status, submitted_at, reviewed_at, applicant_message, questions, responses, resume_path, resume_file_name, resume_file_size, volunteer_id, reviewer:users!applications_reviewed_by_fkey(first_name, last_name), volunteer:volunteers(*, user:users(first_name, last_name, email), availability:volunteer_availability(weekday, shift))"
 
 // Same order as private.sync_volunteer_status: latest by submitted_at, then id.
 function newestFirst<T extends { submitted_at: string; id: string }>(a: T, b: T) {
@@ -190,7 +200,7 @@ export async function getApplicationReview(
   const snapshot = questionSnapshot(application.questions)
   const answeredIds = answeredQuestionIds(responses)
 
-  const [siblings, questions, note] = await Promise.all([
+  const [siblings, questions, waivers, thread] = await Promise.all([
     supabase
       .from("applications")
       .select("id, status, submitted_at, applicant_message")
@@ -207,13 +217,24 @@ export async function getApplicationReview(
           .eq("entity_type", "application")
           .order("position")
           .order("id"),
-    canManageNote
-      ? supabase.from("application_notes").select("internal_note").eq("application_id", application.id).maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
+    readSignedWaivers(supabase, application.volunteer_id),
+    canManageNote ? readNoteThread(supabase, application.id, userId) : Promise.resolve({ ok: true as const, data: [] }),
   ])
 
-  const failed = siblings.error ?? questions.error ?? note.error
+  const failed = siblings.error ?? questions.error
   if (failed) return { ok: false, error: backendError("crm/applicationReview", failed) }
+  if (!waivers.ok) return waivers
+  if (!thread.ok) return thread
+
+  // The snapshot keeps the questions as asked but not their helper text, so
+  // that comes from the questions as they are now.
+  const answers = labelAnswers(questions.data ?? [], responses)
+  const questionIds = answers.map((answer) => answer.questionId)
+  const descriptions =
+    questionIds.length > 0
+      ? await supabase.from("custom_fields").select("id, description").in("id", questionIds)
+      : { data: [], error: null }
+  if (descriptions.error) return { ok: false, error: backendError("crm/applicationReview", descriptions.error) }
 
   const ordered = [...(siblings.data ?? [])].sort(newestFirst)
   const latestId = ordered[0]?.id ?? application.id
@@ -230,10 +251,14 @@ export async function getApplicationReview(
       isOwn,
       isLatest: latestId === application.id,
       latestApplicationId: latestId === application.id ? null : latestId,
-      answers: labelAnswers(questions.data ?? [], responses),
+      answers: withQuestionDescriptions(answers, descriptions.data ?? []),
       hasResume: Boolean(application.resume_path),
+      resumeFile: application.resume_path ? resumeFileOf(application) : null,
+      signedWaivers: waivers.data,
       canManageNote,
-      note: note.data?.internal_note ?? null,
+      // The single note from before the thread, which a decision's "Internal note" still replaces.
+      note: thread.data.find((entry) => entry.legacy)?.body ?? null,
+      notes: thread.data,
       volunteer: application.volunteer,
       otherApplications: ordered
         .filter((a) => a.id !== application.id)

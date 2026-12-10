@@ -2,13 +2,13 @@
 
 import type { ReactNode } from "react"
 
+import { ApplicantDocuments, type ApplicantSignedWaiver, type NoteThreadProps } from "@/components/common/applicant"
 import { AvailabilityGrid } from "@/components/common/availability-grid"
 import {
   DetailList,
   DetailRow,
   DetailSection,
   DetailSections,
-  DocumentLink,
   InitialsAvatar,
   TagList,
   VolunteerStatusChip,
@@ -16,7 +16,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { VolunteerAvailabilitySlot } from "@/lib/adapters"
-import { fullName } from "@/lib/format"
+import { formatCalendarDate, formatDate, fullName } from "@/lib/format"
 import type { Tables } from "@/lib/supabase/database.types"
 import { cn } from "@/lib/utils"
 
@@ -24,7 +24,7 @@ import type { VolunteerLatestApplication as LatestApplication } from "../api/vol
 import { VolunteerLatestApplication } from "./VolunteerLatestApplication"
 
 export type VolunteerProfileContentProps = {
-  volunteer: Pick<Tables<"volunteers">, "phone" | "location" | "status" | "skills"> & {
+  volunteer: Pick<Tables<"volunteers">, "id" | "phone" | "location" | "status" | "skills" | "date_of_birth"> & {
     availability: VolunteerAvailabilitySlot[]
   }
   user: Pick<Tables<"users">, "first_name" | "last_name" | "email"> | null
@@ -32,13 +32,21 @@ export type VolunteerProfileContentProps = {
   application: LatestApplication | null | undefined
   /** Set when the application couldn't be loaded. */
   applicationError?: string | null
+  /** The start of the latest event they attended: null for never, undefined while it loads. */
+  lastActive?: string | null
+  /** Total credited hours (src/lib/hours.ts); undefined while they load. */
+  hours?: number
+  /** Their signed waivers, newest first; undefined while they load. */
+  signedWaivers?: ApplicantSignedWaiver[]
+  /** The latest application's internal notes; left out when the viewer can't see them. */
+  notes?: Omit<NoteThreadProps, "className">
   /** The name is the page title on the full page, a section heading in the flyout. */
   headingLevel?: 1 | 2
   /** Buttons beside the name, e.g. Rename and Edit. */
   actions?: ReactNode
   /** Replaces the name row, e.g. with a rename form. */
   header?: ReactNode
-  /** More Basic Information rows, after Status. */
+  /** More Basic Information rows, at the end. */
   moreBasicRows?: ReactNode
   /** More sections at the end of the Profile tab. */
   moreSections?: ReactNode
@@ -46,17 +54,33 @@ export type VolunteerProfileContentProps = {
   profileOverride?: ReactNode
 }
 
+const hoursFormat = new Intl.NumberFormat("en-CA", { maximumFractionDigits: 1 })
+
+function hoursText(hours: number): string {
+  const text = hoursFormat.format(hours)
+  return `${text} ${text === "1" ? "hour" : "hours"}`
+}
+
+/** Shown in a row while its value loads. */
+function Loading() {
+  return <Skeleton className="h-4 w-24" />
+}
+
 /**
  * One volunteer, as Figma "Volunteer Directory / Profile" draws it in the
  * flyout and on the full page: the name, then a Profile tab (basic
  * information, skills, documents, availability) and an Application tab (the
- * latest application's answers). "Last Active" is left out: nothing records it.
+ * latest application's answers and, for admins, its internal notes).
  */
 export function VolunteerProfileContent({
   volunteer,
   user,
   application,
   applicationError = null,
+  lastActive,
+  hours,
+  signedWaivers,
+  notes,
   headingLevel = 2,
   actions,
   header,
@@ -66,6 +90,8 @@ export function VolunteerProfileContent({
 }: VolunteerProfileContentProps) {
   const name = fullName(user) || "Unnamed volunteer"
   const Heading = headingLevel === 1 ? "h1" : "h2"
+  // Last Active, hours and documents arrive with the application.
+  const loading = !applicationError && application === undefined
 
   return (
     <div className="flex flex-col gap-4">
@@ -98,8 +124,21 @@ export function VolunteerProfileContent({
                     <DetailRow label="Email">{user?.email}</DetailRow>
                     <DetailRow label="Phone">{volunteer.phone}</DetailRow>
                     <DetailRow label="Location">{volunteer.location}</DetailRow>
+                    <DetailRow label="Last Active">
+                      {lastActive === undefined
+                        ? loading && <Loading />
+                        : lastActive === null
+                          ? "Never"
+                          : formatDate(lastActive)}
+                    </DetailRow>
                     <DetailRow label="Status">
                       <VolunteerStatusChip status={volunteer.status} />
+                    </DetailRow>
+                    <DetailRow label="Date of birth">
+                      {formatCalendarDate(volunteer.date_of_birth)}
+                    </DetailRow>
+                    <DetailRow label="Total hours">
+                      {hours === undefined ? loading && <Loading /> : hoursText(hours)}
                     </DetailRow>
                     {moreBasicRows}
                   </DetailList>
@@ -110,18 +149,18 @@ export function VolunteerProfileContent({
                 </DetailSection>
 
                 <DetailSection title="Documents">
-                  <div className="flex flex-col gap-2">
-                    <h3 className="text-body-sm text-muted-foreground">Resume</h3>
-                    {applicationError ? (
-                      <p className="text-body-sm text-muted-foreground">Couldn&apos;t load documents.</p>
-                    ) : application === undefined ? (
-                      <Skeleton className="h-12 w-full max-w-61" />
-                    ) : application?.hasResume ? (
-                      <DocumentLink href={`/admin/applications/${application.id}/resume`} name="View resume" detail="PDF" />
-                    ) : (
-                      <p className="text-body-sm text-muted-foreground">No resume yet.</p>
-                    )}
-                  </div>
+                  <ApplicantDocuments
+                    error={applicationError ? "Couldn't load documents." : null}
+                    resume={
+                      application === undefined
+                        ? undefined
+                        : application?.hasResume
+                          ? { href: `/admin/applications/${application.id}/resume`, file: application.resumeFile }
+                          : null
+                    }
+                    waivers={signedWaivers}
+                    waiverHref={(waiver) => `/admin/volunteers/${volunteer.id}/waivers/${waiver.id}`}
+                  />
                 </DetailSection>
               </div>
 
@@ -135,7 +174,7 @@ export function VolunteerProfileContent({
         </TabsContent>
 
         <TabsContent value="application">
-          <VolunteerLatestApplication application={application} error={applicationError} />
+          <VolunteerLatestApplication application={application} error={applicationError} notes={notes} />
         </TabsContent>
       </Tabs>
     </div>

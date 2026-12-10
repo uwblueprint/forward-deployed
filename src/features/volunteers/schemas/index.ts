@@ -40,3 +40,17 @@ export type {
   VolunteerOnboardingStepTwo,
   VolunteerProfileUpdate,
 } from "./volunteerSchema"
+export {
+  AVATAR_MAX_BYTES,
+  AVATAR_TYPES,
+  BIO_MAX_LENGTH,
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  DELETE_ACCOUNT_CONFIRMATION,
+  avatarFileProblem,
+  avatarFileSchema,
+  bioSchema,
+  deleteAccountConfirmationSchema,
+  notificationPreferencesSchema,
+  readNotificationPreferences,
+} from "./volunteerSettingsSchema"
+export type { NotificationPreferences } from "./volunteerSettingsSchema"

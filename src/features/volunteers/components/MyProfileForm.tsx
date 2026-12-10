@@ -1,9 +1,9 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { UserIcon } from "lucide-react"
+import { LockIcon, MailIcon, UserIcon } from "lucide-react"
 import { z } from "zod"
 
 import { AvailabilityGrid } from "@/components/common/availability-grid"
@@ -12,12 +12,30 @@ import { DialogClose, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
+import { createBrowserSupabaseClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 
-import { updateMyOnboardingDetailsAction, updateUserNameAction } from "../api/actions"
+import {
+  prepareAvatarUploadAction,
+  setMyAvatarAction,
+  updateMyBioAction,
+  updateMyNotificationPreferencesAction,
+  updateMyOnboardingDetailsAction,
+  updateUserNameAction,
+} from "../api/actions"
 import type { MyProfile } from "../api/myProfile"
 import { availabilitySchema, personalDetailsSchema, userNameSchema } from "../schemas/volunteerSchema"
+import {
+  BIO_MAX_LENGTH,
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  bioSchema,
+  type NotificationPreferences,
+} from "../schemas/volunteerSettingsSchema"
+import { AccountSettings } from "./AccountSettings"
+import { AvatarUpload } from "./AvatarUpload"
+import { NotificationSettings } from "./NotificationSettings"
 
 type FieldErrors = Partial<Record<string, string[]>>
 
@@ -41,8 +59,35 @@ function sameDetails(a: Details, b: Details | null) {
   )
 }
 
+/** The errors with the avatar's set to `message`, or taken away. */
+function withAvatarError(errors: FieldErrors, message: string | null = null): FieldErrors {
+  const next = { ...errors }
+  delete next.avatar
+  return message ? { ...next, avatar: [message] } : next
+}
+
+function sameNotifications(a: NotificationPreferences, b: NotificationPreferences) {
+  return a.email === b.email && a.text === b.text
+}
+
 const SESSION_EXPIRED = "Your session has expired. Sign in again to save."
 const SAVE_FAILED = "Couldn't save your profile. Try again."
+
+/** Fields on the Personal information tab, so a problem there brings that tab back into view. */
+const PERSONAL_FIELDS = ["firstName", "lastName", "phone", "location", "availability", "bio", "avatar"]
+
+type SettingsTab = "personal" | "notifications" | "account"
+
+/** A new photo picked (with its preview), the photo taken away, or no change. */
+type AvatarDraft = { file: File; preview: string } | "remove" | null
+
+/** What the volunteer profile keeps beyond the details: none of it exists before onboarding. */
+export interface MyProfileSettings {
+  /** The saved avatar's public address. */
+  avatarSrc: string | null
+  bio: string | null
+  notifications: NotificationPreferences
+}
 
 export interface MyProfileFormProps {
   profile: MyProfile
@@ -53,29 +98,57 @@ export interface MyProfileFormProps {
   variant?: "page" | "modal"
   /** Where "Contact support" writes to. Without one the link isn't shown: there is nobody to write to. */
   contactEmail?: string | null
+  /** The avatar, bio and notification switches. Null (or left out) before onboarding: there is no profile to keep them on. */
+  settings?: MyProfileSettings | null
+  /** Whether the Account tab offers "Delete account": volunteers yes, admins and managers no. */
+  canDeleteAccount?: boolean
 }
 
 /**
  * Figma Settings: a rail of setting tabs beside the open tab, then Cancel and
- * Save changes. Only "Personal information" is built (name, email, phone,
- * location and our weekly availability); "Email notifications" and "Account"
- * need preferences and account deletion the backend doesn't have yet.
+ * Save changes, which saves every tab's changes. "Personal information" holds
+ * name, email, phone, location, a one-line bio, the avatar and our weekly
+ * availability; "Email notifications" the reminder switches; "Account" the
+ * "Delete account" button, which acts on its own (behind a confirmation).
  */
-export function MyProfileForm({ profile, variant = "page", contactEmail = null }: MyProfileFormProps) {
+export function MyProfileForm({
+  profile,
+  variant = "page",
+  contactEmail = null,
+  settings = null,
+  canDeleteAccount = false,
+}: MyProfileFormProps) {
   const router = useRouter()
+  const [tab, setTab] = useState<SettingsTab>("personal")
   const [name, setName] = useState({ firstName: profile.firstName, lastName: profile.lastName })
   const [details, setDetails] = useState(profile.details)
+  const [bio, setBio] = useState(settings?.bio ?? "")
+  const [notifications, setNotifications] = useState(settings?.notifications ?? DEFAULT_NOTIFICATION_PREFERENCES)
+  const [avatarSrc, setAvatarSrc] = useState(settings?.avatarSrc ?? null)
+  const [avatarDraft, setAvatarDraft] = useState<AvatarDraft>(null)
   // What the server last had, so a save only sends the part that changed.
-  const [stored, setStored] = useState({ name, details })
+  const [stored, setStored] = useState({ name, details, bio, notifications })
   const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [status, setStatus] = useState("")
   const [saving, setSaving] = useState(false)
   // A ref, not the saving state: two quick submits both run before a re-render.
   const inFlight = useRef(false)
+  // Every preview made for a picked photo, released when the form goes away.
+  const previews = useRef<string[]>([])
+
+  useEffect(() => {
+    const made = previews.current
+    return () => made.forEach((url) => URL.revokeObjectURL(url))
+  }, [])
 
   const nameChanged = !sameName(name, stored.name)
   const detailsChanged = details !== null && !sameDetails(details, stored.details)
+  const bioChanged = settings !== null && bio.trim() !== stored.bio.trim()
+  const notificationsChanged = settings !== null && !sameNotifications(notifications, stored.notifications)
+  const avatarChanged = settings !== null && avatarDraft !== null
+  const changed = nameChanged || detailsChanged || bioChanged || notificationsChanged || avatarChanged
+  const shownAvatar = avatarDraft === "remove" ? null : (avatarDraft?.preview ?? avatarSrc)
   const Heading = variant === "modal" ? "h3" : "h2"
 
   function editName(patch: Partial<typeof name>) {
@@ -88,9 +161,33 @@ export function MyProfileForm({ profile, variant = "page", contactEmail = null }
     setStatus("")
   }
 
+  function editBio(value: string) {
+    setBio(value)
+    setStatus("")
+  }
+
+  function editNotifications(value: NotificationPreferences) {
+    setNotifications(value)
+    setStatus("")
+  }
+
+  function pickAvatar(draft: AvatarDraft) {
+    setAvatarDraft(draft)
+    setErrors((current) => withAvatarError(current))
+    setStatus("")
+  }
+
+  function showErrors(next: FieldErrors) {
+    setErrors(next)
+    if (PERSONAL_FIELDS.some((field) => next[field])) setTab("personal")
+  }
+
   function reset() {
     setName(stored.name)
     setDetails(stored.details)
+    setBio(stored.bio)
+    setNotifications(stored.notifications)
+    setAvatarDraft(null)
     setErrors({})
     setFormError(null)
     setStatus("")
@@ -116,7 +213,7 @@ export function MyProfileForm({ profile, variant = "page", contactEmail = null }
 
     // Each part is checked and sent only if it changed: fixing a typo in a name
     // never rewrites availability, and old details can't block a rename.
-    if (!nameChanged && !detailsChanged) {
+    if (!changed) {
       setErrors({})
       setStatus("No changes to save.")
       return
@@ -124,10 +221,12 @@ export function MyProfileForm({ profile, variant = "page", contactEmail = null }
 
     const parsedName = nameChanged ? userNameSchema.safeParse(name) : null
     const parsedDetails = detailsChanged ? detailsSchema.safeParse(details) : null
-    if (parsedName?.success === false || parsedDetails?.success === false) {
-      setErrors({
+    const parsedBio = bioChanged ? bioSchema.safeParse(bio) : null
+    if (parsedName?.success === false || parsedDetails?.success === false || parsedBio?.success === false) {
+      showErrors({
         ...(parsedName?.success === false ? z.flattenError(parsedName.error).fieldErrors : {}),
         ...(parsedDetails?.success === false ? z.flattenError(parsedDetails.error).fieldErrors : {}),
+        ...(parsedBio?.success === false ? { bio: parsedBio.error.issues.map((issue) => issue.message) } : {}),
       })
       return
     }
@@ -164,10 +263,31 @@ export function MyProfileForm({ profile, variant = "page", contactEmail = null }
           setStored((current) => ({ ...current, details: parsedDetails.data }))
         } else note("phone, location and availability", result?.error ?? { type: "backend" })
       }
+      if (parsedBio?.success) {
+        const result = await updateMyBioAction(parsedBio.data).catch(() => null)
+        if (result?.ok) {
+          savedAny = true
+          const saved = result.data.bio ?? ""
+          setBio(saved)
+          setStored((current) => ({ ...current, bio: saved }))
+        } else note("bio", result?.error ?? { type: "backend" })
+      }
+      if (avatarChanged) {
+        const error = await saveAvatar(avatarDraft)
+        if (error) note("avatar", error)
+        else savedAny = true
+      }
+      if (notificationsChanged) {
+        const result = await updateMyNotificationPreferencesAction(notifications).catch(() => null)
+        if (result?.ok) {
+          savedAny = true
+          setStored((current) => ({ ...current, notifications: result.data }))
+        } else note("notification settings", result?.error ?? { type: "backend" })
+      }
 
-      setErrors(fieldErrors)
+      showErrors(fieldErrors)
       const complete = failed.length === 0 && Object.keys(fieldErrors).length === 0
-      if (complete) toast.success("Changes saved", { description: "Your personal information is up to date." })
+      if (complete) toast.success("Changes saved", { description: "Your settings are up to date." })
       else if (sessionExpired) setFormError(SESSION_EXPIRED)
       else if (failed.length > 0) {
         setFormError(
@@ -182,32 +302,80 @@ export function MyProfileForm({ profile, variant = "page", contactEmail = null }
     }
   }
 
+  /**
+   * Sends a picked photo (straight to storage, through a one-time upload the
+   * server signs) and makes it the avatar, or takes the avatar away. Returns
+   * the error, or null once saved.
+   */
+  async function saveAvatar(draft: AvatarDraft): Promise<{ type: string; fieldErrors?: FieldErrors } | null> {
+    if (draft === null) return null
+    const fallback = { type: "backend" }
+    if (draft === "remove") {
+      const result = await setMyAvatarAction(null).catch(() => null)
+      if (!result?.ok) return result?.error ?? fallback
+      setAvatarSrc(null)
+      setAvatarDraft(null)
+      return null
+    }
+
+    const { file, preview } = draft
+    const slot = await prepareAvatarUploadAction({ type: file.type, size: file.size }).catch(() => null)
+    if (!slot?.ok) return slot?.error ?? fallback
+    const storage = createBrowserSupabaseClient().storage.from("avatars")
+    const upload = await storage
+      .uploadToSignedUrl(slot.data.path, slot.data.token, file, { contentType: file.type })
+      .catch(() => ({ error: true }))
+    if (upload.error) return fallback
+    const result = await setMyAvatarAction(slot.data.path).catch(() => null)
+    if (!result?.ok) {
+      // Nothing points at it: best effort, so it doesn't linger.
+      await storage.remove([slot.data.path]).catch(() => null)
+      return result?.error ?? fallback
+    }
+    setAvatarSrc(preview)
+    setAvatarDraft(null)
+    return null
+  }
+
+  const onboardingNote = (what: string) => (
+    <p className="rounded-lg border bg-muted px-4 py-3 text-body-sm">
+      {what} when you{" "}
+      <Link href="/volunteers/onboarding" className="font-medium text-brand underline underline-offset-4">
+        finish your volunteer application
+      </Link>
+      .
+    </p>
+  )
+
+  const tabTrigger = "rounded-md after:hidden data-active:bg-selected data-active:text-brand"
+
   const tabs = (
-    // Figma's rail also has "Email notifications" and "Account"; they come back with their backend.
-    <Tabs defaultValue="personal" orientation="vertical" className="min-h-full gap-0 max-md:flex-col">
+    <Tabs
+      value={tab}
+      onValueChange={(value) => setTab(value as SettingsTab)}
+      orientation="vertical"
+      className="min-h-full gap-0 max-md:flex-col"
+    >
       <div className="border-border bg-muted p-2 max-md:border-b md:w-72 md:shrink-0 md:border-r">
         <TabsList variant="line" aria-label="Settings sections" className="w-full items-stretch p-0">
-          <TabsTrigger
-            value="personal"
-            className="rounded-md after:hidden data-active:bg-selected data-active:text-brand"
-          >
+          <TabsTrigger value="personal" className={tabTrigger}>
             <UserIcon aria-hidden />
             Personal information
+          </TabsTrigger>
+          <TabsTrigger value="notifications" className={tabTrigger}>
+            <MailIcon aria-hidden />
+            Email notifications
+          </TabsTrigger>
+          <TabsTrigger value="account" className={tabTrigger}>
+            <LockIcon aria-hidden />
+            Account
           </TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="personal" className="flex min-w-0 flex-col gap-6 p-4 sm:p-6">
         <Heading className="text-header-sm">Personal information</Heading>
 
-        {details === null && (
-          <p className="rounded-lg border bg-muted px-4 py-3 text-body-sm">
-            Phone, location and availability are added when you{" "}
-            <Link href="/volunteers/onboarding" className="font-medium text-brand underline underline-offset-4">
-              finish your volunteer application
-            </Link>
-            .
-          </p>
-        )}
+        {details === null && onboardingNote("Phone, location, availability, a bio and an avatar are added")}
 
         <div className="flex flex-col gap-5">
           <Row label="Full name" labelId="fullName-label">
@@ -297,7 +465,52 @@ export function MyProfileForm({ profile, variant = "page", contactEmail = null }
               </Row>
             </>
           )}
+          {/* Not in Figma's Settings: the Impact card's "one-liner description" (Figma comment), edited here. */}
+          {settings && (
+            <Row
+              label="Bio"
+              htmlFor="bio"
+              help={<span id="bio-help">One line about you, shown on your home page.</span>}
+            >
+              <Textarea
+                id="bio"
+                rows={2}
+                value={bio}
+                maxLength={BIO_MAX_LENGTH}
+                className="min-h-16"
+                onChange={(event) => editBio(event.target.value)}
+                {...invalid("bio")}
+                aria-describedby={errors.bio ? "bio-help bio-count bio-error" : "bio-help bio-count"}
+              />
+              <p id="bio-count" className="self-end text-caption-md text-muted-foreground">
+                {bio.length}/{BIO_MAX_LENGTH}
+              </p>
+              {fieldError("bio")}
+            </Row>
+          )}
         </div>
+
+        {settings && (
+          <div className="border-t border-border pt-5">
+            <Row label="Avatar" labelId="avatar-label">
+              <div role="group" aria-labelledby="avatar-label">
+                <AvatarUpload
+                  name={`${name.firstName} ${name.lastName}`}
+                  src={shownAvatar}
+                  disabled={saving}
+                  error={errors.avatar?.[0]}
+                  onError={(message) => setErrors((current) => withAvatarError(current, message))}
+                  onSelect={(file) => {
+                    const preview = URL.createObjectURL(file)
+                    previews.current.push(preview)
+                    pickAvatar({ file, preview })
+                  }}
+                  onRemove={() => pickAvatar(avatarSrc ? "remove" : null)}
+                />
+              </div>
+            </Row>
+          </div>
+        )}
 
         {/* Not in Figma's Settings; ours since onboarding, kept below a rule like Figma's avatar row. */}
         {details && (
@@ -312,6 +525,18 @@ export function MyProfileForm({ profile, variant = "page", contactEmail = null }
             </fieldset>
           </div>
         )}
+      </TabsContent>
+      <TabsContent value="notifications" className="flex min-w-0 flex-col gap-6 p-4 sm:p-6">
+        <Heading className="text-header-sm">Email notifications</Heading>
+        {settings ? (
+          <NotificationSettings value={notifications} onChange={editNotifications} disabled={saving} />
+        ) : (
+          onboardingNote("Reminder settings are added")
+        )}
+      </TabsContent>
+      <TabsContent value="account" className="flex min-w-0 flex-col gap-6 p-4 sm:p-6">
+        <Heading className="text-header-sm">Account</Heading>
+        <AccountSettings canDeleteAccount={canDeleteAccount} />
       </TabsContent>
     </Tabs>
   )
@@ -335,7 +560,7 @@ export function MyProfileForm({ profile, variant = "page", contactEmail = null }
         <Button
           type="button"
           variant="outline"
-          disabled={saving || (!nameChanged && !detailsChanged)}
+          disabled={saving || !changed}
           onClick={reset}
         >
           Cancel
@@ -349,7 +574,7 @@ export function MyProfileForm({ profile, variant = "page", contactEmail = null }
 
   return (
     <form
-      aria-label="Personal information"
+      aria-label="Settings"
       noValidate
       className={cn(
         "flex flex-col",

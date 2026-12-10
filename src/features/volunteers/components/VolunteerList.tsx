@@ -13,6 +13,7 @@ import type { VolunteerWithUser } from "@/lib/adapters"
 import { downloadCsv } from "@/lib/download"
 import { formatTableDate, fullName } from "@/lib/format"
 
+import type { LastActiveByVolunteer } from "../api/lastActive"
 import type { VolunteerAnswers } from "../api/volunteerAnswers"
 import { filterOptions, matchesFilters, NO_FILTERS, type VolunteerFilters } from "../utils/volunteerFilters"
 import { volunteersCsv } from "../utils/volunteersCsv"
@@ -23,6 +24,8 @@ export type VolunteerListProps = {
   volunteers: VolunteerWithUser[]
   /** Each volunteer's latest application answers, for the Filters menu's "Custom fields". */
   answers?: VolunteerAnswers
+  /** Each volunteer's Last Active (null for never). Left out when it couldn't be loaded: the column shows a dash. */
+  lastActive?: LastActiveByVolunteer
   /** Admins add volunteers by inviting them (Settings > Team); managers can't. */
   canInvite?: boolean
   /** "page": the directory is the page, with its own title. "section": it sits under the CRM home. */
@@ -44,9 +47,20 @@ function byName(a: VolunteerWithUser, b: VolunteerWithUser) {
   return first.localeCompare(second, "en", { sensitivity: "base" })
 }
 
-function buildColumns(open: (volunteer: VolunteerWithUser) => void): DataTableColumnDef<VolunteerWithUser>[] {
+/** "Never" for someone who hasn't attended an event; a dash when the dates couldn't be loaded. */
+function lastActiveText(lastActive: LastActiveByVolunteer | undefined, id: string): string {
+  if (!lastActive) return "—"
+  const date = lastActive[id]
+  return date ? formatTableDate(date) : "Never"
+}
+
+function buildColumns(
+  open: (volunteer: VolunteerWithUser) => void,
+  lastActive: LastActiveByVolunteer | undefined
+): DataTableColumnDef<VolunteerWithUser>[] {
   return [
-    // Figma "Volunteer Directory": Name, Email (the only sort arrow), Status, Date.
+    // Figma "Volunteer Directory": Name, Email (the only sort arrow), Status, Date. An open
+    // comment on the frame reads "name email status last active", so Date is Last Active.
     { id: "name", header: "Name", enableSorting: false, accessorFn: nameOf },
     { id: "email", header: "Email", accessorFn: (v) => v.user?.email ?? "—" },
     {
@@ -61,13 +75,12 @@ function buildColumns(open: (volunteer: VolunteerWithUser) => void): DataTableCo
     { id: "availability", header: "Availability", accessorFn: (v) => summarizeAvailability(v.availability) },
     { id: "skills", header: "Skills", accessorFn: (v) => v.skills.join(", ") },
     {
-      // The sign-up date. "Joined" is the approval date, shown on the full profile.
-      id: "signedUp",
-      header: "Date",
+      // The latest event they attended. No sort arrow in Figma.
+      id: "lastActive",
+      header: "Last Active",
       enableSorting: false,
       enableGlobalFilter: false,
-      accessorKey: "created_at",
-      cell: ({ getValue }) => formatTableDate(getValue<string>()),
+      accessorFn: (v) => lastActiveText(lastActive, v.id),
     },
     {
       id: "open",
@@ -96,7 +109,13 @@ function buildColumns(open: (volunteer: VolunteerWithUser) => void): DataTableCo
  * volunteer's profile in a flyout; the URL carries ?volunteer=<id>, so a link
  * (e.g. the "Volunteer accepted!" toast) can open it too.
  */
-export function VolunteerList({ volunteers, answers, canInvite = false, heading = "page" }: VolunteerListProps) {
+export function VolunteerList({
+  volunteers,
+  answers,
+  lastActive,
+  canInvite = false,
+  heading = "page",
+}: VolunteerListProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const param = searchParams.get("volunteer")
@@ -118,7 +137,7 @@ export function VolunteerList({ volunteers, answers, canInvite = false, heading 
     },
     [pathname]
   )
-  const columns = useMemo(() => buildColumns(open), [open])
+  const columns = useMemo(() => buildColumns(open, lastActive), [open, lastActive])
 
   function close() {
     setOpenId(null)
@@ -134,7 +153,7 @@ export function VolunteerList({ volunteers, answers, canInvite = false, heading 
   )
 
   function exportRows(rows: VolunteerWithUser[]) {
-    downloadCsv("volunteers.csv", volunteersCsv(rows))
+    downloadCsv("volunteers.csv", volunteersCsv(rows, lastActive))
   }
 
   const actions = (
@@ -198,6 +217,7 @@ export function VolunteerList({ volunteers, answers, canInvite = false, heading 
       <VolunteerProfileFlyout
         volunteerId={openId}
         preview={volunteers.find((v) => v.id === openId)}
+        previewLastActive={openId && lastActive ? (lastActive[openId] ?? null) : undefined}
         onClose={close}
       />
     </div>

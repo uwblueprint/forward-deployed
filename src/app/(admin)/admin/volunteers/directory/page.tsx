@@ -29,6 +29,7 @@ async function Directory() {
     <VolunteerList
       volunteers={directory.volunteers}
       answers={directory.answers}
+      lastActive={directory.lastActive}
       canInvite={directory.canInvite}
       heading="page"
     />

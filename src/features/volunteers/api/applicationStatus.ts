@@ -72,6 +72,7 @@ export async function getApplicationQuestions(): Promise<ApplicationQuestionsRes
     .select("*")
     .eq("organization_id", membership.organization_id)
     .eq("entity_type", "application")
+    .is("event_id", null)
     .order("position")
     // Same tie-break as the questions snapshot the database saves with each answer.
     .order("id")

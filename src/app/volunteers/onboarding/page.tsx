@@ -4,6 +4,7 @@ import {
   ApplicationStatusScreen,
   getApplicationQuestionsAction,
   getApplicationStatusAction,
+  getOnboardingOrganization,
   loadDraftAction,
   OnboardingLayout,
   splitOnboardingDraft,
@@ -22,8 +23,12 @@ import { getSession } from "@/lib/supabase/session"
  * "session has expired" message, same as the rest of this page's not-yet
  * auth-gated behavior.
  */
-/** Where "Contact Us" writes to. Unset, the button isn't shown: there is nobody to write to. */
-function contactEmail(): string | null {
+/**
+ * Where "Contact Us" writes to: the organization's contact email, else the
+ * deployment's. Unset, the button isn't shown: there is nobody to write to.
+ */
+function contactEmail(organizationEmail: string | null | undefined): string | null {
+  if (organizationEmail) return organizationEmail
   const value = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim()
   return value && value.includes("@") ? value : null
 }
@@ -31,23 +36,27 @@ function contactEmail(): string | null {
 async function OnboardingContent({ reapply }: { reapply: boolean }) {
   const { supabase, user } = await getSession()
 
-  const status = await getApplicationStatusAction()
+  const [status, organizationResult] = await Promise.all([getApplicationStatusAction(), getOnboardingOrganization()])
+  // Without it onboarding shows the built-in tagline and photo, and asks for no waiver.
+  if (!organizationResult.ok && organizationResult.error.type === "backend") {
+    console.error("Failed to load the organization for onboarding", organizationResult.error)
+  }
+  const organization = organizationResult.ok ? organizationResult.data : null
   // A rejected volunteer who asked to apply again gets the wizard back. Anyone
   // else with an application sees where it stands; the database refuses a
   // second open application and one from an approved volunteer either way.
   const applyingAgain = reapply && status.ok && status.data?.status === "rejected"
   if (status.ok && status.data && !applyingAgain) {
-    // The organisation the volunteer belongs to names itself on "You're in!" (members can read their own).
-    const { data: membership } = user
-      ? await supabase.from("memberships").select("organization:organizations(name)").eq("user_id", user.id).maybeSingle()
-      : { data: null }
-    // Its own full-page layout (not OnboardingLayout's wizard sidebar), per Figma.
+    // Its own full-page layout (not OnboardingLayout's wizard sidebar), per Figma. The organisation
+    // the volunteer belongs to names itself on "You're in!" and sets the review time and contact.
     return (
       <ApplicationStatusScreen
         status={status.data}
-        contactEmail={contactEmail()}
+        contactEmail={contactEmail(organization?.contactEmail)}
         email={user?.email ?? null}
-        organizationName={membership?.organization?.name ?? null}
+        organizationName={organization?.name ?? null}
+        estimatedReviewTime={organization?.estimatedReviewTime ?? null}
+        imageUrl={organization?.imageUrl ?? null}
       />
     )
   }
@@ -91,7 +100,7 @@ async function OnboardingContent({ reapply }: { reapply: boolean }) {
   const draft = draftResult.ok && draftResult.data ? splitOnboardingDraft(draftResult.data.responses) : null
 
   return (
-    <OnboardingLayout>
+    <OnboardingLayout tagline={organization?.tagline} imageUrl={organization?.imageUrl}>
       <VolunteerOnboardingWizard
         displayFirstName={firstName}
         displayLastName={lastName}
@@ -101,6 +110,7 @@ async function OnboardingContent({ reapply }: { reapply: boolean }) {
         initialProfile={existingProfile}
         questions={questions}
         initialDraft={draft}
+        requiresWaiver={organization?.hasWaiver ?? false}
       />
     </OnboardingLayout>
   )

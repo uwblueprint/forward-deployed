@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { InitialsAvatar } from "@/components/common/data-display/InitialsAvatar"
 import { clearAllDrafts } from "@/components/common/forms"
 import { cn } from "@/lib/utils"
 
@@ -17,6 +18,8 @@ type AccountMenuProps = {
   email: string
   // Server Action from the auth feature (signOutAction), passed in by the layout.
   onSignOut: () => Promise<{ ok: boolean }>
+  /** The person's own photo, shown in a circle in place of the initials tile. */
+  avatarSrc?: string | null
 }
 
 function initials(name: string) {
@@ -27,7 +30,7 @@ function initials(name: string) {
 
 // Sidebar footer from the Figma "Sidebar" (SidebarFooter: 32px avatar tile with 8px
 // radius, name 14/24 Medium, email 12/20, chevrons; 44px tall).
-export function AccountMenu({ name, email, onSignOut }: AccountMenuProps) {
+export function AccountMenu({ name, email, onSignOut, avatarSrc }: AccountMenuProps) {
   const router = useRouter()
 
   async function signOut() {
@@ -51,12 +54,16 @@ export function AccountMenu({ name, email, onSignOut }: AccountMenuProps) {
           "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-sidebar-ring/50"
         )}
       >
-        <span
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-tertiary text-body-sm text-foreground"
-        >
-          {initials(name)}
-        </span>
+        {avatarSrc ? (
+          <InitialsAvatar name={name} src={avatarSrc} />
+        ) : (
+          <span
+            aria-hidden
+            className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-tertiary text-body-sm text-foreground"
+          >
+            {initials(name)}
+          </span>
+        )}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body-sm font-medium">{name}</span>
           <span className="truncate text-caption-sm text-muted-foreground">{email}</span>

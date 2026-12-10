@@ -7,6 +7,7 @@ import type { CustomField } from "@/lib/customFieldAnswers"
 
 import {
   deleteDraftAction,
+  prepareSignedWaiverUploadAction,
   saveDraftAction,
   submitVolunteerApplicationAction,
   submitVolunteerOnboardingAction,
@@ -18,11 +19,12 @@ const FORM_ID = "volunteer-onboarding:signed-out"
 const UPLOAD_ID = "11111111-1111-4111-8111-111111111111"
 const RESUME_PATH = `volunteer-1/${UPLOAD_ID}.pdf`
 
-const { mockRefresh, mockUpload, mockRemove, mockStorageFrom } = vi.hoisted(() => ({
+const { mockRefresh, mockUpload, mockRemove, mockStorageFrom, mockUploadToSignedUrl } = vi.hoisted(() => ({
   mockRefresh: vi.fn(),
   mockUpload: vi.fn(),
   mockRemove: vi.fn(),
   mockStorageFrom: vi.fn(),
+  mockUploadToSignedUrl: vi.fn(),
 }))
 
 // The real actions call createServerSupabaseClient(), which needs an actual
@@ -35,6 +37,7 @@ vi.mock("../api/actions", () => ({
   saveDraftAction: vi.fn(),
   deleteDraftAction: vi.fn(),
   updateMyOnboardingDetailsAction: vi.fn(),
+  prepareSignedWaiverUploadAction: vi.fn(),
 }))
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh }) }))
@@ -48,6 +51,8 @@ const mockApplicationAction = vi.mocked(submitVolunteerApplicationAction)
 const mockSaveDraftAction = vi.mocked(saveDraftAction)
 const mockDeleteDraftAction = vi.mocked(deleteDraftAction)
 const mockUpdateDetailsAction = vi.mocked(updateMyOnboardingDetailsAction)
+const mockPrepareWaiverAction = vi.mocked(prepareSignedWaiverUploadAction)
+const WAIVER_PATH = "volunteer-1/22222222-2222-4222-8222-222222222222.jpg"
 
 const QUESTIONS: CustomField[] = [
   {
@@ -117,7 +122,11 @@ beforeEach(() => {
   mockUpdateDetailsAction.mockResolvedValue({ ok: true, data: { id: "volunteer-1" } })
   mockUpload.mockResolvedValue({ data: { path: RESUME_PATH }, error: null })
   mockRemove.mockResolvedValue({ data: [], error: null })
-  mockStorageFrom.mockReturnValue({ upload: mockUpload, remove: mockRemove })
+  mockStorageFrom.mockReturnValue({ upload: mockUpload, remove: mockRemove, uploadToSignedUrl: mockUploadToSignedUrl })
+  mockUploadToSignedUrl.mockReset()
+  mockUploadToSignedUrl.mockResolvedValue({ data: { path: WAIVER_PATH }, error: null })
+  mockPrepareWaiverAction.mockReset()
+  mockPrepareWaiverAction.mockResolvedValue({ ok: true, data: { path: WAIVER_PATH, token: "token-1" } })
   vi.spyOn(crypto, "randomUUID").mockReturnValue(UPLOAD_ID)
 })
 
@@ -279,6 +288,138 @@ describe("VolunteerOnboardingWizard", () => {
     expect(screen.getByText("Attach your resume as a PDF")).toBeInTheDocument()
   })
 
+  it("stays on Questions when an answer is missing, even with the resume attached", async () => {
+    const user = userEvent.setup()
+    render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
+
+    await advanceToQuestions(user)
+    await user.upload(document.querySelector("input[type='file']")!, pdfFile())
+    await screen.findByText("myresume.pdf")
+    await user.click(screen.getByRole("button", { name: "Continue" }))
+
+    expect(await screen.findByText(`${QUESTIONS[0].field_name} is required`)).toBeInTheDocument()
+    expect(screen.getByText("Questions", { selector: "h2" })).toBeInTheDocument()
+    expect(mockSaveDraftAction).not.toHaveBeenCalled()
+  })
+
+  it("shows the organization's helper text under a question", async () => {
+    const user = userEvent.setup()
+    render(
+      <VolunteerOnboardingWizard questions={[{ ...QUESTIONS[0], description: "This will not affect your application." }]} />
+    )
+
+    await advanceToQuestions(user)
+
+    expect(screen.getByLabelText(/What is your experience/)).toHaveAccessibleDescription(
+      "This will not affect your application."
+    )
+  })
+
+  describe("when the organization has a waiver", () => {
+    async function attachWaiver(user: ReturnType<typeof userEvent.setup>) {
+      const signed = new File([new Uint8Array(2048)], "signed-waiver.jpg", { type: "image/jpeg" })
+      await user.upload(screen.getByLabelText(/^Waiver/), signed)
+      await screen.findByText("signed-waiver.jpg")
+      return signed
+    }
+
+    it("asks for the signed copy, with a link to download the waiver", async () => {
+      const user = userEvent.setup()
+      render(<VolunteerOnboardingWizard questions={QUESTIONS} requiresWaiver />)
+
+      await advanceToQuestions(user)
+
+      expect(screen.getByRole("link", { name: "Download the waiver" })).toHaveAttribute("href", "/volunteers/onboarding/waiver")
+      expect(screen.getByRole("button", { name: "Upload signed waiver" })).toHaveAccessibleDescription(
+        /sign it, and attach the signed copy as a PDF or photo/
+      )
+    })
+
+    it("won't move on from Questions without it", async () => {
+      const user = userEvent.setup()
+      render(<VolunteerOnboardingWizard questions={QUESTIONS} requiresWaiver />)
+
+      await advanceToQuestions(user)
+      await fillQuestionsAndResume(user)
+      await user.click(screen.getByRole("button", { name: "Continue" }))
+
+      expect(await screen.findByText("Attach the signed waiver")).toBeInTheDocument()
+      expect(screen.getByText("Questions", { selector: "h2" })).toBeInTheDocument()
+    })
+
+    it("uploads the signed copy to the slot the server named, keeps it in the draft, and submits it", async () => {
+      mockApplicationAction.mockResolvedValue({ ok: true, data: { id: "application-1", status: "pending" } })
+      const user = userEvent.setup()
+      render(<VolunteerOnboardingWizard questions={QUESTIONS} requiresWaiver />)
+
+      await advanceToQuestions(user)
+      await fillQuestionsAndResume(user)
+      const signed = await attachWaiver(user)
+
+      expect(mockPrepareWaiverAction).toHaveBeenCalledWith({ contentType: "image/jpeg", size: 2048 })
+      expect(mockStorageFrom).toHaveBeenCalledWith("signed-waivers")
+      expect(mockUploadToSignedUrl).toHaveBeenCalledWith(WAIVER_PATH, "token-1", signed, { contentType: "image/jpeg" })
+      expect(screen.getByText("Image · 2 KB")).toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "Continue" }))
+      await screen.findByText("Review", { selector: "h2" })
+      expect(mockSaveDraftAction).toHaveBeenCalledWith(
+        expect.objectContaining({ __waiverPath: WAIVER_PATH, __waiverName: "signed-waiver.jpg", __waiverSize: 2048 })
+      )
+      expect(screen.getByText("Waiver").nextElementSibling).toHaveTextContent("signed-waiver.jpg")
+
+      await user.click(screen.getByRole("checkbox", { name: "I confirm that my answers were honest and true." }))
+      await user.click(screen.getByRole("button", { name: "Submit" }))
+
+      await vi.waitFor(() => expect(mockRefresh).toHaveBeenCalled())
+      expect(mockApplicationAction.mock.calls[0][4]).toEqual({ path: WAIVER_PATH, name: "signed-waiver.jpg" })
+    })
+
+    it("refuses a file that isn't a PDF or photo without uploading it", async () => {
+      const user = userEvent.setup({ applyAccept: false })
+      render(<VolunteerOnboardingWizard questions={QUESTIONS} requiresWaiver />)
+
+      await advanceToQuestions(user)
+      await user.upload(screen.getByLabelText(/^Waiver/), new File(["x"], "waiver.docx", { type: "application/msword" }))
+
+      expect(await screen.findByText("Attach a PDF or a photo (JPG, PNG or WebP)")).toBeInTheDocument()
+      expect(mockPrepareWaiverAction).not.toHaveBeenCalled()
+    })
+
+    it("removes an attached copy that hasn't been submitted", async () => {
+      const user = userEvent.setup()
+      render(<VolunteerOnboardingWizard questions={QUESTIONS} requiresWaiver />)
+
+      await advanceToQuestions(user)
+      await attachWaiver(user)
+      await user.click(screen.getByRole("button", { name: "Remove waiver" }))
+
+      expect(mockRemove).toHaveBeenCalledWith([WAIVER_PATH])
+      expect(screen.getByRole("button", { name: "Upload signed waiver" })).toBeInTheDocument()
+    })
+
+    it("goes back to Questions when the server finds the waiver missing at submit", async () => {
+      mockApplicationAction.mockResolvedValue({
+        ok: false,
+        error: { type: "validation", fieldErrors: { waiver: ["The waiver upload didn't finish. Attach it again."] } },
+      })
+      const user = userEvent.setup()
+      render(<VolunteerOnboardingWizard questions={QUESTIONS} requiresWaiver />)
+
+      await advanceToQuestions(user)
+      await fillQuestionsAndResume(user)
+      await attachWaiver(user)
+      await user.click(screen.getByRole("button", { name: "Continue" }))
+      await screen.findByText("Review", { selector: "h2" })
+      await user.click(screen.getByRole("checkbox", { name: "I confirm that my answers were honest and true." }))
+      await user.click(screen.getByRole("button", { name: "Submit" }))
+
+      expect(await screen.findByText("The waiver upload didn't finish. Attach it again.")).toBeInTheDocument()
+      expect(screen.getByText("Questions", { selector: "h2" })).toBeInTheDocument()
+      expect(mockRefresh).not.toHaveBeenCalled()
+    })
+  })
+
   it("clears a question's error once it is answered, and shows what was wrong with a rejected file", async () => {
     const user = userEvent.setup()
     render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
@@ -363,7 +504,7 @@ describe("VolunteerOnboardingWizard", () => {
   })
 
   it("submits the application, clears the draft, and refreshes the page", async () => {
-    mockApplicationAction.mockResolvedValue({ ok: true, data: { id: "application-1" } })
+    mockApplicationAction.mockResolvedValue({ ok: true, data: { id: "application-1", status: "pending" } })
     const user = userEvent.setup()
     render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
 
@@ -377,10 +518,25 @@ describe("VolunteerOnboardingWizard", () => {
       { q1: "Camp counsellor for 3 years" },
       RESUME_PATH,
       true,
-      { name: "myresume.pdf", size: 8 }
+      { name: "myresume.pdf", size: 8 },
+      // No waiver: the organization doesn't ask for one.
+      undefined
     )
     expect(mockDeleteDraftAction).toHaveBeenCalled()
     expect(loadDraft(FORM_ID)).toBeUndefined()
+  })
+
+  it("refreshes into the status page when the organization accepted the application straight away", async () => {
+    mockApplicationAction.mockResolvedValue({ ok: true, data: { id: "application-1", status: "approved" } })
+    const user = userEvent.setup()
+    render(<VolunteerOnboardingWizard questions={QUESTIONS} />)
+
+    await advanceToReview(user)
+    await user.click(screen.getByRole("checkbox", { name: "I confirm that my answers were honest and true." }))
+    await user.click(screen.getByRole("button", { name: "Submit" }))
+
+    // The page then reads the approval and shows "You're in!".
+    await vi.waitFor(() => expect(mockRefresh).toHaveBeenCalled())
   })
 
   it("shows a generic error and keeps the draft when the final submission reports a backend failure", async () => {

@@ -27,8 +27,27 @@ describe("ApplicationStatusScreen", () => {
     render(<ApplicationStatusScreen status={base} />)
 
     expect(screen.getByText("Your Application is in Review")).toBeInTheDocument()
-    expect(screen.getByText("02-10-2026")).toBeInTheDocument()
-    expect(screen.getByText("3-10 days")).toBeInTheDocument()
+    expect(screen.getByText("You submitted on").nextElementSibling).toHaveTextContent("02-10-2026")
+  })
+
+  it("shows the organization's estimated review time, and leaves it out until one is set", () => {
+    const { rerender } = render(<ApplicationStatusScreen status={base} estimatedReviewTime="1-2 weeks" />)
+    expect(screen.getByText("Estimated review time").nextElementSibling).toHaveTextContent("1-2 weeks")
+
+    rerender(<ApplicationStatusScreen status={base} />)
+    expect(screen.queryByText("Estimated review time")).not.toBeInTheDocument()
+    expect(screen.queryByText("3-10 days")).not.toBeInTheDocument()
+  })
+
+  it("shows the organization's photo in black and white when it has one", () => {
+    const { container } = render(
+      <ApplicationStatusScreen status={{ ...base, status: "approved" }} imageUrl="https://example.org/team.jpg" />
+    )
+
+    const photo = container.querySelector("img[src='https://example.org/team.jpg']")
+    expect(photo).toHaveClass("grayscale")
+    // Decorative: the outcome is in the text beside it.
+    expect(photo).toHaveAttribute("alt", "")
   })
 
   it("says where the decision email will go, linking the applicant's address", () => {

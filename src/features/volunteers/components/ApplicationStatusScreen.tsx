@@ -18,6 +18,10 @@ export interface ApplicationStatusScreenProps {
   email?: string | null
   /** The organization the volunteer applied to. */
   organizationName?: string | null
+  /** The organization's "Estimated review time", as typed (e.g. "3-10 days"). Left out when unset. */
+  estimatedReviewTime?: string | null
+  /** The organization's onboarding photo, shown desaturated in place of the built-in one. */
+  imageUrl?: string | null
 }
 
 /** Opens the wizard again for a rejected volunteer - see the onboarding page. */
@@ -77,6 +81,8 @@ export function ApplicationStatusScreen({
   contactEmail = null,
   email = null,
   organizationName = null,
+  estimatedReviewTime = null,
+  imageUrl = null,
 }: ApplicationStatusScreenProps) {
   const celebrate = status.status === "pending" || status.status === "approved"
   useCelebrationConfetti(celebrate ? `application-celebrated:${status.id}:${status.status}` : null)
@@ -86,14 +92,20 @@ export function ApplicationStatusScreen({
       <div className="flex w-full max-w-[1054px] flex-col items-center justify-center gap-16 lg:flex-row">
         {/* Cropped as drawn: the photo is larger than its 574x550 frame and offset up and left. */}
         <div className="relative hidden h-[550px] w-[574px] shrink-0 overflow-hidden rounded-3xl bg-muted lg:block">
-          <Image
-            src="/onboarding/status-photo.jpg"
-            alt=""
-            width={867}
-            height={577}
-            priority
-            className="absolute top-[-20px] left-[-96px] h-[577px] w-[867px] max-w-none"
-          />
+          {imageUrl ? (
+            // The organisation's one photo, desaturated as on the wizard's panel. A storage URL, so a plain img.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={imageUrl} alt="" className="size-full object-cover grayscale" />
+          ) : (
+            <Image
+              src="/onboarding/status-photo.jpg"
+              alt=""
+              width={867}
+              height={577}
+              priority
+              className="absolute top-[-20px] left-[-96px] h-[577px] w-[867px] max-w-none"
+            />
+          )}
         </div>
 
         <div className="flex w-full max-w-[415px] flex-col gap-12">
@@ -120,10 +132,13 @@ export function ApplicationStatusScreen({
                   </p>
                 </div>
                 <dl className="flex flex-wrap gap-x-14 gap-y-4 rounded-xl border border-border bg-background px-6 py-4">
-                  <div className="flex flex-col gap-1">
-                    <dt className="text-body-sm whitespace-nowrap text-muted-foreground">Estimated review time</dt>
-                    <dd className="text-header-md whitespace-nowrap">3-10 days</dd>
-                  </div>
+                  {/* "A pre-set number given by the organization" (note 607:8561); left out until it sets one. */}
+                  {estimatedReviewTime && (
+                    <div className="flex flex-col gap-1">
+                      <dt className="text-body-sm whitespace-nowrap text-muted-foreground">Estimated review time</dt>
+                      <dd className="text-header-md wrap-anywhere">{estimatedReviewTime}</dd>
+                    </div>
+                  )}
                   <div className="flex flex-col gap-1">
                     <dt className="text-body-sm whitespace-nowrap text-muted-foreground">You submitted on</dt>
                     <dd className="text-header-md whitespace-nowrap">{formatDate(status.submittedAt)}</dd>

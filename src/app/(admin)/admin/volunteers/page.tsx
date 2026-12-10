@@ -18,7 +18,10 @@ async function Applications() {
     console.error("Failed to load applications", result.error)
     return <ErrorState title="Couldn't load applications" description="Refresh the page to try again." />
   }
-  return <ApplicationsOverview applications={result.data} />
+  // After the request-bound reads above, so the time belongs to this request.
+  // eslint-disable-next-line react-hooks/purity -- see above
+  const now = Date.now()
+  return <ApplicationsOverview applications={result.data} now={now} />
 }
 
 async function Directory() {
@@ -30,6 +33,7 @@ async function Directory() {
     <VolunteerList
       volunteers={directory.volunteers}
       answers={directory.answers}
+      lastActive={directory.lastActive}
       canInvite={directory.canInvite}
       heading="section"
     />

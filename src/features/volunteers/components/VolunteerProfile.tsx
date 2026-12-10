@@ -9,6 +9,7 @@ import { Breadcrumbs, DetailRow, DetailSection, type BreadcrumbItem } from "@/co
 import { Button, buttonVariants } from "@/components/ui/button"
 import { formatDate } from "@/lib/format"
 
+import { addVolunteerApplicationNoteAction, deleteVolunteerApplicationNoteAction } from "../api/actions"
 import type { VolunteerDetails } from "../api/volunteerDetails"
 import { UserNameForm } from "./UserNameForm"
 import { VolunteerEventHistory } from "./VolunteerEventHistory"
@@ -94,6 +95,18 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
             volunteer={volunteer}
             user={user}
             application={latestApplication}
+            lastActive={details.lastActive}
+            hours={hours}
+            signedWaivers={details.signedWaivers}
+            notes={
+              details.canManageNotes && latestApplication
+                ? {
+                    entries: details.notes,
+                    onAdd: (body) => addVolunteerApplicationNoteAction(latestApplication.id, body),
+                    onDelete: deleteVolunteerApplicationNoteAction,
+                  }
+                : undefined
+            }
             headingLevel={1}
             header={
               renaming && user ? (

@@ -4,18 +4,40 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const mockUpdateName = vi.fn()
 const mockUpdateDetails = vi.fn()
+const mockUpdateBio = vi.fn()
+const mockUpdateNotifications = vi.fn()
+const mockPrepareAvatar = vi.fn()
+const mockSetAvatar = vi.fn()
+const mockDeleteAccount = vi.fn()
 const mockRefresh = vi.fn()
+const mockUploadToSignedUrl = vi.fn()
+const mockRemove = vi.fn()
 
 vi.mock("../api/actions", () => ({
   updateUserNameAction: (...args: unknown[]) => mockUpdateName(...args),
   updateMyOnboardingDetailsAction: (...args: unknown[]) => mockUpdateDetails(...args),
+  updateMyBioAction: (...args: unknown[]) => mockUpdateBio(...args),
+  updateMyNotificationPreferencesAction: (...args: unknown[]) => mockUpdateNotifications(...args),
+  prepareAvatarUploadAction: (...args: unknown[]) => mockPrepareAvatar(...args),
+  setMyAvatarAction: (...args: unknown[]) => mockSetAvatar(...args),
+  deleteMyAccountAction: (...args: unknown[]) => mockDeleteAccount(...args),
 }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh }) }))
+vi.mock("@/lib/supabase/client", () => ({
+  createBrowserSupabaseClient: () => ({
+    storage: {
+      from: () => ({
+        uploadToSignedUrl: (...args: unknown[]) => mockUploadToSignedUrl(...args),
+        remove: (...args: unknown[]) => mockRemove(...args),
+      }),
+    },
+  }),
+}))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mockRefresh, replace: vi.fn() }) }))
 vi.mock("@/components/ui/toast", () => ({ toast: { success: (...args: unknown[]) => mockToastSuccess(...args) } }))
 const mockToastSuccess = vi.fn()
 
 import type { MyProfile } from "../api/myProfile"
-import { MyProfileForm } from "./MyProfileForm"
+import { MyProfileForm, type MyProfileSettings } from "./MyProfileForm"
 
 const profile: MyProfile = {
   userId: "user-1",
@@ -25,10 +47,24 @@ const profile: MyProfile = {
   details: { phone: "519-555-0101", location: "Waterloo", availability: [{ weekday: "monday", shift: "morning" }] },
 }
 
+const settings: MyProfileSettings = {
+  avatarSrc: null,
+  bio: "Here to help.",
+  notifications: { email: true, text: false },
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   mockUpdateName.mockResolvedValue({ ok: true, data: { firstName: "Ada", lastName: "Byron" } })
   mockUpdateDetails.mockResolvedValue({ ok: true, data: { id: "v1" } })
+  mockUpdateBio.mockImplementation(async (bio: string | null) => ({ ok: true, data: { bio } }))
+  mockUpdateNotifications.mockImplementation(async (value: unknown) => ({ ok: true, data: value }))
+  mockPrepareAvatar.mockResolvedValue({ ok: true, data: { path: "v1/new.png", token: "token-1" } })
+  mockSetAvatar.mockImplementation(async (path: string | null) => ({ ok: true, data: { avatarPath: path } }))
+  mockUploadToSignedUrl.mockResolvedValue({ data: {}, error: null })
+  mockRemove.mockResolvedValue({ data: [], error: null })
+  URL.createObjectURL = vi.fn(() => "blob:preview")
+  URL.revokeObjectURL = vi.fn()
 })
 
 describe("MyProfileForm", () => {
@@ -152,14 +188,13 @@ describe("MyProfileForm", () => {
     expect(mockRefresh).not.toHaveBeenCalled()
   })
 
-  it("lays out Figma's Personal information tab, with the full name as one labelled group", () => {
+  it("lays out Figma's three tabs, with the full name as one labelled group", () => {
     render(<MyProfileForm profile={profile} />)
 
     expect(screen.getByRole("tablist", { name: "Settings sections" })).toBeInTheDocument()
     expect(screen.getByRole("tab", { name: "Personal information" })).toHaveAttribute("aria-selected", "true")
-    // The other Figma tabs need a backend first, so they aren't offered.
-    expect(screen.queryByRole("tab", { name: "Email notifications" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("tab", { name: "Account" })).not.toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Email notifications" })).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Account" })).toBeInTheDocument()
     const name = screen.getByRole("group", { name: "Full name" })
     expect(within(name).getByLabelText("First name")).toHaveValue("Ada")
     expect(within(name).getByLabelText("Last name")).toHaveValue("Lovelace")
@@ -198,5 +233,121 @@ describe("MyProfileForm", () => {
       "href",
       "/volunteers/onboarding"
     )
+  })
+
+  it("saves the bio with the rest, and counts its characters", async () => {
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={profile} settings={settings} />)
+
+    const bio = screen.getByLabelText("Bio")
+    expect(bio).toHaveValue("Here to help.")
+    expect(screen.getByText("13/160")).toBeInTheDocument()
+    await user.clear(bio)
+    await user.type(bio, "Weekend helper")
+    expect(screen.getByText("14/160")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledWith("Changes saved", expect.anything()))
+    expect(mockUpdateBio).toHaveBeenCalledWith("Weekend helper")
+    expect(mockUpdateName).not.toHaveBeenCalled()
+  })
+
+  it("saves the notification switches from their own tab", async () => {
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={profile} settings={settings} />)
+
+    await user.click(screen.getByRole("tab", { name: "Email notifications" }))
+    const email = screen.getByRole("switch", { name: "Toggle email notifications?" })
+    const text = screen.getByRole("switch", { name: "Toggle text notifications?" })
+    expect(email).toHaveAttribute("aria-checked", "true")
+    expect(text).toHaveAttribute("aria-checked", "false")
+    expect(screen.getByText("Reminders aren't sent yet. Your choices are saved for when they start.")).toBeInTheDocument()
+
+    await user.click(text)
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() => expect(mockUpdateNotifications).toHaveBeenCalledWith({ email: true, text: true }))
+    expect(mockToastSuccess).toHaveBeenCalled()
+  })
+
+  it("previews a picked avatar, then uploads it on Save", async () => {
+    const user = userEvent.setup()
+    const { container } = render(<MyProfileForm profile={profile} settings={settings} />)
+
+    const photo = new File(["png"], "me.png", { type: "image/png" })
+    await user.upload(screen.getByTestId("avatar-input"), photo)
+    // Nothing is sent until Save.
+    expect(mockPrepareAvatar).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-slot="initials-avatar"]')).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() => expect(mockSetAvatar).toHaveBeenCalledWith("v1/new.png"))
+    expect(mockPrepareAvatar).toHaveBeenCalledWith({ type: "image/png", size: 3 })
+    expect(mockUploadToSignedUrl).toHaveBeenCalledWith("v1/new.png", "token-1", photo, { contentType: "image/png" })
+    expect(mockToastSuccess).toHaveBeenCalled()
+  })
+
+  it("refuses an avatar that is too big, in the browser", async () => {
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={profile} settings={settings} />)
+
+    await user.upload(
+      screen.getByTestId("avatar-input"),
+      new File([new Uint8Array(3 * 1024 * 1024)], "big.png", { type: "image/png" })
+    )
+
+    expect(screen.getByText("Choose an image of 2 MB or less")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+    expect(screen.getByRole("status")).toHaveTextContent("No changes to save.")
+  })
+
+  it("removes the saved avatar on Save", async () => {
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={profile} settings={{ ...settings, avatarSrc: "https://example.org/me.png" }} />)
+
+    await user.click(screen.getByRole("button", { name: "Remove" }))
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() => expect(mockSetAvatar).toHaveBeenCalledWith(null))
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument()
+  })
+
+  it("removes an uploaded avatar the server then refuses, and says so", async () => {
+    mockSetAvatar.mockResolvedValue({
+      ok: false,
+      error: { type: "validation", fieldErrors: { avatar: ["Choose a JPG, PNG or WebP image of 2 MB or less"] } },
+    })
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={profile} settings={settings} />)
+
+    await user.upload(screen.getByTestId("avatar-input"), new File(["png"], "me.png", { type: "image/png" }))
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+    expect(await screen.findByText("Choose a JPG, PNG or WebP image of 2 MB or less")).toBeInTheDocument()
+    expect(mockRemove).toHaveBeenCalledWith(["v1/new.png"])
+    expect(mockToastSuccess).not.toHaveBeenCalled()
+  })
+
+  it("asks a volunteer without a profile to finish their application before notifications", async () => {
+    const user = userEvent.setup()
+    render(<MyProfileForm profile={{ ...profile, details: null }} />)
+
+    expect(screen.queryByLabelText("Bio")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("tab", { name: "Email notifications" }))
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument()
+    expect(screen.getByText(/Reminder settings are added when you/)).toBeInTheDocument()
+  })
+
+  it("offers Delete account to volunteers only", async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<MyProfileForm profile={profile} settings={settings} canDeleteAccount />)
+
+    await user.click(screen.getByRole("tab", { name: "Account" }))
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument()
+
+    rerender(<MyProfileForm profile={profile} settings={settings} canDeleteAccount={false} />)
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument()
+    expect(screen.getByText("Admins and managers can't delete their own account here.")).toBeInTheDocument()
   })
 })

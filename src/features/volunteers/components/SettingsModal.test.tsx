@@ -8,7 +8,15 @@ import { SettingsModal } from "./SettingsModal"
 
 const mockBack = vi.fn()
 vi.mock("next/navigation", () => ({ useRouter: () => ({ back: mockBack, refresh: vi.fn() }) }))
-vi.mock("../api/actions", () => ({ updateUserNameAction: vi.fn(), updateMyOnboardingDetailsAction: vi.fn() }))
+vi.mock("../api/actions", () => ({
+  updateUserNameAction: vi.fn(),
+  updateMyOnboardingDetailsAction: vi.fn(),
+  updateMyBioAction: vi.fn(),
+  updateMyNotificationPreferencesAction: vi.fn(),
+  prepareAvatarUploadAction: vi.fn(),
+  setMyAvatarAction: vi.fn(),
+  deleteMyAccountAction: vi.fn(),
+}))
 
 const profile: MyProfile = {
   userId: "user-1",

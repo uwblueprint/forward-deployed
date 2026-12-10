@@ -44,7 +44,15 @@ import {
   type ResumeFileInfo,
   type VolunteerOnboardingDraft,
 } from "../utils/onboardingDraft"
+import {
+  signedWaiverKind,
+  WAIVER_DRAFT_KEY,
+  WAIVER_NAME_DRAFT_KEY,
+  WAIVER_SIZE_DRAFT_KEY,
+  type SignedWaiverFile,
+} from "../utils/signedWaiver"
 import { ResumeAttachment, ResumeUpload } from "./ResumeUpload"
+import { WaiverUpload } from "./WaiverUpload"
 
 /**
  * Draft storage key, one per account: the draft holds a phone number, a date
@@ -229,6 +237,8 @@ export interface VolunteerOnboardingWizardProps {
   questions?: CustomField[]
   /** A previously saved in-progress draft of the Questions step, if any. */
   initialDraft?: VolunteerOnboardingDraft | null
+  /** The organization has a waiver: Questions asks for a signed copy, and submitting needs one. */
+  requiresWaiver?: boolean
 }
 
 /**
@@ -243,7 +253,12 @@ export interface VolunteerOnboardingWizardProps {
  * After a successful submission this calls `router.refresh()` rather than
  * rendering its own "submitted" state - the server page re-reads
  * `getApplicationStatus()` and renders the status screen instead, the same
- * one a returning visitor with an existing application sees.
+ * one a returning visitor with an existing application sees. An organization
+ * that accepts applications automatically has already approved it by then,
+ * so that screen is "You're in!", with the way to the dashboard.
+ *
+ * When the organization has a waiver (`requiresWaiver`), Questions also asks
+ * for a signed copy, and Review lists it.
  */
 export function VolunteerOnboardingWizard({
   displayFirstName = "",
@@ -254,6 +269,7 @@ export function VolunteerOnboardingWizard({
   initialProfile = null,
   questions = [],
   initialDraft = null,
+  requiresWaiver = false,
 }: VolunteerOnboardingWizardProps = {}) {
   const router = useRouter()
   const formId = draftFormId(userId)
@@ -285,6 +301,10 @@ export function VolunteerOnboardingWizard({
   const [questionErrors, setQuestionErrors] = useState<Record<string, string[]>>({})
   const [resumePath, setResumePath] = useState<string | null>(initialDraft?.resumePath ?? null)
   const [resumeFile, setResumeFile] = useState<ResumeFileInfo | null>(initialDraft?.resumeFile ?? null)
+  const [waiver, setWaiver] = useState<SignedWaiverFile | null>(initialDraft?.waiver ?? null)
+  const [waiverError, setWaiverError] = useState<string | null>(null)
+  // The resume's message when Questions stops for another reason first (see handleQuestionsNext).
+  const [resumeError, setResumeError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
@@ -329,6 +349,7 @@ export function VolunteerOnboardingWizard({
   function updateResumePath(path: string | null, file: ResumeFileInfo | null) {
     setResumePath(path)
     setResumeFile(file)
+    setResumeError(null)
     wizard.setStepValue(2, { resumePath: path ?? "" })
   }
 
@@ -366,22 +387,44 @@ export function VolunteerOnboardingWizard({
     }
   }
 
-  /** Validates the organization's custom questions (dynamic, not a static schema) alongside the fixed resume field. */
+  function updateWaiver(file: SignedWaiverFile | null) {
+    setWaiver(file)
+    setWaiverError(null)
+  }
+
+  /**
+   * Validates the organization's custom questions (dynamic, not a static
+   * schema) alongside the fixed resume field and, when the organization has
+   * one, the signed waiver.
+   */
   function handleQuestionsNext() {
     const answers = toCustomFieldAnswers(questions, questionValues)
     const validated = validateCustomFieldAnswers(questions, answers)
     setQuestionErrors(validated.ok ? {} : validated.fieldErrors)
+    const waiverMissing = requiresWaiver && !waiver
+    setWaiverError(waiverMissing ? "Attach the signed waiver" : null)
 
-    // Always runs, so a missing resume and a missing answer both show up
-    // together rather than one hiding behind the other.
+    // The answers and the waiver aren't in the step's schema, so the wizard
+    // would move on without them: stay on Questions, and check the resume
+    // here too, so a missing resume and a missing answer show up together
+    // rather than one hiding behind the other.
+    if (!validated.ok || waiverMissing) {
+      const resume = resumeSchema.safeParse({ resumePath: resumePath ?? "" })
+      setResumeError(resume.success ? null : (resume.error.issues[0]?.message ?? "Attach your resume as a PDF"))
+      return
+    }
+    setResumeError(null)
     const result = wizard.next()
-    if (!validated.ok || !result.success) return
+    if (!result.success) return
 
     void saveDraftAction({
       ...answers,
       [RESUME_DRAFT_KEY]: resumePath ?? "",
       ...(resumePath && resumeFile
         ? { [RESUME_NAME_DRAFT_KEY]: resumeFile.name, [RESUME_SIZE_DRAFT_KEY]: resumeFile.size }
+        : {}),
+      ...(requiresWaiver && waiver
+        ? { [WAIVER_DRAFT_KEY]: waiver.path, [WAIVER_NAME_DRAFT_KEY]: waiver.name, [WAIVER_SIZE_DRAFT_KEY]: waiver.size }
         : {}),
     })
   }
@@ -401,9 +444,17 @@ export function VolunteerOnboardingWizard({
         resumePath ?? undefined,
         consent.agreedToTerms === true,
         // Name and size only, for staff; the stored file keeps its random name.
-        resumePath && resumeFile ? resumeFile : undefined
+        resumePath && resumeFile ? resumeFile : undefined,
+        requiresWaiver && waiver ? { path: waiver.path, name: waiver.name } : undefined
       )
       if (!submission.ok) {
+        // The signed waiver is missing or its upload is gone: back to Questions, where it's attached.
+        const waiverProblem = submission.error.type === "validation" ? submission.error.fieldErrors.waiver?.[0] : undefined
+        if (waiverProblem) {
+          setWaiverError(waiverProblem)
+          wizard.goToStep(2)
+          return
+        }
         setSubmitError(
           submission.error.type === "unauthenticated"
             ? "Your session has expired. Sign in again to submit."
@@ -615,8 +666,17 @@ export function VolunteerOnboardingWizard({
                       file={resumeFile}
                       onChange={updateResumePath}
                       disabled={submitting}
-                      error={fieldError("resumePath")}
+                      error={fieldError("resumePath") ?? resumeError ?? undefined}
                     />
+
+                    {requiresWaiver && (
+                      <WaiverUpload
+                        value={waiver}
+                        onChange={updateWaiver}
+                        disabled={submitting}
+                        error={waiverError ?? undefined}
+                      />
+                    )}
                   </div>
                 </>
               )}
@@ -665,6 +725,22 @@ export function VolunteerOnboardingWizard({
                           <dt className="text-body-sm text-muted-foreground">Resume</dt>
                           <dd>{resumePath ? <ResumeAttachment file={resumeFile} /> : "—"}</dd>
                         </div>
+                        {requiresWaiver && (
+                          <div className="flex flex-col gap-1.5">
+                            <dt className="text-body-sm text-muted-foreground">Waiver</dt>
+                            <dd>
+                              {waiver ? (
+                                <ResumeAttachment
+                                  file={waiver}
+                                  fallbackName="Signed waiver"
+                                  kind={signedWaiverKind(waiver.path)}
+                                />
+                              ) : (
+                                "—"
+                              )}
+                            </dd>
+                          </div>
+                        )}
                       </dl>
                     </SummaryCard>
 

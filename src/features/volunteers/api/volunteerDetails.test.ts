@@ -9,8 +9,18 @@ const {
   mockRegistrations,
   mockOrganization,
   mockCustomFields,
+  mockDescriptions,
+  mockRpc,
+  mockWaivers,
+  mockNoteEntries,
+  mockLegacyNote,
 } = vi.hoisted(() => ({
     mockCustomFields: vi.fn(),
+    mockDescriptions: vi.fn(),
+    mockRpc: vi.fn(),
+    mockWaivers: vi.fn(),
+    mockNoteEntries: vi.fn(),
+    mockLegacyNote: vi.fn(),
     mockGetUser: vi.fn(),
     mockGetUserRole: vi.fn(),
     mockFrom: vi.fn(),
@@ -25,6 +35,7 @@ vi.mock("@/features/auth", () => ({ getUserRole: mockGetUserRole }))
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(async () => ({
     auth: { getUser: mockGetUser },
+    rpc: mockRpc,
     from: mockFrom.mockImplementation((table: string) => {
       if (table === "volunteers") {
         return { select: () => ({ eq: () => ({ maybeSingle: mockVolunteer }) }) }
@@ -43,7 +54,25 @@ vi.mock("@/lib/supabase/server", () => ({
         return { select: () => ({ eq: () => ({ maybeSingle: mockOrganization }) }) }
       }
       if (table === "custom_fields") {
-        return { select: () => ({ in: () => ({ eq: () => ({ order: () => ({ order: mockCustomFields }) }) }) }) }
+        // Today's questions for an old application (.in().eq().order().order()), or helper text (.in()).
+        return {
+          select: () => ({
+            in: () => ({
+              eq: () => ({ order: () => ({ order: mockCustomFields }) }),
+              then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+                Promise.resolve(mockDescriptions()).then(resolve, reject),
+            }),
+          }),
+        }
+      }
+      if (table === "signed_waivers") {
+        return { select: () => ({ eq: () => ({ order: mockWaivers }) }) }
+      }
+      if (table === "application_note_entries") {
+        return { select: () => ({ eq: () => ({ order: mockNoteEntries }) }) }
+      }
+      if (table === "application_notes") {
+        return { select: () => ({ eq: () => ({ maybeSingle: mockLegacyNote }) }) }
       }
       throw new Error(`unexpected table: ${table}`)
     }),
@@ -119,6 +148,11 @@ function found() {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  mockRpc.mockResolvedValue({ data: [{ volunteer_id: VOLUNTEER_ID, last_active: "2026-10-01T14:00:00+00:00" }], error: null })
+  mockWaivers.mockResolvedValue({ data: [], error: null })
+  mockDescriptions.mockResolvedValue({ data: [], error: null })
+  mockNoteEntries.mockResolvedValue({ data: [], error: null })
+  mockLegacyNote.mockResolvedValue({ data: null, error: null })
 })
 
 describe("getVolunteerDetails", () => {
@@ -156,25 +190,145 @@ describe("getVolunteerDetails", () => {
       submittedAt: "2026-11-02T00:00:00Z",
       reviewedAt: "2026-11-03T00:00:00Z",
       hasResume: true,
+      // Submitted before the file's own name and size were kept.
+      resumeFile: null,
       // Labelled with the questions as they were asked; an answer to no question is dropped.
       answers: [
-        { questionId: Q1, question: "Why us?", fieldType: "textarea", answer: "To help" },
-        { questionId: Q2, question: "Do you drive?", fieldType: "checkbox", answer: null },
+        { questionId: Q1, question: "Why us?", fieldType: "textarea", answer: "To help", description: null },
+        { questionId: Q2, question: "Do you drive?", fieldType: "checkbox", answer: null, description: null },
       ],
     })
-    expect(mockFrom).not.toHaveBeenCalledWith("custom_fields")
     // Latest event first; a registration whose event RLS hides is left out.
     expect(result.data.events.map((item) => item.registrationId)).toEqual(["r4", "r2", "r1", "r3"])
     expect(result.data.events[2]).toEqual({
       registrationId: "r1",
       registrationStatus: "registered",
       attendance: "attended",
+      hours: 3,
       event: event("e1", "2026-10-01T14:00:00.000Z", 3),
     })
+    // Only attended signups earn hours.
+    expect(result.data.events.map((item) => item.hours)).toEqual([0, 0, 3, 1.5])
     expect(result.data.eventsAttended).toBe(2)
     expect(result.data.hours).toBe(4.5)
+    expect(result.data.lastActive).toBe("2026-10-01T14:00:00+00:00")
+    expect(result.data.signedWaivers).toEqual([])
+    // Managers never see internal notes.
+    expect(result.data.canManageNotes).toBe(false)
+    expect(result.data.notes).toEqual([])
+    expect(mockFrom).not.toHaveBeenCalledWith("application_note_entries")
     expect(result.data.skillOptions).toEqual(["Cooking", "Driving"])
     expect(mockRegistrations).toHaveBeenCalledWith("volunteer_id", VOLUNTEER_ID)
+    expect(mockRpc).toHaveBeenCalledWith("volunteer_last_active", { target_volunteer_ids: [VOLUNTEER_ID] })
+  })
+
+  it("counts the hours staff credited instead of the event's length", async () => {
+    staff()
+    found()
+    mockRegistrations.mockResolvedValue({
+      data: [
+        { id: "r1", status: "registered", attendance_status: "attended", hours: 1.25, event: event("e1", "2026-10-01T14:00:00.000Z", 3) },
+        { id: "r2", status: "registered", attendance_status: "attended", hours: null, event: event("e2", "2026-10-15T14:00:00.000Z", 2) },
+      ],
+      error: null,
+    })
+
+    const result = await getVolunteerDetails(VOLUNTEER_ID)
+
+    expect(result).toMatchObject({ ok: true, data: { hours: 3.25 } })
+    expect(result.ok && result.data.events.map((item) => item.hours)).toEqual([2, 1.25])
+  })
+
+  it("reads Never as no last active date", async () => {
+    staff()
+    found()
+    mockRpc.mockResolvedValue({ data: [{ volunteer_id: VOLUNTEER_ID, last_active: null }], error: null })
+
+    const result = await getVolunteerDetails(VOLUNTEER_ID)
+
+    expect(result).toMatchObject({ ok: true, data: { lastActive: null } })
+  })
+
+  it("returns the resume's own name and size, the signed waivers, and each question's helper text", async () => {
+    staff()
+    found()
+    mockApplication.mockResolvedValue({
+      data: {
+        id: "app-1",
+        status: "pending",
+        applicant_message: null,
+        submitted_at: "2026-11-02T00:00:00Z",
+        reviewed_at: null,
+        resume_path: "v1/resume.pdf",
+        resume_file_name: "myresume.pdf",
+        resume_file_size: 2048,
+        questions: [{ id: Q1, field_name: "Why us?", field_type: "textarea", options: [], required: true }],
+        responses: { [Q1]: "To help" },
+      },
+      error: null,
+    })
+    mockDescriptions.mockResolvedValue({ data: [{ id: Q1, description: "This will not affect your application." }], error: null })
+    mockWaivers.mockResolvedValue({
+      data: [
+        {
+          id: "w1",
+          file_name: "agreement.pdf",
+          file_size: 1000,
+          uploaded_at: "2026-11-02T00:00:00Z",
+          storage_path: "v1/a.pdf",
+          event: null,
+        },
+      ],
+      error: null,
+    })
+
+    const result = await getVolunteerDetails(VOLUNTEER_ID)
+
+    expect(result.ok && result.data.latestApplication).toMatchObject({
+      resumeFile: { name: "myresume.pdf", size: 2048 },
+      answers: [{ questionId: Q1, description: "This will not affect your application." }],
+    })
+    expect(result.ok && result.data.signedWaivers).toEqual([
+      { id: "w1", fileName: "agreement.pdf", fileSize: 1000, uploadedAt: "2026-11-02T00:00:00Z", eventTitle: null, isImage: false },
+    ])
+  })
+
+  it("gives admins the latest application's internal notes", async () => {
+    staff("admin")
+    found()
+    mockNoteEntries.mockResolvedValue({
+      data: [
+        {
+          id: "n1",
+          body: "Called their reference",
+          created_at: "2026-11-04T20:40:00Z",
+          author_id: "user-1",
+          author: { first_name: "Amy", last_name: "Wang" },
+        },
+      ],
+      error: null,
+    })
+
+    const result = await getVolunteerDetails(VOLUNTEER_ID)
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        canManageNotes: true,
+        notes: [{ id: "n1", body: "Called their reference", authorName: "Amy Wang", isOwn: true, legacy: false }],
+      },
+    })
+  })
+
+  it("never gives an admin the notes on their own application", async () => {
+    staff("admin")
+    found()
+    mockVolunteer.mockResolvedValue({ data: { ...volunteerRow, user_id: "user-1" }, error: null })
+
+    const result = await getVolunteerDetails(VOLUNTEER_ID)
+
+    expect(result).toMatchObject({ ok: true, data: { canManageNotes: false, notes: [] } })
+    expect(mockFrom).not.toHaveBeenCalledWith("application_note_entries")
   })
 
   it("labels an application saved before question snapshots with today's questions", async () => {
@@ -194,6 +348,7 @@ describe("getVolunteerDetails", () => {
       error: null,
     })
     mockCustomFields.mockResolvedValue({ data: [{ id: Q1, field_name: "Why us (today)?", field_type: "textarea" }], error: null })
+    mockDescriptions.mockResolvedValue({ data: [{ id: Q1, description: null }], error: null })
 
     const result = await getVolunteerDetails(VOLUNTEER_ID)
 
@@ -213,7 +368,16 @@ describe("getVolunteerDetails", () => {
 
     expect(result).toMatchObject({
       ok: true,
-      data: { user: null, latestApplication: null, events: [], eventsAttended: 0, hours: 0, skillOptions: [] },
+      data: {
+        user: null,
+        latestApplication: null,
+        events: [],
+        eventsAttended: 0,
+        hours: 0,
+        skillOptions: [],
+        canManageNotes: false,
+        notes: [],
+      },
     })
     expect(mockFrom).not.toHaveBeenCalledWith("organizations")
   })
@@ -264,6 +428,17 @@ describe("getVolunteerDetails", () => {
       ok: false,
       error: { type: "backend", message: "Something went wrong. Please try again." },
     })
+  })
+
+  it("returns a failed last active lookup or waiver read as a backend error", async () => {
+    staff()
+    found()
+    mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } })
+    await expect(getVolunteerDetails(VOLUNTEER_ID)).resolves.toMatchObject({ ok: false, error: { type: "backend" } })
+
+    mockRpc.mockResolvedValue({ data: [], error: null })
+    mockWaivers.mockResolvedValue({ data: null, error: { message: "boom" } })
+    await expect(getVolunteerDetails(VOLUNTEER_ID)).resolves.toMatchObject({ ok: false, error: { type: "backend" } })
   })
 
   it("returns backend errors from the volunteer query", async () => {

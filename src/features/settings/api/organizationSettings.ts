@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import type { Json } from "@/lib/supabase/database.types"
+import { publicFileUrl } from "@/lib/storage"
 
 import { organizationSettingsSchema, type OrganizationSettings } from "../schemas/settingsSchema"
 import {
@@ -14,6 +15,10 @@ import {
 
 export interface SettingsPageData {
   organization: OrganizationSettings
+  /** The onboarding side panel's photo, or null for the built-in one. */
+  onboardingImageUrl: string | null
+  /** Whether applicants must sign the organization's waiver. Open it at /admin/settings/waiver. */
+  hasWaiver: boolean
   applicationQuestions: CustomQuestion[]
   registrationQuestions: CustomQuestion[]
 }
@@ -27,8 +32,10 @@ function settingsObject(settings: Json): Record<string, Json | undefined> {
  * Server Action or a server component; do not add "use server" to this file.
  *
  * Admin-only. Everything the settings page shows: the organization's name,
- * default rejection message, event categories, and skill options, and its
- * custom questions for applications and event signups, in order.
+ * contact address, default rejection message, event categories, skill
+ * options and onboarding values (tagline, review time, photo, waiver,
+ * auto-accept), and its own custom questions for applications and event
+ * signups, in order. Each event's own questions belong to the event.
  */
 export async function getSettings(): Promise<SettingsResult<SettingsPageData>> {
   const context = await getAdminContext()
@@ -38,13 +45,16 @@ export async function getSettings(): Promise<SettingsResult<SettingsPageData>> {
   const [organizationResult, fieldsResult] = await Promise.all([
     supabase
       .from("organizations")
-      .select("name, default_rejection_message, settings")
+      .select(
+        "name, default_rejection_message, settings, contact_email, estimated_review_time, onboarding_tagline, onboarding_image_path, auto_accept_applications, waiver_path"
+      )
       .eq("id", organizationId)
       .maybeSingle(),
     supabase
       .from("custom_fields")
       .select("*")
       .eq("organization_id", organizationId)
+      .is("event_id", null)
       .order("position")
       // Same tie-break as the questions snapshot the database saves with each answer.
       .order("id"),
@@ -66,7 +76,13 @@ export async function getSettings(): Promise<SettingsResult<SettingsPageData>> {
         defaultRejectionMessage: organization.default_rejection_message,
         eventCategories: textList(settings.event_categories),
         skills: textList(settings.skills),
+        contactEmail: organization.contact_email,
+        estimatedReviewTime: organization.estimated_review_time,
+        onboardingTagline: organization.onboarding_tagline,
+        autoAcceptApplications: organization.auto_accept_applications,
       },
+      onboardingImageUrl: publicFileUrl("org-assets", organization.onboarding_image_path),
+      hasWaiver: Boolean(organization.waiver_path),
       applicationQuestions: fields.filter((field) => field.entity_type === "application").map(toCustomQuestion),
       registrationQuestions: fields.filter((field) => field.entity_type === "registration").map(toCustomQuestion),
     },
@@ -75,8 +91,11 @@ export async function getSettings(): Promise<SettingsResult<SettingsPageData>> {
 
 /**
  * Admin-only. Saves the organization's name, default rejection message
- * (blank clears it), event categories, and skill options. Other keys in
- * `settings` are kept as they are.
+ * (blank clears it), event categories, and skill options, and, when given,
+ * its contact address, estimated review time, onboarding tagline and whether
+ * applications are accepted automatically (blank text clears). Other keys in
+ * `settings` are kept as they are. The onboarding photo and the waiver are
+ * files, saved on their own (organizationFiles.ts).
  */
 export async function updateOrganizationSettings(input: unknown): Promise<SettingsResult<OrganizationSettings>> {
   const parsed = organizationSettingsSchema.safeParse(input)
@@ -97,6 +116,7 @@ export async function updateOrganizationSettings(input: unknown): Promise<Settin
   if (readError) return { ok: false, error: fromDatabaseError(readError) }
   if (!current) return { ok: false, error: { type: "not-found" } }
 
+  const { contactEmail, estimatedReviewTime, onboardingTagline, autoAcceptApplications } = parsed.data
   const { data, error } = await supabase
     .from("organizations")
     .update({
@@ -107,6 +127,11 @@ export async function updateOrganizationSettings(input: unknown): Promise<Settin
         event_categories: parsed.data.eventCategories,
         skills: parsed.data.skills,
       },
+      // Left out of the input, a value stays as it is.
+      ...(contactEmail !== undefined && { contact_email: contactEmail }),
+      ...(estimatedReviewTime !== undefined && { estimated_review_time: estimatedReviewTime }),
+      ...(onboardingTagline !== undefined && { onboarding_tagline: onboardingTagline }),
+      ...(autoAcceptApplications !== undefined && { auto_accept_applications: autoAcceptApplications }),
     })
     .eq("id", organizationId)
     .select("id")

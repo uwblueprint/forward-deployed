@@ -26,10 +26,20 @@ import { QUESTION_TYPE_LABELS, QuestionDialog } from "./QuestionDialog"
 export type CustomQuestionsEditorProps = {
   entityType: CustomFieldEntityType
   questions: CustomQuestion[]
+  /**
+   * One event's own registration questions instead of the organization's.
+   * Pass entityType "registration" with it; staff of the event can edit them.
+   */
+  eventId?: string
+  /** Offer "File upload" as an answer type (registration questions only). */
+  allowFileType?: boolean
 }
 
-/** One kind of custom question (application or event signup): add, edit, reorder, remove. */
-export function CustomQuestionsEditor({ entityType, questions }: CustomQuestionsEditorProps) {
+/**
+ * One list of custom questions (the organization's application or event
+ * signup questions, or one event's own): add, edit, reorder, remove.
+ */
+export function CustomQuestionsEditor({ entityType, questions, eventId, allowFileType = false }: CustomQuestionsEditorProps) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -40,7 +50,7 @@ export function CustomQuestionsEditor({ entityType, questions }: CustomQuestions
     ids.splice(index + offset, 0, moved)
     setError(null)
     startTransition(async () => {
-      const result = await reorderCustomFieldsAction({ entityType, ids })
+      const result = await reorderCustomFieldsAction({ entityType, ids, ...(eventId ? { eventId } : {}) })
       if (!result.ok) setError(errorMessage(result.error))
       // Inside the transition, so the buttons stay disabled until the new
       // order arrives and a second quick move can't be built from the old one.
@@ -48,12 +58,17 @@ export function CustomQuestionsEditor({ entityType, questions }: CustomQuestions
     })
   }
 
-  const noun = entityType === "application" ? "application" : "event signup"
+  const empty =
+    entityType === "application"
+      ? "No application questions yet."
+      : eventId
+        ? "No questions for this event yet."
+        : "No event signup questions yet."
 
   return (
     <div className="flex flex-col gap-3">
       {questions.length === 0 ? (
-        <p className="text-body-sm text-muted-foreground">No {noun} questions yet.</p>
+        <p className="text-body-sm text-muted-foreground">{empty}</p>
       ) : (
         <ol className="flex flex-col divide-y rounded-lg border" aria-busy={pending || undefined}>
           {questions.map((question, index) => (
@@ -67,6 +82,9 @@ export function CustomQuestionsEditor({ entityType, questions }: CustomQuestions
                   <span>{QUESTION_TYPE_LABELS[question.fieldType]}</span>
                   {question.required ? <StatusChip tone="brand">Required</StatusChip> : <StatusChip tone="neutral">Optional</StatusChip>}
                 </div>
+                {question.description && (
+                  <p className="text-body-sm break-words text-muted-foreground">{question.description}</p>
+                )}
                 {question.options.length > 0 && (
                   <p className="text-body-sm text-muted-foreground break-words">Options: {question.options.join(", ")}</p>
                 )}
@@ -95,6 +113,8 @@ export function CustomQuestionsEditor({ entityType, questions }: CustomQuestions
                 <QuestionDialog
                   entityType={entityType}
                   question={question}
+                  eventId={eventId}
+                  allowFileType={allowFileType}
                   trigger={
                     <Button type="button" variant="ghost" size="icon-sm" aria-label={`Edit "${question.fieldName}"`} disabled={pending}>
                       <PencilIcon />
@@ -117,6 +137,8 @@ export function CustomQuestionsEditor({ entityType, questions }: CustomQuestions
       <div>
         <QuestionDialog
           entityType={entityType}
+          eventId={eventId}
+          allowFileType={allowFileType}
           trigger={
             <Button type="button" variant="outline" disabled={pending}>
               <PlusIcon />

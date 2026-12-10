@@ -35,16 +35,23 @@ function resumePath(volunteerId: string): string {
  * Figma "attachment" (sm, horizontal, done; 1182:2838 and 1182:3592): a 243px
  * card with a grey icon tile, the file name, "PDF · 2.4 MB", and an "x" when
  * it can be removed. Without the original name (an older draft) it says
- * "Resume" rather than the generated storage name.
+ * "Resume" rather than the generated storage name. The waiver row uses it too,
+ * with its own fallback name, kind and remove label.
  */
 export function ResumeAttachment({
   file,
   onRemove,
   disabled,
+  fallbackName = "Resume",
+  kind = "PDF",
+  removeLabel = "Remove resume",
 }: {
   file?: ResumeFileInfo | null
   onRemove?: () => void
   disabled?: boolean
+  fallbackName?: string
+  kind?: string
+  removeLabel?: string
 }) {
   return (
     <div className="flex w-[243px] max-w-full items-center gap-2.5 rounded-sm border border-border-default bg-background p-1.5">
@@ -52,8 +59,11 @@ export function ResumeAttachment({
         <FileTextIcon aria-hidden className="size-4 text-foreground" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col text-caption-sm leading-4">
-        <span className="truncate font-medium text-foreground">{file?.name ?? "Resume"}</span>
-        <span className="text-muted-foreground">PDF{file ? ` · ${formatFileSize(file.size)}` : ""}</span>
+        <span className="truncate font-medium text-foreground">{file?.name ?? fallbackName}</span>
+        <span className="text-muted-foreground">
+          {kind}
+          {file ? ` · ${formatFileSize(file.size)}` : ""}
+        </span>
       </div>
       {onRemove && (
         <Button
@@ -62,7 +72,7 @@ export function ResumeAttachment({
           size="icon-sm"
           onClick={onRemove}
           disabled={disabled}
-          aria-label="Remove resume"
+          aria-label={removeLabel}
         >
           <XIcon />
         </Button>

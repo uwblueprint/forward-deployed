@@ -1,9 +1,9 @@
 import Link from "next/link"
 
+import { ApplicationAnswers, NoteThread, type NoteThreadProps } from "@/components/common/applicant"
 import { ApplicationStatusChip, DetailList, DetailRow, DetailSection, DetailSections } from "@/components/common/data-display"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { formatAnswer } from "@/lib/applicationAnswers"
 import { formatDate } from "@/lib/format"
 
 import type { VolunteerLatestApplication as LatestApplication } from "../api/volunteerDetails"
@@ -13,14 +13,16 @@ export type VolunteerLatestApplicationProps = {
   application: LatestApplication | null | undefined
   /** Set when it couldn't be loaded. */
   error?: string | null
+  /** The application's internal notes; left out when the viewer can't see them (managers, their own). */
+  notes?: Omit<NoteThreadProps, "className">
 }
 
 /**
  * The profile's Application tab (Figma "Volunteer Directory / Profile",
  * Application): the volunteer's latest application and their answers, with
- * a way into its review page.
+ * a way into its review page, and for admins its internal notes.
  */
-export function VolunteerLatestApplication({ application, error = null }: VolunteerLatestApplicationProps) {
+export function VolunteerLatestApplication({ application, error = null, notes }: VolunteerLatestApplicationProps) {
   if (error) return <p className="text-body-sm text-danger">{error}</p>
   if (application === undefined) {
     return (
@@ -60,27 +62,10 @@ export function VolunteerLatestApplication({ application, error = null }: Volunt
       </DetailSection>
 
       <DetailSection title="Application answers">
-        {application.answers.length === 0 ? (
-          <p className="text-body-sm text-muted-foreground">This application had no questions.</p>
-        ) : (
-          <dl className="flex flex-col gap-4">
-            {application.answers.map((answer) => (
-              <div key={answer.questionId} className="flex flex-col gap-0.5">
-                <dt className="text-caption-md text-muted-foreground">{answer.question}</dt>
-                <dd
-                  className={
-                    answer.answer === null
-                      ? "text-body-md text-muted-foreground"
-                      : "text-body-md wrap-anywhere whitespace-pre-wrap"
-                  }
-                >
-                  {formatAnswer(answer.answer)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
+        <ApplicationAnswers answers={application.answers} size="md" />
       </DetailSection>
+
+      {notes && <NoteThread {...notes} />}
     </DetailSections>
   )
 }

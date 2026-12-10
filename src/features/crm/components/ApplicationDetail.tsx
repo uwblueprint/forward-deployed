@@ -1,23 +1,15 @@
 import Link from "next/link"
 
+import { ApplicantDocuments, ApplicationAnswers, NoteThread } from "@/components/common/applicant"
 import { AvailabilityGrid } from "@/components/common/availability-grid"
-import {
-  DetailList,
-  DetailRow,
-  DetailSection,
-  DetailSections,
-  DocumentLink,
-  PageHeader,
-  TagList,
-} from "@/components/common/data-display"
+import { DetailList, DetailRow, DetailSection, DetailSections, PageHeader, TagList } from "@/components/common/data-display"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { formatAnswer } from "@/lib/applicationAnswers"
 import { formatDate, fullName } from "@/lib/format"
 
+import { addApplicationNoteAction, deleteApplicationNoteAction } from "../api/actions"
 import type { ApplicationReview, ApplicationSummary } from "../api/applicationReview"
 import { ApplicantsList } from "./ApplicantsList"
 import { ApplicationDecisionPanel } from "./ApplicationDecisionPanel"
-import { ApplicationNoteCard } from "./ApplicationNoteCard"
 import { APPLICATION_STATUS_LABEL, ApplicationStatusBadge } from "./ApplicationStatusBadge"
 
 export type ApplicationDetailProps = {
@@ -141,14 +133,15 @@ export function ApplicationDetail({
             </DetailSection>
 
             <DetailSection title="Documents">
-              <div className="flex flex-col gap-2">
-                <h3 className="text-body-sm text-muted-foreground">Resume</h3>
-                {application.hasResume ? (
-                  <DocumentLink href={`/admin/applications/${application.id}/resume`} name="View resume" detail="PDF" />
-                ) : (
-                  <p className="text-body-sm text-muted-foreground">No resume was submitted.</p>
-                )}
-              </div>
+              <ApplicantDocuments
+                resume={
+                  application.hasResume
+                    ? { href: `/admin/applications/${application.id}/resume`, file: application.resumeFile }
+                    : null
+                }
+                waivers={application.signedWaivers}
+                waiverHref={(waiver) => `/admin/volunteers/${volunteer.id}/waivers/${waiver.id}`}
+              />
             </DetailSection>
           </div>
 
@@ -157,26 +150,7 @@ export function ApplicationDetail({
           </DetailSection>
 
           <DetailSection title="Application answers">
-            {application.answers.length === 0 ? (
-              <p className="text-body-sm text-muted-foreground">This application had no questions.</p>
-            ) : (
-              <dl className="flex flex-col gap-4">
-                {application.answers.map((answer) => (
-                  <div key={answer.questionId} className="flex flex-col gap-0.5">
-                    <dt className="text-caption-md text-muted-foreground">{answer.question}</dt>
-                    <dd
-                      className={
-                        answer.answer === null
-                          ? "text-body-sm text-muted-foreground"
-                          : "text-body-sm wrap-anywhere whitespace-pre-wrap"
-                      }
-                    >
-                      {formatAnswer(answer.answer)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+            <ApplicationAnswers answers={application.answers} />
           </DetailSection>
 
           {application.status === "rejected" && (
@@ -187,7 +161,13 @@ export function ApplicationDetail({
             </DetailSection>
           )}
 
-          {application.canManageNote && <ApplicationNoteCard applicationId={application.id} note={application.note} />}
+          {application.canManageNote && (
+            <NoteThread
+              entries={application.notes}
+              onAdd={addApplicationNoteAction.bind(null, application.id)}
+              onDelete={deleteApplicationNoteAction}
+            />
+          )}
 
           {application.otherApplications.length > 0 && (
             <DetailSection title="Other applications">

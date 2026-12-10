@@ -1,6 +1,8 @@
 import type { QuestionValues } from "@/components/common/custom-fields"
 import type { Json } from "@/lib/supabase/database.types"
 
+import { WAIVER_DRAFT_KEY, WAIVER_NAME_DRAFT_KEY, WAIVER_SIZE_DRAFT_KEY, type SignedWaiverFile } from "./signedWaiver"
+
 /**
  * The server-backed application draft (src/features/volunteers/api/applicationDrafts.ts)
  * stores one `responses` JSON blob. The in-progress resume path is kept in
@@ -33,6 +35,8 @@ export interface VolunteerOnboardingDraft {
   responses: QuestionValues
   resumePath: string | null
   resumeFile?: ResumeFileInfo | null
+  /** The signed copy of the organization's waiver, when one was attached. */
+  waiver?: SignedWaiverFile | null
 }
 
 /** "2.4 MB"; files under 0.1 MB read in KB so a small resume does not show as "0.0 MB". */
@@ -48,6 +52,9 @@ export function splitOnboardingDraft(responses: Record<string, Json>): Volunteer
     [RESUME_DRAFT_KEY]: resume,
     [RESUME_NAME_DRAFT_KEY]: name,
     [RESUME_SIZE_DRAFT_KEY]: size,
+    [WAIVER_DRAFT_KEY]: waiverPath,
+    [WAIVER_NAME_DRAFT_KEY]: waiverName,
+    [WAIVER_SIZE_DRAFT_KEY]: waiverSize,
     ...answers
   } = responses
   const resumePath = typeof resume === "string" && resume ? resume : null
@@ -56,5 +63,9 @@ export function splitOnboardingDraft(responses: Record<string, Json>): Volunteer
     resumePath,
     resumeFile:
       resumePath && typeof name === "string" && name && typeof size === "number" ? { name, size } : null,
+    waiver:
+      typeof waiverPath === "string" && waiverPath && typeof waiverName === "string" && waiverName && typeof waiverSize === "number"
+        ? { path: waiverPath, name: waiverName, size: waiverSize }
+        : null,
   }
 }

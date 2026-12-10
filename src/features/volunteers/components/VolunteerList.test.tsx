@@ -16,6 +16,8 @@ vi.mock("next/navigation", () => ({
 }))
 vi.mock("../api/actions", () => ({
   getVolunteerDetailsAction: (id: string) => mockDetails(id),
+  addVolunteerApplicationNoteAction: vi.fn(),
+  deleteVolunteerApplicationNoteAction: vi.fn(),
 }))
 vi.mock("@/lib/download", () => ({
   downloadCsv: (name: string, text: string) => mockDownload(name, text),
@@ -63,14 +65,21 @@ function details(v: VolunteerWithUser): VolunteerDetails {
       submittedAt: "2026-10-02T12:00:00Z",
       reviewedAt: "2026-10-03T12:00:00Z",
       hasResume: true,
+      resumeFile: { name: "zara-cv.pdf", size: 2.4 * 1024 * 1024 },
       answers: [{ questionId: "q1", question: "Why us?", fieldType: "textarea", answer: "To help" }],
     },
     events: [],
     eventsAttended: 0,
-    hours: 0,
+    hours: 6.5,
+    lastActive: "2026-10-20T14:00:00Z",
+    signedWaivers: [],
+    canManageNotes: false,
+    notes: [],
     skillOptions: [],
   }
 }
+
+const LAST_ACTIVE = { v1: "2026-10-20T14:00:00Z", v2: null }
 
 function bodyRows() {
   return screen.getAllByRole("row").slice(1)
@@ -93,26 +102,36 @@ beforeEach(() => {
 
 describe("VolunteerList", () => {
   it("shows the Figma directory columns, in name order with unnamed volunteers last", () => {
-    render(<VolunteerList volunteers={volunteers} />)
+    render(<VolunteerList volunteers={volunteers} lastActive={LAST_ACTIVE} />)
     expect(screen.getByRole("heading", { level: 1, name: "Volunteer Directory" })).toBeInTheDocument()
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
       "",
       "Name",
       "Email",
       "Status",
-      "Date",
+      "Last Active",
       "Open",
     ])
+    // Only Email has a sort arrow in Figma.
+    expect(screen.queryByRole("button", { name: /Last Active/ })).not.toBeInTheDocument()
     expect(names()).toEqual(["Maya Chen", "Zara Ali", "Unnamed volunteer"])
   })
 
   it("formats each field", () => {
-    render(<VolunteerList volunteers={volunteers} />)
+    render(<VolunteerList volunteers={volunteers} lastActive={LAST_ACTIVE} />)
     const zara = rowFor("Zara Ali")
     expect(cellUnder("Email", zara)).toBe("zara@example.com")
     expect(cellUnder("Status", zara)).toBe("Active")
-    expect(cellUnder("Date", zara)).toBe("Oct 01, 2026")
+    expect(cellUnder("Last Active", zara)).toBe("Oct 20, 2026")
     expect(cellUnder("Status", rowFor("Maya Chen"))).toBe("Pending")
+    // Never attended an event.
+    expect(cellUnder("Last Active", rowFor("Maya Chen"))).toBe("Never")
+    expect(cellUnder("Last Active", rowFor("Unnamed volunteer"))).toBe("Never")
+  })
+
+  it("shows a dash for Last Active when the dates couldn't be loaded", () => {
+    render(<VolunteerList volunteers={volunteers} />)
+    expect(cellUnder("Last Active", rowFor("Zara Ali"))).toBe("—")
   })
 
   it("still finds volunteers by the location, skills and availability it doesn't show", async () => {
@@ -142,10 +161,12 @@ describe("VolunteerList", () => {
 
     // The rest loads behind the row's details.
     expect(mockDetails).toHaveBeenCalledWith("v1")
-    expect(await within(flyout).findByRole("link", { name: /View resume/ })).toHaveAttribute(
+    expect(await within(flyout).findByRole("link", { name: "zara-cv.pdf, PDF · 2.4 MB (opens in a new tab)" })).toHaveAttribute(
       "href",
       "/admin/applications/a-v1/resume"
     )
+    expect(within(flyout).getByText("Last Active").nextElementSibling).toHaveTextContent("Oct 20, 2026")
+    expect(within(flyout).getByText("Total hours").nextElementSibling).toHaveTextContent("6.5 hours")
     await user.click(within(flyout).getByRole("tab", { name: "Application" }))
     expect(within(flyout).getByText("To help")).toBeInTheDocument()
 
@@ -179,16 +200,17 @@ describe("VolunteerList", () => {
 
   it("exports the volunteers it shows, or just the ticked ones", async () => {
     const user = userEvent.setup()
-    render(<VolunteerList volunteers={volunteers} />)
+    render(<VolunteerList volunteers={volunteers} lastActive={LAST_ACTIVE} />)
 
     await user.type(screen.getByRole("searchbox", { name: "Search volunteers..." }), "a")
     await user.click(screen.getByRole("button", { name: "Export" }))
     const [fileName, text] = mockDownload.mock.calls[0] as [string, string]
     expect(fileName).toBe("volunteers.csv")
     const lines = text.trim().split("\r\n")
-    expect(lines[0]).toContain("Name,Email,Phone,Location,Status,Skills,Availability,Signed up")
+    expect(lines[0]).toContain("Name,Email,Phone,Location,Status,Skills,Availability,Signed up,Last active")
+    expect(lines[1]).toMatch(/^Maya Chen,.*,Never$/)
     expect(lines[2]).toBe(
-      'Zara Ali,zara@example.com,555-0100,"Kitchener, ON",Active,"Driving, First aid","Mon PM, Wed AM","Oct 01, 2026"'
+      'Zara Ali,zara@example.com,555-0100,"Kitchener, ON",Active,"Driving, First aid","Mon PM, Wed AM","Oct 01, 2026","Oct 20, 2026"'
     )
 
     await user.click(screen.getByRole("checkbox", { name: "Select Maya Chen" }))

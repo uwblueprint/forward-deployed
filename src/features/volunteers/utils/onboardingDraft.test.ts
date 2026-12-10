@@ -10,7 +10,27 @@ describe("splitOnboardingDraft", () => {
       responses: { q1: "Hello" },
       resumePath: "v/abc.pdf",
       resumeFile: { name: "myresume.pdf", size: 2516582 },
+      waiver: null,
     })
+  })
+
+  it("keeps the attached signed waiver apart from the answers", () => {
+    expect(
+      splitOnboardingDraft({
+        q1: "Hello",
+        __resumePath: "v/abc.pdf",
+        __waiverPath: "v/def.jpg",
+        __waiverName: "signed.jpg",
+        __waiverSize: 2048,
+      })
+    ).toMatchObject({
+      responses: { q1: "Hello" },
+      waiver: { path: "v/def.jpg", name: "signed.jpg", size: 2048 },
+    })
+  })
+
+  it("drops a waiver whose details are incomplete", () => {
+    expect(splitOnboardingDraft({ __waiverPath: "v/def.pdf", __waiverSize: 2048 }).waiver).toBeNull()
   })
 
   it("has no file details for a draft saved before they were kept", () => {
@@ -18,6 +38,7 @@ describe("splitOnboardingDraft", () => {
       responses: {},
       resumePath: "v/abc.pdf",
       resumeFile: null,
+      waiver: null,
     })
   })
 
@@ -26,6 +47,7 @@ describe("splitOnboardingDraft", () => {
       responses: {},
       resumePath: null,
       resumeFile: null,
+      waiver: null,
     })
   })
 })
