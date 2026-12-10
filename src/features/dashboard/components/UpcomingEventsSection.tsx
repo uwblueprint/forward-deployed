@@ -1,6 +1,7 @@
-import { ChevronLeftIcon, ChevronRightIcon, PartyPopperIcon } from "lucide-react"
+import { PartyPopperIcon } from "lucide-react"
 import Link from "next/link"
 
+import { Pagination } from "@/components/common/pagination"
 import { buttonVariants } from "@/components/ui/button"
 import { formatEventDay } from "@/features/events"
 
@@ -29,8 +30,6 @@ function groupByDay(events: UpcomingEvent[]) {
 
 export function UpcomingEventsSection({ events, page, pageSize, totalCount }: UpcomingEventsSectionProps) {
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
-  const hasPrevious = page > 1
-  const hasNext = page < totalPages
 
   return (
     <section aria-labelledby="upcoming-events" className="flex flex-col gap-3">
@@ -66,41 +65,12 @@ export function UpcomingEventsSection({ events, page, pageSize, totalCount }: Up
       )}
 
       {(totalPages > 1 || page > totalPages) && (
-        <nav aria-label="Pagination" className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-caption-md text-muted-foreground tabular-nums">
             Page {page} of {totalPages}
           </span>
-          <div className="flex items-center gap-1">
-            {hasPrevious ? (
-              <Link
-                href={`/admin/dashboard?page=${Math.min(page - 1, totalPages)}`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <ChevronLeftIcon />
-                Previous
-              </Link>
-            ) : (
-              <button type="button" disabled className={buttonVariants({ variant: "outline", size: "sm" })}>
-                <ChevronLeftIcon />
-                Previous
-              </button>
-            )}
-            {hasNext ? (
-              <Link
-                href={`/admin/dashboard?page=${page + 1}`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                Next
-                <ChevronRightIcon />
-              </Link>
-            ) : (
-              <button type="button" disabled className={buttonVariants({ variant: "outline", size: "sm" })}>
-                Next
-                <ChevronRightIcon />
-              </button>
-            )}
-          </div>
-        </nav>
+          <Pagination page={page} pageCount={totalPages} getPageHref={(target) => `/admin/dashboard?page=${target}`} />
+        </div>
       )}
     </section>
   )

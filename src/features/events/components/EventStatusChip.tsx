@@ -1,7 +1,6 @@
 import { BanIcon, CheckIcon, ClockIcon, UsersIcon, XIcon } from "lucide-react"
-import { cn } from "@/lib/utils"
 
-import { Badge } from "@/components/ui/badge"
+import { StatusChip, type StatusTone } from "@/components/common/data-display"
 import type { Event } from "@/lib/adapters/types"
 
 import type { DerivedEventState } from "../utils/eventState"
@@ -9,11 +8,11 @@ import { spotsLeft } from "../utils/formatEvent"
 
 type Tone = "info" | "danger" | "success" | "muted"
 
-const TONES: Record<Tone, string> = {
-  info: "bg-info-muted text-info",
-  danger: "bg-destructive-muted text-danger",
-  success: "bg-success-muted text-success",
-  muted: "bg-muted text-muted-foreground",
+const TONES: Record<Tone, StatusTone> = {
+  info: "info",
+  danger: "danger",
+  success: "success",
+  muted: "neutral",
 }
 
 export interface EventChip {
@@ -50,11 +49,9 @@ export function eventChip(
 }
 
 export function EventStatusChip({ chip, className }: { chip: EventChip; className?: string }) {
-  const Icon = ICONS[chip.icon]
   return (
-    <Badge className={cn("h-6 rounded-full px-2.5 text-caption-sm", TONES[chip.tone], className)}>
-      <Icon aria-hidden data-icon="inline-start" />
+    <StatusChip tone={TONES[chip.tone]} icon={ICONS[chip.icon]} className={className}>
       {chip.label}
-    </Badge>
+    </StatusChip>
   )
 }

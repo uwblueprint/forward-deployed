@@ -1,10 +1,10 @@
 "use client"
 
-import { LayoutGridIcon, ListIcon, SearchIcon } from "lucide-react"
+import { LayoutGridIcon, ListIcon } from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { PageHeader } from "@/components/common/data-display"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { SearchField } from "@/components/common/forms"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { Event } from "@/lib/adapters/types"
 import { cn } from "@/lib/utils"
@@ -92,23 +92,18 @@ export function StaffEventBrowser({ events, now }: StaffEventBrowserProps) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList variant="line">
             {tabs.map((tab) => (
-              <TabsTrigger key={tab.value} value={tab.value} className="px-2 after:bg-primary">
+              <TabsTrigger key={tab.value} value={tab.value}>
                 {tab.label}
               </TabsTrigger>
             ))}
           </TabsList>
-          <InputGroup className="w-full sm:max-w-xs">
-            <InputGroupAddon>
-              <SearchIcon aria-hidden />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              aria-label="Search Events"
-              placeholder="Search Events"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </InputGroup>
+          <SearchField
+            className="w-full sm:max-w-xs"
+            aria-label="Search Events"
+            placeholder="Search Events"
+            value={query}
+            onValueChange={setQuery}
+          />
         </div>
 
         {tabs.map((tab) => (

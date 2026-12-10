@@ -24,7 +24,7 @@ export function EventList({ events, volunteerStatus, filtered, now }: EventListP
   return (
     <div className="flex flex-col gap-4">
       {blockedReason && (
-        <Alert className="border-info-border bg-info-muted text-info">
+        <Alert variant="info">
           <InfoIcon aria-hidden />
           <AlertDescription className="text-current">{blockedReason}</AlertDescription>
         </Alert>

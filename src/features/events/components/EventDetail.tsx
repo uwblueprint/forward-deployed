@@ -318,6 +318,7 @@ function DetailRow({ icon, label, children }: { icon: React.ReactNode; label: st
 }
 
 const FEEDBACK_ICONS = { success: CircleCheckIcon, error: TriangleAlertIcon, info: InfoIcon }
+const FEEDBACK_VARIANTS = { success: "success", error: "destructive", info: "info" } as const
 
 function FeedbackAlert({ feedback }: { feedback: Feedback }) {
   const Icon = FEEDBACK_ICONS[feedback.tone]
@@ -325,11 +326,7 @@ function FeedbackAlert({ feedback }: { feedback: Feedback }) {
     <Alert
       // The surrounding live region announces it; no nested role="alert".
       role={undefined}
-      variant={feedback.tone === "error" ? "destructive" : "default"}
-      className={cn(
-        feedback.tone === "success" && "border-success-border bg-success-muted text-success",
-        feedback.tone === "info" && "border-info-border bg-info-muted text-info"
-      )}
+      variant={FEEDBACK_VARIANTS[feedback.tone]}
     >
       <Icon aria-hidden />
       <AlertDescription className="text-current">{feedback.message}</AlertDescription>

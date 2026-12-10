@@ -600,10 +600,10 @@ export function VolunteerOnboardingWizard({
                     </dl>
                   </SummaryCard>
 
-                  <Alert className="items-start gap-x-2 border-border-default bg-background px-4 py-3">
-                    <WarningIcon className="size-4 text-warning" />
-                    <AlertTitle className="text-warning">Confirm your answers</AlertTitle>
-                    <AlertDescription className="col-start-2 text-muted-foreground">
+                  <Alert variant="warning" className="items-start">
+                    <WarningIcon className="size-4" />
+                    <AlertTitle>Confirm your answers</AlertTitle>
+                    <AlertDescription>
                       To prevent misidentification, please check that your responses are accurate.
                     </AlertDescription>
                     <label className="col-span-2 mt-2.5 flex w-full items-center gap-2 rounded-[6px] bg-muted p-2 text-body-sm">

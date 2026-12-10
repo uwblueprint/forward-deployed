@@ -226,10 +226,10 @@ export function EventOverviewCard({ event, registrations, started }: EventOvervi
 
           <Tabs defaultValue="volunteers" className="gap-4">
             <TabsList variant="line">
-              <TabsTrigger value="volunteers" className="px-2 after:bg-primary">
+              <TabsTrigger value="volunteers">
                 Volunteers
               </TabsTrigger>
-              <TabsTrigger value="attendance" className="px-2 after:bg-primary">
+              <TabsTrigger value="attendance">
                 Attendance
               </TabsTrigger>
             </TabsList>

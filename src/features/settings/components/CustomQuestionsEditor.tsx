@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import { StatusChip } from "@/components/common/data-display"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -65,7 +65,7 @@ export function CustomQuestionsEditor({ entityType, questions }: CustomQuestions
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5 text-body-sm text-muted-foreground">
                   <span>{QUESTION_TYPE_LABELS[question.fieldType]}</span>
-                  {question.required ? <Badge variant="secondary">Required</Badge> : <Badge variant="outline">Optional</Badge>}
+                  {question.required ? <StatusChip tone="brand">Required</StatusChip> : <StatusChip tone="neutral">Optional</StatusChip>}
                 </div>
                 {question.options.length > 0 && (
                   <p className="text-body-sm text-muted-foreground break-words">Options: {question.options.join(", ")}</p>

@@ -23,6 +23,19 @@ describe("InitialsAvatar", () => {
     expect(container.firstChild).toHaveAttribute("aria-hidden", "true")
     expect(container).toHaveTextContent("ZA")
   })
+
+  it.each(["sm", "md", "lg"] as const)("shows the initials at size %s", (size) => {
+    const { container } = render(<InitialsAvatar name="Zara Ali" size={size} />)
+    expect(container).toHaveTextContent("ZA")
+  })
+
+  it("keeps the initials showing while a photo has not loaded, and stays hidden", () => {
+    // jsdom never loads images, which is the same as a slow or broken photo.
+    const { container } = render(<InitialsAvatar name="Zara Ali" src="https://example.com/zara.jpg" />)
+    expect(container.firstChild).toHaveAttribute("aria-hidden", "true")
+    expect(container).toHaveTextContent("ZA")
+    expect(screen.queryByRole("img")).not.toBeInTheDocument()
+  })
 })
 
 describe("VolunteerStatusChip", () => {

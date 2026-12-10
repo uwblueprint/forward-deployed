@@ -1,6 +1,6 @@
 import Link from "next/link"
 
-import { LocationPill } from "@/components/common/data-display"
+import { LocationPill, StatusChip } from "@/components/common/data-display"
 import { buttonVariants } from "@/components/ui/button"
 import { formatEventTimeRange } from "@/features/events"
 
@@ -21,9 +21,9 @@ export function UpcomingEventRow({ event }: { event: UpcomingEvent }) {
       </div>
       {event.location && <LocationPill location={event.location} />}
       <div className="flex items-center justify-between">
-        <span className="rounded-full bg-info-muted px-3 py-1 text-caption-md font-medium text-info">
+        <StatusChip tone="info" size="md">
           {volunteersLabel(event)}
-        </span>
+        </StatusChip>
         <Link href={`/admin/events/${event.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
           Manage Event
         </Link>

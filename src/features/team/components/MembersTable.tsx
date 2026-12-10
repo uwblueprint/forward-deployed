@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 
-import { Badge } from "@/components/ui/badge"
+import { StatusChip } from "@/components/common/data-display"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -131,9 +131,9 @@ function MemberRow({ member }: { member: TeamMember }) {
       <TableCell>
         {name}
         {member.isCurrentUser && (
-          <Badge variant="secondary" className="ml-2">
+          <StatusChip tone="neutral" className="ml-2">
             You
-          </Badge>
+          </StatusChip>
         )}
       </TableCell>
       <TableCell>{member.email}</TableCell>

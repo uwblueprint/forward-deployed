@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { DownloadIcon } from "lucide-react"
 
-import { PageHeader } from "@/components/common/data-display/PageHeader"
+import { PageHeader, StatusChip } from "@/components/common/data-display"
 import { MetricCard } from "@/components/common/metrics"
 import { EmptyState } from "@/components/common/states"
 import { buttonVariants } from "@/components/ui/button"
@@ -67,9 +67,7 @@ export function AnalyticsReportView({ report }: { report: AnalyticsReport }) {
                     <TableCell className="whitespace-nowrap">{formatEventDay(event)}</TableCell>
                     <TableCell className="max-w-56 truncate text-muted-foreground">{event.location ?? "-"}</TableCell>
                     <TableCell>
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-caption-sm text-muted-foreground">
-                        Completed
-                      </span>
+                      <StatusChip tone="neutral">Completed</StatusChip>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       {event.capacity == null ? event.registered : `${event.registered} / ${event.capacity}`}

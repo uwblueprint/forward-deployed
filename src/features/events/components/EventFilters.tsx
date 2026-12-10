@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { CalendarIcon, MapPinIcon, SearchIcon, XIcon } from "lucide-react"
+import { CalendarIcon, MapPinIcon, XIcon } from "lucide-react"
 
+import { SearchField } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -131,18 +131,14 @@ export function EventFilters({ values, categories, locations }: EventFiltersProp
   return (
     <div className="flex flex-col gap-2" aria-busy={pending}>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
-        <InputGroup className="h-9 bg-background sm:w-80">
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label="Search events by name"
-            placeholder="Search events by name"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </InputGroup>
+        <SearchField
+          size="lg"
+          className="sm:w-80"
+          aria-label="Search events by name"
+          placeholder="Search events by name"
+          value={query}
+          onValueChange={setQuery}
+        />
 
         <Popover>
           <PopoverTrigger render={<Button variant={current.from || current.to ? "default" : "outline"} size="lg" />}>
@@ -191,17 +187,14 @@ export function EventFilters({ values, categories, locations }: EventFiltersProp
                 if (locationQuery.trim()) chooseLocation(locationQuery.trim())
               }}
             >
-              <InputGroup className="h-9">
-                <InputGroupAddon>
-                  <SearchIcon aria-hidden />
-                </InputGroupAddon>
-                <InputGroupInput
-                  aria-label="Search locations"
-                  placeholder="Search"
-                  value={locationQuery}
-                  onChange={(e) => setLocationQuery(e.target.value)}
-                />
-              </InputGroup>
+              <SearchField
+                type="text"
+                clearLabel="Clear location search"
+                aria-label="Search locations"
+                placeholder="Search"
+                value={locationQuery}
+                onValueChange={setLocationQuery}
+              />
             </form>
             <ul className="flex max-h-60 flex-col overflow-y-auto">
               {locationMatches.map((location) => (
@@ -235,7 +228,7 @@ export function EventFilters({ values, categories, locations }: EventFiltersProp
           value={current.category || ALL_CATEGORIES}
           onValueChange={(value) => apply({ category: !value || value === ALL_CATEGORIES ? "" : String(value) })}
         >
-          <SelectTrigger aria-label="Category" className="h-9 bg-background data-[size=default]:h-9">
+          <SelectTrigger size="lg" aria-label="Category">
             <SelectValue>
               {(value: string | null) => (!value || value === ALL_CATEGORIES ? "All categories" : value)}
             </SelectValue>

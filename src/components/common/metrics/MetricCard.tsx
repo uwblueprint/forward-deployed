@@ -1,5 +1,6 @@
 import Link from "next/link"
 
+import { StatusChip } from "@/components/common/data-display"
 import { cn } from "@/lib/utils"
 
 export type MetricCardBadge = {
@@ -26,7 +27,8 @@ export type MetricCardProps = {
  * <MetricCard label="Volunteers" value={12} href="/admin/volunteers"
  *   badge={{ label: "2 Awaiting Review", href: "/admin/applications" }} />
  */
-const TILE = "flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-xs"
+// Figma card: bg/primary, 1px border/subtle, 8px radius, no shadow (the Cards frame draws none).
+const TILE = "flex flex-col gap-2 rounded-xl border border-border bg-card p-3"
 
 export function MetricCard({ label, value, href, badge, className }: MetricCardProps) {
   const content = (
@@ -46,12 +48,10 @@ export function MetricCard({ label, value, href, badge, className }: MetricCardP
         <div className={TILE}>{content}</div>
       )}
       {badge && (
-        <Link
-          href={badge.href}
-          className="absolute top-3 right-3 rounded-full bg-selected px-2 py-0.5 text-caption-sm font-medium whitespace-nowrap text-brand outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
+        // Figma chip, type Brand.
+        <StatusChip tone="brand" href={badge.href} className="absolute top-3 right-3">
           {badge.label}
-        </Link>
+        </StatusChip>
       )}
     </div>
   )

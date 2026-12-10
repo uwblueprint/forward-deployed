@@ -60,6 +60,13 @@ describe("UpcomingEventsSection", () => {
       expect(screen.getByRole("link", { name: /Next/ })).toHaveAttribute("href", "/admin/dashboard?page=2")
     })
 
+    it("links every page number and marks the current one", () => {
+      render(<UpcomingEventsSection events={[event()]} page={2} pageSize={1} totalCount={3} />)
+      expect(screen.getByRole("link", { name: "Page 1" })).toHaveAttribute("href", "/admin/dashboard?page=1")
+      expect(screen.getByRole("link", { name: "Page 3" })).toHaveAttribute("href", "/admin/dashboard?page=3")
+      expect(screen.getByRole("link", { name: "Page 2" })).toHaveAttribute("aria-current", "page")
+    })
+
     it("disables Next on the last page", () => {
       render(<UpcomingEventsSection events={[event()]} page={3} pageSize={1} totalCount={3} />)
       expect(screen.getByText("Page 3 of 3")).toBeInTheDocument()

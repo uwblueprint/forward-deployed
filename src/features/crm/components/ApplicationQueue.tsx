@@ -2,10 +2,11 @@
 
 import Link from "next/link"
 import { useMemo, useState } from "react"
-import { ChevronRightIcon, InfoIcon } from "lucide-react"
+import { ArrowRightIcon, ChevronRightIcon } from "lucide-react"
 
-import { InitialsAvatar, VOLUNTEER_STATUS_LABEL } from "@/components/common/data-display"
+import { CountBadge, InitialsAvatar, VOLUNTEER_STATUS_LABEL } from "@/components/common/data-display"
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
+import { Banner } from "@/components/ui/banner"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatDate, fullName } from "@/lib/format"
@@ -139,21 +140,20 @@ export function ApplicationQueue({ applications, now }: ApplicationQueueProps) {
   return (
     <div className="flex flex-col gap-4">
       {overdue > 0 && (
-        <div
+        <Banner
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info-border/30 bg-info-muted px-3 py-2 text-info"
+          action={
+            tab !== "pending" && (
+              <Button onClick={() => setTab("pending")}>
+                View
+                <ArrowRightIcon aria-hidden />
+              </Button>
+            )
+          }
         >
-          <p className="flex items-center gap-2 text-body-sm">
-            <InfoIcon aria-hidden className="size-4 shrink-0" />
-            {overdue === 1 ? "1 application has" : `${overdue} applications have`} waited more than{" "}
-            {OVERDUE_AFTER_DAYS} days.
-          </p>
-          {tab !== "pending" && (
-            <Button size="sm" onClick={() => setTab("pending")}>
-              View
-            </Button>
-          )}
-        </div>
+          {overdue === 1 ? "1 application has" : `${overdue} applications have`} waited more than{" "}
+          {OVERDUE_AFTER_DAYS} days.
+        </Banner>
       )}
 
       {/* The tab row scrolls inside itself on a narrow screen, so the page never scrolls sideways. */}
@@ -161,10 +161,8 @@ export function ApplicationQueue({ applications, now }: ApplicationQueueProps) {
         <TabsList variant="line" aria-label="Filter by status">
           {TABS.map(({ value, label }) => (
             <TabsTrigger key={value} value={value}>
-              {label}
-              <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
-                {counts[value]}
-              </span>
+              {label}{" "}
+              <CountBadge count={counts[value]} selected={tab === value} />
             </TabsTrigger>
           ))}
         </TabsList>

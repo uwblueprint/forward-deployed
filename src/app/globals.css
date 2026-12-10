@@ -76,6 +76,7 @@
   --color-button-success: var(--button-success);
   --color-button-success-hover: var(--button-success-hover);
   --color-button-success-pressed: var(--button-success-pressed);
+  --color-scrim: var(--scrim);
   /* Figma effect styles (Drop shadows page). */
   --shadow-slightly-elevated:
     0 1px 1px #0a0a0a0d, 0 2px 1px #0a0a0a08, 0 4px 1px #0a0a0a03;
@@ -161,6 +162,11 @@
   --button-success: #15803d; /* Success button: green/700 (raw in Figma) */
   --button-success-hover: #166534; /* green/800 */
   --button-success-pressed: #14532d; /* green/900 */
+  /*
+   * Behind dialogs, modals and flyouts. Figma announces a "Modal scrim" variable but none
+   * exists yet, so this keeps the value we already used (black at 10%) until it lands.
+   */
+  --scrim: oklch(0 0 0 / 10%);
   /* The design system has no chart palette yet; stock values kept. */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);

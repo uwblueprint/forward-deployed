@@ -47,10 +47,10 @@ describe("ApplicationQueue", () => {
   it("counts each status on its tab", () => {
     render(<ApplicationQueue applications={applications} now={NOW} />)
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "All5",
-      "Pending3",
-      "Approved1",
-      "Rejected1",
+      "All 5",
+      "Pending 3",
+      "Approved 1",
+      "Rejected 1",
     ])
   })
 
