@@ -75,7 +75,7 @@ describe("submitVolunteerOnboarding", () => {
     expect(insertedRow.user_id).toBe(user.id)
     expect(insertedRow.phone).toBe("555-123-4567")
     expect(insertedRow.location).toBe("Waterloo")
-    expect(insertedRow.consent_accepted_at).toBeTruthy()
+    expect(Object.keys(insertedRow)).not.toContain("consent_accepted_at")
     expect(Object.keys(insertedRow)).not.toContain("skills")
     expect(Object.keys(insertedRow)).not.toContain("emergency_contact_name")
     expect(Object.keys(insertedRow)).not.toContain("availability_days")

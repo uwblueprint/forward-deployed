@@ -31,9 +31,10 @@ export async function submitVolunteerOnboardingAction(
 /** Server Action wrapper so the onboarding wizard can call this directly. */
 export async function submitVolunteerApplicationAction(
   responses: unknown = {},
-  resumePath?: unknown
+  resumePath?: unknown,
+  agreedToTerms?: unknown
 ): Promise<VolunteerApplicationResult<{ id: string }>> {
-  return submitVolunteerApplication(responses, resumePath)
+  return submitVolunteerApplication(responses, resumePath, agreedToTerms)
 }
 
 /**

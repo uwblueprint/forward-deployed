@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { mockGetUser, mockVolunteerEq, mockVolunteerMaybeSingle, mockFieldsEq, mockInsert, mockSingle } = vi.hoisted(
+const { mockGetUser, mockVolunteerEq, mockVolunteerMaybeSingle, mockConsentUpdate, mockConsentEq, mockFieldsEq, mockInsert, mockSingle } = vi.hoisted(
   () => ({
     mockGetUser: vi.fn(),
     mockVolunteerEq: vi.fn(),
     mockVolunteerMaybeSingle: vi.fn(),
+    mockConsentUpdate: vi.fn(),
+    mockConsentEq: vi.fn(),
     mockFieldsEq: vi.fn(),
     mockInsert: vi.fn(),
     mockSingle: vi.fn(),
@@ -16,7 +18,10 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: { getUser: mockGetUser },
     from: (table: string) => {
       if (table === "volunteers") {
-        return { select: () => ({ eq: mockVolunteerEq.mockImplementation(() => ({ maybeSingle: mockVolunteerMaybeSingle })) }) }
+        return {
+          select: () => ({ eq: mockVolunteerEq.mockImplementation(() => ({ maybeSingle: mockVolunteerMaybeSingle })) }),
+          update: mockConsentUpdate.mockImplementation(() => ({ eq: mockConsentEq })),
+        }
       }
       if (table === "custom_fields") {
         // .eq("organization_id", ...).eq("entity_type", "application") resolves to the rows.
@@ -48,9 +53,17 @@ const question = {
 
 const resumePath = "volunteer-1/resume.pdf"
 
-function volunteerWithQuestions(questions: (typeof question)[], organizationId: string | null = "org-1") {
+function volunteerWithQuestions(
+  questions: (typeof question)[],
+  organizationId: string | null = "org-1",
+  consentAcceptedAt: string | null = null
+) {
   mockGetUser.mockResolvedValue({ data: { user } })
-  mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: "volunteer-1", organization_id: organizationId }, error: null })
+  mockVolunteerMaybeSingle.mockResolvedValue({
+    data: { id: "volunteer-1", organization_id: organizationId, consent_accepted_at: consentAcceptedAt },
+    error: null,
+  })
+  mockConsentEq.mockResolvedValue({ error: null })
   mockFieldsEq.mockResolvedValue({ data: questions, error: null })
 }
 
@@ -60,7 +73,7 @@ beforeEach(() => {
 
 describe("submitVolunteerApplication", () => {
   it("returns a validation error when the resume is missing", async () => {
-    const result = await submitVolunteerApplication({}, undefined)
+    const result = await submitVolunteerApplication({}, undefined, true)
 
     expect(result).toEqual({
       ok: false,
@@ -72,7 +85,7 @@ describe("submitVolunteerApplication", () => {
   it("returns unauthenticated when there is no session", async () => {
     mockGetUser.mockResolvedValue({ data: { user: null } })
 
-    await expect(submitVolunteerApplication({}, resumePath)).resolves.toEqual({
+    await expect(submitVolunteerApplication({}, resumePath, true)).resolves.toEqual({
       ok: false,
       error: { type: "unauthenticated" },
     })
@@ -82,7 +95,7 @@ describe("submitVolunteerApplication", () => {
     mockGetUser.mockResolvedValue({ data: { user } })
     mockVolunteerMaybeSingle.mockResolvedValue({ data: null, error: null })
 
-    await expect(submitVolunteerApplication({}, resumePath)).resolves.toEqual({
+    await expect(submitVolunteerApplication({}, resumePath, true)).resolves.toEqual({
       ok: false,
       error: { type: "no-profile" },
     })
@@ -93,7 +106,7 @@ describe("submitVolunteerApplication", () => {
     volunteerWithQuestions([question])
     mockSingle.mockResolvedValue({ data: { id: "application-1" }, error: null })
 
-    const result = await submitVolunteerApplication({ q1: "I like helping", phone: "555-123-4567" }, resumePath)
+    const result = await submitVolunteerApplication({ q1: "I like helping", phone: "555-123-4567" }, resumePath, true)
 
     expect(result).toEqual({ ok: true, data: { id: "application-1" } })
     expect(mockVolunteerEq).toHaveBeenCalledWith("user_id", user.id)
@@ -107,7 +120,7 @@ describe("submitVolunteerApplication", () => {
   it("returns a validation error keyed by question id when a required question isn't answered", async () => {
     volunteerWithQuestions([question])
 
-    await expect(submitVolunteerApplication({}, resumePath)).resolves.toEqual({
+    await expect(submitVolunteerApplication({}, resumePath, true)).resolves.toEqual({
       ok: false,
       error: { type: "validation", fieldErrors: { q1: ["Why do you want to volunteer? is required"] } },
     })
@@ -118,7 +131,7 @@ describe("submitVolunteerApplication", () => {
     volunteerWithQuestions([])
     mockSingle.mockResolvedValue({ data: { id: "application-1" }, error: null })
 
-    await expect(submitVolunteerApplication(undefined, resumePath)).resolves.toEqual({
+    await expect(submitVolunteerApplication(undefined, resumePath, true)).resolves.toEqual({
       ok: true,
       data: { id: "application-1" },
     })
@@ -129,7 +142,7 @@ describe("submitVolunteerApplication", () => {
     volunteerWithQuestions([question], null)
     mockSingle.mockResolvedValue({ data: { id: "application-1" }, error: null })
 
-    await expect(submitVolunteerApplication({}, resumePath)).resolves.toEqual({
+    await expect(submitVolunteerApplication({}, resumePath, true)).resolves.toEqual({
       ok: true,
       data: { id: "application-1" },
     })
@@ -145,6 +158,47 @@ describe("submitVolunteerApplication", () => {
     volunteerWithQuestions([])
     mockSingle.mockResolvedValue({ data: null, error: { code, message } })
 
-    await expect(submitVolunteerApplication({}, resumePath)).resolves.toEqual({ ok: false, error })
+    await expect(submitVolunteerApplication({}, resumePath, true)).resolves.toEqual({ ok: false, error })
+  })
+
+  it("refuses to submit when the terms were not accepted, before touching the session", async () => {
+    const result = await submitVolunteerApplication({}, resumePath, false)
+
+    expect(result).toEqual({
+      ok: false,
+      error: { type: "validation", fieldErrors: { agreedToTerms: ["You must accept the terms to continue"] } },
+    })
+    expect(mockGetUser).not.toHaveBeenCalled()
+  })
+
+  it("records consent at submit, before the application is inserted", async () => {
+    volunteerWithQuestions([])
+    mockSingle.mockResolvedValue({ data: { id: "application-1" }, error: null })
+
+    await submitVolunteerApplication({}, resumePath, true)
+
+    expect(mockConsentUpdate).toHaveBeenCalledTimes(1)
+    expect(mockConsentUpdate.mock.calls[0][0].consent_accepted_at).toBeTruthy()
+    expect(mockConsentEq).toHaveBeenCalledWith("id", "volunteer-1")
+    expect(mockConsentUpdate.mock.invocationCallOrder[0]).toBeLessThan(mockInsert.mock.invocationCallOrder[0])
+  })
+
+  it("leaves consent alone when it was already recorded", async () => {
+    volunteerWithQuestions([], "org-1", "2026-11-01T00:00:00Z")
+    mockSingle.mockResolvedValue({ data: { id: "application-1" }, error: null })
+
+    await submitVolunteerApplication({}, resumePath, true)
+
+    expect(mockConsentUpdate).not.toHaveBeenCalled()
+  })
+
+  it("does not insert the application when consent could not be saved", async () => {
+    volunteerWithQuestions([])
+    mockConsentEq.mockResolvedValue({ error: { code: "XX000", message: "boom" } })
+
+    const result = await submitVolunteerApplication({}, resumePath, true)
+
+    expect(result.ok).toBe(false)
+    expect(mockInsert).not.toHaveBeenCalled()
   })
 })

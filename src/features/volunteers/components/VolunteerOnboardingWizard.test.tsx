@@ -276,7 +276,8 @@ describe("VolunteerOnboardingWizard", () => {
     await vi.waitFor(() => expect(mockRefresh).toHaveBeenCalled())
     expect(mockApplicationAction).toHaveBeenCalledWith(
       { q1: "Camp counsellor for 3 years" },
-      RESUME_PATH
+      RESUME_PATH,
+      true
     )
     expect(mockDeleteDraftAction).toHaveBeenCalled()
     expect(loadDraft(FORM_ID)).toBeUndefined()

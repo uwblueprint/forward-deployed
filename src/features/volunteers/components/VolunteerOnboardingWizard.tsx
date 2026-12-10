@@ -349,7 +349,11 @@ export function VolunteerOnboardingWizard({
     setSubmitError(null)
     setSubmitting(true)
     try {
-      const submission = await submitVolunteerApplicationAction(answers, resumePath ?? undefined)
+      const submission = await submitVolunteerApplicationAction(
+        answers,
+        resumePath ?? undefined,
+        consent.agreedToTerms === true
+      )
       if (!submission.ok) {
         setSubmitError(
           submission.error.type === "unauthenticated"

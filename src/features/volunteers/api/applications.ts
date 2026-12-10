@@ -5,7 +5,7 @@ import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { RLS_VIOLATION, UNIQUE_VIOLATION } from "@/lib/pg-errors"
 
-import { resumeSchema } from "../schemas/volunteerSchema"
+import { consentSchema, resumeSchema } from "../schemas/volunteerSchema"
 
 export type VolunteerApplicationError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -30,6 +30,10 @@ export type VolunteerApplicationResult<T> = Result<T, VolunteerApplicationError>
 //   answer. It applies the same rules as the check below, so this only
 //   happens if the organization's questions changed in between.
 const INVALID_ANSWERS = "22023"
+
+// The guard_volunteer_consent trigger sets the real time itself; this only has
+// to be non-null to say "consent given now", so it does not use any clock.
+const CONSENT_GIVEN_SIGNAL = new Date(0).toISOString()
 
 /**
  * Plain server-side function - not a Server Action. Call it from inside a
@@ -57,11 +61,24 @@ const INVALID_ANSWERS = "22023"
  * `resumePath` is the storage path of a resume already uploaded to the
  * `resumes` bucket - upload first, then submit the resulting path. Required,
  * per the frozen onboarding design (FOR-105).
+ *
+ * `agreedToTerms` is the confirm checkbox on the wizard's last step. Consent is
+ * recorded here, at submit, and not when the profile row is first saved: that
+ * happens two steps earlier, before the volunteer has seen the terms.
  */
 export async function submitVolunteerApplication(
   responses: unknown = {},
-  resumePath?: unknown
+  resumePath?: unknown,
+  agreedToTerms?: unknown
 ): Promise<VolunteerApplicationResult<{ id: string }>> {
+  const parsedConsent = consentSchema.safeParse({ agreedToTerms })
+  if (!parsedConsent.success) {
+    return {
+      ok: false,
+      error: { type: "validation", fieldErrors: { agreedToTerms: ["You must accept the terms to continue"] } },
+    }
+  }
+
   const parsedResume = resumeSchema.safeParse({ resumePath })
   if (!parsedResume.success) {
     return { ok: false, error: { type: "validation", fieldErrors: { resumePath: ["Attach your resume as a PDF"] } } }
@@ -75,7 +92,7 @@ export async function submitVolunteerApplication(
 
   const { data: volunteer, error: volunteerError } = await supabase
     .from("volunteers")
-    .select("id, organization_id")
+    .select("id, organization_id, consent_accepted_at")
     .eq("user_id", user.id)
     .maybeSingle()
 
@@ -104,6 +121,17 @@ export async function submitVolunteerApplication(
   const validated = validateCustomFieldAnswers(fields, responses)
   if (!validated.ok) {
     return { ok: false, error: { type: "validation", fieldErrors: validated.fieldErrors } }
+  }
+
+  if (!volunteer.consent_accepted_at) {
+    const { error: consentError } = await supabase
+      .from("volunteers")
+      .update({ consent_accepted_at: CONSENT_GIVEN_SIGNAL })
+      .eq("id", volunteer.id)
+
+    if (consentError) {
+      return { ok: false, error: backendError("volunteers/applications", consentError) }
+    }
   }
 
   const { data: application, error: applicationError } = await supabase

@@ -19,18 +19,12 @@ function validationError(fieldErrors: Record<string, string[]>): VolunteerOnboar
   return { type: "validation", fieldErrors }
 }
 
-// The guard_volunteer_consent trigger stamps the authoritative time itself
-// on insert/update; this constant only needs to be non-null to signal
-// "consent given now" and is never read back as the real timestamp, so it
-// isn't derived from the client's clock.
-const CONSENT_GIVEN_SIGNAL = new Date(0).toISOString()
-
 /**
  * Plain server-side function — not a Server Action. Call it from inside a
  * Server Action or Route Handler; do not add "use server" to this file.
  *
  * Writes the wizard's first two steps (Details, Availability) to
- * `public.volunteers` (phone, location, consent) and
+ * `public.volunteers` (phone, location) and
  * `public.volunteer_availability` (one row per selected day x shift cell)
  * for the current authenticated user. Re-validates server-side via the same
  * schema the wizard already validated those two steps against - never trust
@@ -51,9 +45,8 @@ const CONSENT_GIVEN_SIGNAL = new Date(0).toISOString()
  * Field mapping notes (see supabase/migrations/20261027220355_create_tables.sql,
  * .../20261104002935_access_control.sql, and
  * .../20261127021941_availability_grid_and_resume.sql):
- * - `agreedToTerms` (boolean) -> `consent_accepted_at` (timestamptz): the
- *   guard_volunteer_consent trigger stamps the authoritative time itself on
- *   insert/update, so any non-null timestamp here just signals "yes, now."
+ * - Consent is not written here. The volunteer only sees the terms on the
+ *   wizard's last step, so `submitVolunteerApplication` records it at submit.
  * - `first_name`/`last_name` aren't written here at all: they're collected at
  *   registration (#19) and this form only displays them read-only. `email`
  *   isn't submitted either - it's mirrored onto `users.email` from
@@ -82,7 +75,6 @@ export async function submitVolunteerOnboarding(
       user_id: user.id,
       phone: payload.phone,
       location: payload.location,
-      consent_accepted_at: CONSENT_GIVEN_SIGNAL,
     })
     .select("id")
     .single()
