@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { ArrowUpRightIcon } from "lucide-react"
 
-import { accountIdentity } from "@/components/common/navigation"
+import { accountIdentity, givenName } from "@/components/common/navigation"
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/states"
 import { buttonVariants } from "@/components/ui/button"
 import { requireRole } from "@/features/auth"
@@ -20,12 +20,6 @@ import { publicFileUrl } from "@/lib/storage"
 // How many of each the home page previews; the full lists live on the Events page.
 const UPCOMING_SHOWN = 3
 const DISCOVER_SHOWN = 8
-
-// Only a real name: accountIdentity falls back to the email, which is no way to greet someone.
-function givenName(metadata: Record<string, unknown> | undefined): string | null {
-  const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
-  return text(metadata?.first_name) || text(metadata?.full_name).split(/\s+/)[0] || null
-}
 
 const registeredHref = eventsPageHref({ tab: "registered", view: "grid", month: "" })
 

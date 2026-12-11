@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { isAllowedOrigin } from "@/lib/allowed-origin";
+import { isAllowedOrigin, isLocalHostname } from "@/lib/allowed-origin";
 import { getSafeRedirectPath } from "@/lib/safe-redirect";
 import { getSession } from "@/lib/supabase/session";
 import {
@@ -78,11 +78,6 @@ function toErrorState(
   return { status: "error", ...authErrorMessage(error, context) };
 }
 
-function isLocalhost(host: string): boolean {
-  const hostname = host.split(":")[0];
-  return hostname === "localhost" || hostname === "127.0.0.1";
-}
-
 /**
  * Browsers send `Origin` on same-origin POSTs (including Server Action
  * submissions), so prefer it. Fall back to `host` + `x-forwarded-proto`
@@ -109,7 +104,7 @@ function resolveOrigin(
 
   const protocol =
     headersList.get("x-forwarded-proto") ??
-    (isLocalhost(host) ? "http" : "https");
+    (isLocalHostname(host.split(":")[0]) ? "http" : "https");
 
   const fallbackOrigin = `${protocol}://${host}`;
   return isAllowedOrigin(fallbackOrigin) ? fallbackOrigin : undefined;

@@ -41,7 +41,7 @@ import {
   type VolunteerFilters,
 } from "../utils/volunteerFilters"
 
-export type VolunteerFilterMenuProps = {
+type VolunteerFilterMenuProps = {
   filters: VolunteerFilters
   onChange: (filters: VolunteerFilters) => void
   options: FilterOptions

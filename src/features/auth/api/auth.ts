@@ -1,7 +1,7 @@
 import type { Session, User } from "@supabase/supabase-js";
-import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Result } from "@/lib/result";
+import { validationFailure } from "@/lib/server-errors";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -16,6 +16,7 @@ import {
   type ResetPasswordInput,
   type VerifyResetCodeInput,
 } from "../schemas/authSchema";
+import { isRateLimitError } from "./authErrorMessage";
 
 /*
  * Plain server-side functions — not Server Actions. Call them from inside a
@@ -41,13 +42,6 @@ export type AuthSessionData = {
 
 type Failure = { ok: false; error: AuthError };
 
-function invalid(error: z.ZodError): Failure {
-  return {
-    ok: false,
-    error: { type: "validation", fieldErrors: z.flattenError(error).fieldErrors },
-  };
-}
-
 /**
  * Keeps Supabase's `code`/`status` so callers can map the failure to
  * friendly copy (see `authErrorMessage`) instead of showing raw text.
@@ -72,7 +66,7 @@ export async function signInWithEmail(
   input: LoginInput,
 ): Promise<AuthResult<AuthSessionData>> {
   const parsed = loginSchema.safeParse(input);
-  if (!parsed.success) return invalid(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.auth.signInWithPassword({
@@ -89,7 +83,7 @@ export async function signUpWithEmail(
   options?: { emailRedirectTo?: string },
 ): Promise<AuthResult<AuthSessionData>> {
   const parsed = registerSchema.safeParse(input);
-  if (!parsed.success) return invalid(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.auth.signUp({
@@ -110,15 +104,6 @@ export async function signUpWithEmail(
   return { ok: true, data: { user: data.user, session: data.session } };
 }
 
-const RATE_LIMIT_CODES = new Set(["over_email_send_rate_limit", "over_request_rate_limit"]);
-
-function isRateLimitError(error: { code?: string; status?: number }): boolean {
-  return (
-    (error.code !== undefined && RATE_LIMIT_CODES.has(error.code)) ||
-    error.status === 429
-  );
-}
-
 /**
  * Unlike `requestPasswordReset`'s `resetPasswordForEmail`, Supabase's
  * `resend` can return account-revealing errors (e.g. `user_not_found`, or an
@@ -131,7 +116,7 @@ export async function resendVerificationEmail(
   options?: { emailRedirectTo?: string },
 ): Promise<AuthResult<null>> {
   const parsed = resendVerificationSchema.safeParse(input);
-  if (!parsed.success) return invalid(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.resend({
@@ -171,7 +156,7 @@ export async function requestPasswordReset(
   input: ForgotPasswordInput,
 ): Promise<AuthResult<null>> {
   const parsed = forgotPasswordSchema.safeParse(input);
-  if (!parsed.success) return invalid(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   // No redirectTo: this is the code-based flow (the email contains {{ .Token }}
@@ -194,7 +179,7 @@ export async function verifyResetCode(
   input: VerifyResetCodeInput,
 ): Promise<AuthResult<AuthSessionData>> {
   const parsed = verifyResetCodeSchema.safeParse(input);
-  if (!parsed.success) return invalid(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.auth.verifyOtp({
@@ -212,7 +197,7 @@ export async function updatePassword(
   input: ResetPasswordInput,
 ): Promise<AuthResult<null>> {
   const parsed = resetPasswordSchema.safeParse(input);
-  if (!parsed.success) return invalid(parsed.error);
+  if (!parsed.success) return validationFailure(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.updateUser({

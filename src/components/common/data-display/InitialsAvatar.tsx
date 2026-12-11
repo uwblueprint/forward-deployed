@@ -11,7 +11,7 @@ export function initialsOf(name: string): string {
   return (first + last).toUpperCase()
 }
 
-export type InitialsAvatarProps = {
+type InitialsAvatarProps = {
   name: string
   /** sm 24px, md 32px, lg 40px (Figma avatar Small, Medium, Large). */
   size?: "sm" | "md" | "lg"

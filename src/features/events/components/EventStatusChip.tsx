@@ -34,7 +34,7 @@ export type EventChipKind =
   | "completed"
   | "cancelled"
 
-export interface EventChip {
+interface EventChip {
   kind: EventChipKind
   label: string
 }
@@ -59,7 +59,7 @@ const EVENT_CHIP_STYLES: Record<EventChipKind, { tone: StatusTone; icon: LucideI
   cancelled: { tone: "neutral", icon: BanIcon },
 }
 
-export interface EventChipOptions {
+interface EventChipOptions {
   /** False for a pending or rejected volunteer, or one with no profile. */
   eligible: boolean
   /** The volunteer holds a spot. */

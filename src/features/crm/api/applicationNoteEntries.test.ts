@@ -8,9 +8,9 @@ const db = createQueryMock()
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(async () => ({ auth: { getUser: mockGetUser }, from: (table: string) => db.from(table) })),
 }))
-vi.mock("@/features/auth", () => ({ getUserRole: mockGetUserRole }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: mockGetUserRole }))
 
-import { addApplicationNote, deleteApplicationNote, listApplicationNotes } from "./applicationNoteEntries"
+import { addApplicationNote, deleteApplicationNote, readNoteThread } from "./applicationNoteEntries"
 
 const APP = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
 const NOTE = "7f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
@@ -111,18 +111,12 @@ describe("deleteApplicationNote", () => {
   })
 })
 
-describe("listApplicationNotes", () => {
-  it("is for admins only", async () => {
-    signedInAs("manager")
-    await expect(listApplicationNotes(APP)).resolves.toEqual({ ok: false, error: { type: "not-allowed" } })
-  })
-
+describe("readNoteThread", () => {
   it("reports a failed read as a backend error", async () => {
-    signedInAs("admin")
     db.respond("application_note_entries.select", { data: null, error: { code: "XX000", message: "boom" } })
     db.respond("application_notes.select", { data: null, error: null })
 
-    await expect(listApplicationNotes(APP)).resolves.toEqual({
+    await expect(readNoteThread({ from: (table: string) => db.from(table) } as never, APP, "u1")).resolves.toEqual({
       ok: false,
       error: { type: "backend", message: "Something went wrong. Please try again." },
     })

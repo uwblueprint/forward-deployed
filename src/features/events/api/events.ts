@@ -4,12 +4,11 @@ import { z } from "zod"
 import type { Event } from "@/lib/adapters/types"
 import type { Database, Enums } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
+import { staffSession } from "@/lib/staff-session"
 
 import { deriveEventState } from "../utils/eventState"
-import { staffSession } from "./staffContext"
-import { invalid } from "./validation"
 
 export type EventQueryError =
   | { type: "unauthenticated" }
@@ -174,7 +173,7 @@ const staffFiltersSchema = z.object({
  */
 export async function getEvents(filters: StaffEventFilters = {}): Promise<EventQueryResult<Event[]>> {
   const parsed = staffFiltersSchema.safeParse(filters ?? {})
-  if (!parsed.success) return invalid(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
   const { status, range } = parsed.data
 
   const session = await staffSession()

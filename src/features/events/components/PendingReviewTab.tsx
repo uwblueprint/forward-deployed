@@ -25,7 +25,7 @@ import { actionsColumn, emailColumn, nameColumn, roleColumns, roleNameLookup } f
 
 type QueueFilter = "pending" | "rejected"
 
-export type PendingReviewTabProps = {
+type PendingReviewTabProps = {
   event: Event
   /** The whole roster; the tab shows the sign-ups waiting (and, through Filters, the rejected ones). */
   registrations: EventRegistration[]

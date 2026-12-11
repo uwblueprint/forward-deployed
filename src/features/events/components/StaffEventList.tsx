@@ -13,7 +13,7 @@ import { eventCoverUrl } from "../utils/volunteerEvents"
 import { EventThumbnail } from "./EventThumbnail"
 import { StaffEventStatusChip, staffEventStatus } from "./StaffEventStatusChip"
 
-export type StaffEventListProps = {
+type StaffEventListProps = {
   events: Event[]
   /** The time the page was rendered, so the server and the browser agree on which events have ended. */
   now: number

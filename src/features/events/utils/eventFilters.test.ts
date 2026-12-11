@@ -9,7 +9,7 @@ import {
   parseEventsPageState,
   toOpportunityFilters,
 } from "./eventFilters"
-import { dayRangeToBounds, formatEventDay, formatEventTimeRange, spotsLeft } from "./formatEvent"
+import { dayRangeToBounds, formatEventDay, spotsLeft } from "./formatEvent"
 
 describe("parseEventFilters", () => {
   it("reads each filter, trimming and taking the first of repeated params", () => {
@@ -96,15 +96,8 @@ describe("events page state", () => {
 describe("formatEvent", () => {
   const event = { starts_at: "2026-10-31T22:00:00.000Z", ends_at: "2026-11-01T00:00:00.000Z" }
 
-  it("formats the day and time range in Toronto time", () => {
+  it("formats the day in Toronto time", () => {
     expect(formatEventDay(event)).toBe("Saturday, Oct 31")
-    expect(formatEventTimeRange(event)).toBe("6:00 PM – 8:00 PM EDT")
-  })
-
-  it("shows each endpoint's zone when a DST switch falls inside the event", () => {
-    expect(formatEventTimeRange({ starts_at: "2026-11-01T05:30:00.000Z", ends_at: "2026-11-01T06:30:00.000Z" })).toBe(
-      "1:30 AM EDT – 1:30 AM EST"
-    )
   })
 
   it("counts spots left, never below zero, and null with no capacity", () => {

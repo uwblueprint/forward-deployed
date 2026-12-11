@@ -1,13 +1,12 @@
 import { z } from "zod"
 
 import type { Event } from "@/lib/adapters/types"
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { RLS_VIOLATION } from "@/lib/pg-errors"
+import { staffSession } from "@/lib/staff-session"
 
 import { EVENT_TRANSITIONS, transitionBlocker, type EventStatus } from "../utils/eventState"
-import { staffSession } from "./staffContext"
-import { invalid } from "./validation"
 
 export type EventTransitionError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -44,7 +43,7 @@ export async function changeEventStatus(
   status: EventStatus
 ): Promise<EventTransitionResult<Event>> {
   const parsed = inputSchema.safeParse({ eventId, status })
-  if (!parsed.success) return invalid(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await staffSession()
   if (!session.ok) return session

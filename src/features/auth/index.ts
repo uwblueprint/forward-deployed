@@ -6,7 +6,7 @@
 
 export { signOutAction } from "./api/actions";
 export { getPendingEmail } from "./api/pendingEmail";
-export { getUserRole, requireRole, requireRoleForRoute } from "./api/requireRole";
+export { requireRole, requireRoleForRoute } from "./api/requireRole";
 export { resolveRoleRedirect } from "./api/resolveRoleRedirect";
 export { isProtectedPath } from "./api/session";
 export { AuthScreen, AuthShell } from "./components/AuthShell";

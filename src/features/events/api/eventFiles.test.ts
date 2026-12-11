@@ -6,7 +6,7 @@ const { mockStaff, storage, tables } = vi.hoisted(() => ({
   tables: { select: vi.fn(), in: vi.fn(), from: vi.fn() },
 }))
 
-vi.mock("./staffContext", () => ({ requireEventStaff: mockStaff }))
+vi.mock("@/lib/staff-session", () => ({ requireStaffMembership: mockStaff }))
 
 import { checkUploadedFile, discardEventFile, isOwnUploadPath, prepareEventFileUpload, removeUnusedFiles } from "./eventFiles"
 

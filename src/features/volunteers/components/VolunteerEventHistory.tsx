@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/format"
 
 import type { VolunteerEventHistoryItem } from "../api/volunteerDetails"
 
-export type VolunteerEventHistoryProps = {
+type VolunteerEventHistoryProps = {
   /** Every signup, latest event first. */
   events: VolunteerEventHistoryItem[]
   eventsAttended: number

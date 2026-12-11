@@ -1,9 +1,10 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useState } from "react";
+import { ErrorMessage } from "@/components/common/forms";
 import type { ResetFlowActionState } from "../api/actions";
 
-export const RESEND_COOLDOWN_SECONDS = 30;
+const RESEND_COOLDOWN_SECONDS = 30;
 
 type ResendAction = (
   prevState: ResetFlowActionState,
@@ -106,11 +107,7 @@ export function ResendButton({
           {state.message}
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-body-sm text-danger">
-          {error}
-        </p>
-      )}
+      <ErrorMessage message={error} />
     </div>
   );
 }

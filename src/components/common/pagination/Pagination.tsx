@@ -18,7 +18,7 @@ type PaginationBaseProps = {
   className?: string
 }
 
-export type PaginationProps = PaginationBaseProps &
+type PaginationProps = PaginationBaseProps &
   (
     | {
         /** Client-side paging: called with the 1-based page to show. */
@@ -32,7 +32,7 @@ export type PaginationProps = PaginationBaseProps &
       }
   )
 
-export type PaginationRangeItem = number | "start-ellipsis" | "end-ellipsis"
+type PaginationRangeItem = number | "start-ellipsis" | "end-ellipsis"
 
 /**
  * The page numbers to show: always the first and last page, the current page with

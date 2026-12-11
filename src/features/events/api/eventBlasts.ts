@@ -3,12 +3,11 @@ import { z } from "zod"
 import { sendEmail } from "@/lib/email"
 import { RLS_VIOLATION } from "@/lib/pg-errors"
 import type { Result } from "@/lib/result"
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
+import { staffSession } from "@/lib/staff-session"
 
 import { sendBlastSchema } from "../schemas/blastSchema"
 import { blastRecipients, type BlastAudience } from "../utils/blastAudience"
-import { staffSession } from "./staffContext"
-import { invalid } from "./validation"
 
 export type EventBlastsError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -84,7 +83,7 @@ export type SentBlast = {
 export async function sendEventBlast(eventId: string, input: unknown): Promise<EventBlastsResult<SentBlast>> {
   if (!z.guid().safeParse(eventId).success) return { ok: false, error: { type: "not-found" } }
   const parsed = sendBlastSchema.safeParse(input)
-  if (!parsed.success) return invalid(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
   const { subject, body, audience } = parsed.data
 
   const session = await staffSession()

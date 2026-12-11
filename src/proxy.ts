@@ -1,13 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isProtectedPath } from "@/features/auth";
+import { STAFF_ROLES } from "@/lib/roles";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
 /** Who may open a staff path: settings are admin-only, the rest of /admin is for admins and managers. */
 function staffRolesForPath(pathname: string): readonly string[] | null {
   const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
   if (under("/admin/settings")) return ["admin"];
-  if (under("/admin")) return ["admin", "manager"];
+  if (under("/admin")) return STAFF_ROLES;
   return null;
 }
 

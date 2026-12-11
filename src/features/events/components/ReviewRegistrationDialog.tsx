@@ -1,14 +1,14 @@
 "use client"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "@/components/ui/dialog"
 
 import type { EventRegistration } from "../api/eventRegistrations"
 import type { ReviewDecision } from "../api/registrationReview"
 import { RegistrationSummary } from "./RegistrationDetailsDialog"
-import { ErrorAlert } from "./ErrorAlert"
 
-export type ReviewRegistrationDialogProps = {
+type ReviewRegistrationDialogProps = {
   registration: EventRegistration
   requiresApproval: boolean
   /** Their role's name; undefined when the event has no roles. */
@@ -52,7 +52,7 @@ export function ReviewRegistrationDialog({
             roleName={roleName}
             idPrefix="review-registration"
           />
-          <ErrorAlert message={error} />
+          <ErrorMessage boxed message={error} />
         </ModalBody>
         <ModalFooter>
           {waiting ? (

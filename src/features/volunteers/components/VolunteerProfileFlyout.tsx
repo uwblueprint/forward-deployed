@@ -13,7 +13,7 @@ import { getVolunteerDetailsAction } from "../api/actions"
 import type { VolunteerDetails, VolunteerDetailsResult } from "../api/volunteerDetails"
 import { notesOf, VolunteerProfileContent } from "./VolunteerProfileContent"
 
-export type VolunteerProfileFlyoutProps = {
+type VolunteerProfileFlyoutProps = {
   /** The volunteer to show, or null when the flyout is closed. */
   volunteerId: string | null
   /** Their row from the list, shown at once while the rest loads. */

@@ -3,7 +3,7 @@ import Link from "next/link"
 import { StatusChip } from "@/components/common/data-display"
 import { cn } from "@/lib/utils"
 
-export type MetricCardBadge = {
+type MetricCardBadge = {
   label: string
   href: string
 }

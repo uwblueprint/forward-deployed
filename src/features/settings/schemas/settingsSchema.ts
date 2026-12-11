@@ -93,21 +93,11 @@ function dropUnusedOptions<T extends z.infer<typeof questionFieldsSchema>>(quest
   return TYPES_WITH_OPTIONS.includes(question.fieldType) ? question : { ...question, options: [] }
 }
 
-/**
- * A new question. It goes to the end of its list: the organization's, or one
- * event's when `eventId` is set (event questions are always registration
- * questions).
- */
+/** A new question, which goes to the end of the organization's list. */
 export const customFieldCreateSchema = questionFieldsSchema
-  .extend({
-    entityType: z.enum(CUSTOM_FIELD_ENTITY_TYPES, "Pick where the question is asked"),
-    eventId: z.guid().optional(),
-  })
+  .extend({ entityType: z.enum(CUSTOM_FIELD_ENTITY_TYPES, "Pick where the question is asked") })
   .superRefine(withOptionRules)
   .superRefine((question, ctx) => {
-    if (question.eventId && question.entityType !== "registration") {
-      ctx.addIssue({ code: "custom", path: ["entityType"], message: "An event only asks registration questions" })
-    }
     if (question.fieldType === FILE_FIELD_TYPE && question.entityType !== "registration") {
       ctx.addIssue({ code: "custom", path: ["fieldType"], message: "Only registration questions can ask for a file" })
     }
@@ -120,7 +110,5 @@ export const customFieldUpdateSchema = questionFieldsSchema.superRefine(withOpti
 /** Every question of one kind, in the new order. */
 export const customFieldOrderSchema = z.object({
   entityType: z.enum(CUSTOM_FIELD_ENTITY_TYPES),
-  /** One event's questions instead of the organization's. */
-  eventId: z.guid().optional(),
   ids: z.array(z.guid()).refine((ids) => new Set(ids).size === ids.length, { message: "Each question can only appear once" }),
 })

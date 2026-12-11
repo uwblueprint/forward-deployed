@@ -2,8 +2,9 @@ import { ErrorState, LoadingState } from "@/components/common/states"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 
-import { getUserRole, requireRole } from "@/features/auth"
+import { requireRole } from "@/features/auth"
 import { getVolunteerDetails, VolunteerProfile } from "@/features/volunteers"
+import { getUserRole } from "@/lib/user-role"
 
 async function Volunteer({ id }: { id: string }) {
   // Pages render alongside the layout, so the layout's check doesn't gate this fetch.

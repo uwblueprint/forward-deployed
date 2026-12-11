@@ -11,7 +11,7 @@ import { CapacityChip } from "./CapacityChip"
 import { EventThumbnail } from "./EventThumbnail"
 import { StaffEventStatusChip } from "./StaffEventStatusChip"
 
-export type StaffEventCardProps = {
+type StaffEventCardProps = {
   event: Event
   now: number
 }

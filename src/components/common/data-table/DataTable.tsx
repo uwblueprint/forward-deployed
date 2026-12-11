@@ -57,7 +57,7 @@ const dataTableFeatures = tableFeatures({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DataTableColumnDef<TData extends RowData> = ColumnDef<typeof dataTableFeatures, TData, any>
 
-export type DataTableRowSelection<TData extends RowData> = {
+type DataTableRowSelection<TData extends RowData> = {
   // A stable id (not the row index), so the selection survives sorting, paging and new data.
   getRowId: (row: TData) => string
   // Names the row for its checkbox: "Select <label>".
@@ -110,6 +110,9 @@ type DataTableProps<TData extends RowData> = {
   pageSizeOptions?: number[]
   apiRef?: React.Ref<DataTableApi<TData>>
 }
+
+/** The "Rows per page" choices the staff lists offer. */
+export const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
 // Figma "Data table / Row" selection cell: 48px wide, checkbox centred.
 const SELECT_CELL = "w-12 px-0"

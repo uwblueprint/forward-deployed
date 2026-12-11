@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { argsOf, createQueryMock } from "@/test/supabaseQueryMock"
 
 const { mockStaff } = vi.hoisted(() => ({ mockStaff: vi.fn() }))
-vi.mock("./staffContext", () => ({ requireEventStaff: mockStaff }))
+vi.mock("@/lib/staff-session", () => ({ requireStaffMembership: mockStaff }))
 
 import { createSeriesEvents, publishEventSeries } from "./eventSeries"
 

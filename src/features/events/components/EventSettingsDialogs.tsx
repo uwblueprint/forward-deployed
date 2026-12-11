@@ -33,7 +33,7 @@ export function capacityError(text: string): string | null {
 }
 
 /** The Event Capacity dialog's values: "" capacity means no limit. */
-export type CapacityValue = { capacity: string; waitlist: boolean }
+type CapacityValue = { capacity: string; waitlist: boolean }
 
 /**
  * Figma "Event Capacity" (`1284:71865`): "Limit Event Capacity" turns the
@@ -154,7 +154,7 @@ export function registrationEndError(value: string, startsAt: string): string | 
 }
 
 /** The Registration dialog's values. */
-export type RegistrationValue = {
+type RegistrationValue = {
   /** "YYYY-MM-DDTHH:mm" on the organization's clock, or "" to close at the start. */
   deadline: string
   /** This event's own questions, in order. */

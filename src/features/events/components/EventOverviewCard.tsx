@@ -7,17 +7,10 @@ import { useId, useMemo, useState, useTransition } from "react"
 
 import { CountBadge } from "@/components/common/data-display"
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
+import { ConfirmDialog } from "@/components/common/dialogs"
+import { ErrorMessage } from "@/components/common/forms"
 import { MetricCard } from "@/components/common/metrics"
 import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toast } from "@/components/ui/toast"
@@ -44,9 +37,8 @@ import { nameOfRegistration, RegistrationDetailsDialog } from "./RegistrationDet
 import { RosterFilters, type RosterFilterOption } from "./RosterFilters"
 import { actionsColumn, emailColumn, nameColumn, nameSortColumn, roleColumns, roleNameLookup } from "./rosterColumns"
 import { SendBlastButton } from "./SendBlastDialog"
-import { ErrorAlert } from "./ErrorAlert"
 
-export type EventOverviewCardProps = {
+type EventOverviewCardProps = {
   event: Event
   /** Null when the sign-ups couldn't be loaded. */
   registrations: EventRegistration[] | null
@@ -114,25 +106,21 @@ function CancelSignUpDialog({ registration, onClose }: { registration: EventRegi
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Cancel {name}&apos;s sign-up?</DialogTitle>
-          <DialogDescription>
-            Their spot opens up for someone else. You can sign them up again later with Add Volunteer.
-          </DialogDescription>
-        </DialogHeader>
-        <ErrorAlert message={error} />
-        <DialogFooter>
-          <DialogClose render={<Button type="button" variant="outline" disabled={saving} />}>
-            {error ? "Close" : "Keep sign-up"}
-          </DialogClose>
-          <Button type="button" variant="destructive" disabled={saving} onClick={confirm}>
-            {saving ? "Cancelling…" : "Cancel sign-up"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => !open && !saving && onClose()}
+      className="sm:max-w-md"
+      title={<>Cancel {name}&apos;s sign-up?</>}
+      description="Their spot opens up for someone else. You can sign them up again later with Add Volunteer."
+      cancelLabel={error ? "Close" : "Keep sign-up"}
+      cancelDisabled={saving}
+      confirmLabel={saving ? "Cancelling…" : "Cancel sign-up"}
+      confirmVariant="destructive"
+      pending={saving}
+      onConfirm={confirm}
+    >
+      <ErrorMessage boxed message={error} />
+    </ConfirmDialog>
   )
 }
 
@@ -365,7 +353,7 @@ export function EventOverviewCard({
             {showQueue && <MetricCard label={queue} value={waitingCount} className="w-full sm:w-53" />}
           </div>
 
-          <ErrorAlert message={error} />
+          <ErrorMessage boxed message={error} />
 
           <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
             <TabsList variant="line" className="max-w-full overflow-x-auto">
@@ -520,9 +508,7 @@ export function EventOverviewCard({
           {cancelling && <CancelSignUpDialog registration={cancelling} onClose={() => setCancelling(null)} />}
         </>
       ) : (
-        <p role="alert" className="text-body-sm text-danger">
-          Couldn&apos;t load sign-ups. Refresh the page to try again.
-        </p>
+        <ErrorMessage message="Couldn't load sign-ups. Refresh the page to try again." />
       )}
     </section>
   )

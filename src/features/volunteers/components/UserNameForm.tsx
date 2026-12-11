@@ -3,15 +3,16 @@
 import { useRef, useState } from "react"
 import { z } from "zod"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 import { updateUserNameAction } from "../api/actions"
 import { userNameSchema, type UserName } from "../schemas/volunteerSchema"
-import { FieldError, errorsFor, type FieldErrors } from "./formFields"
+import { errorsFor, type FieldErrors } from "./formFields"
 
-export type UserNameFormProps = {
+type UserNameFormProps = {
   userId: string
   initialValues: UserName
   onSaved: () => void
@@ -89,7 +90,7 @@ export function UserNameForm({ userId, initialValues, onSaved, onCancel }: UserN
           </div>
         ))}
       </div>
-      <FieldError message={formError} />
+      <ErrorMessage message={formError} />
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={saving}>
           {saving ? "Saving…" : "Save name"}

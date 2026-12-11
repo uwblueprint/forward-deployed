@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FormField } from "@/components/common/forms";
+import { ErrorMessage, FormField } from "@/components/common/forms";
 import { fieldError } from "../api/fieldError";
 import { signUpAction, type SignUpActionState } from "../api/actions";
 import { useAuthFormAction } from "../hooks/useAuthFormAction";
@@ -113,11 +113,7 @@ export function SignUpForm({ next }: { next?: string }) {
           className={authInvalidFieldClassName}
         />
         <div className="flex flex-col gap-2">
-          {state.status === "error" && state.message && (
-            <p role="alert" className="text-body-sm text-danger">
-              {state.message}
-            </p>
-          )}
+          {state.status === "error" && <ErrorMessage message={state.message} />}
           <ContinueButton pending={pending} pendingLabel="Creating account..." />
           {links}
         </div>

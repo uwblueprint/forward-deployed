@@ -1,6 +1,6 @@
 const PREVIEW_HOSTNAME = /^forward-deployed-[a-z0-9-]+-forward-deployed\.vercel\.app$/;
 
-function isLocalHostname(hostname: string): boolean {
+export function isLocalHostname(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1";
 }
 

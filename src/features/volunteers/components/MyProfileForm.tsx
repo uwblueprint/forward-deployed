@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { LockIcon, MailIcon, UserIcon } from "lucide-react"
 import { z } from "zod"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { DialogClose, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -13,7 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
-import { createBrowserSupabaseClient } from "@/lib/supabase/client"
+import { discardUpload, uploadToSlot } from "@/lib/browser-upload"
 import { cn } from "@/lib/utils"
 
 import {
@@ -34,7 +35,7 @@ import {
 } from "../schemas/volunteerSettingsSchema"
 import { AccountSettings } from "./AccountSettings"
 import { AvatarUpload } from "./AvatarUpload"
-import { AvailabilityFieldset, FieldError, errorsFor, type FieldErrors } from "./formFields"
+import { AvailabilityFieldset, errorsFor, type FieldErrors } from "./formFields"
 import { NotificationSettings } from "./NotificationSettings"
 
 type Name = { firstName: string; lastName: string }
@@ -85,7 +86,7 @@ export interface MyProfileSettings {
   notifications: NotificationPreferences
 }
 
-export interface MyProfileFormProps {
+interface MyProfileFormProps {
   profile: MyProfile
   /**
    * "modal" fills the Settings modal's body and footer (inside SettingsModal);
@@ -305,15 +306,11 @@ export function MyProfileForm({
     const { file, preview } = draft
     const slot = await prepareAvatarUploadAction({ type: file.type, size: file.size }).catch(() => null)
     if (!slot?.ok) return slot?.error ?? fallback
-    const storage = createBrowserSupabaseClient().storage.from("avatars")
-    const upload = await storage
-      .uploadToSignedUrl(slot.data.path, slot.data.token, file, { contentType: file.type })
-      .catch(() => ({ error: true }))
-    if (upload.error) return fallback
+    if (!(await uploadToSlot("avatars", slot.data, file).catch(() => false))) return fallback
     const result = await setMyAvatarAction(slot.data.path).catch(() => null)
     if (!result?.ok) {
       // Nothing points at it: best effort, so it doesn't linger.
-      await storage.remove([slot.data.path]).catch(() => null)
+      await discardUpload("avatars", slot.data.path)
       return result?.error ?? fallback
     }
     setAvatarSrc(preview)
@@ -525,7 +522,7 @@ export function MyProfileForm({
   const actions = (
     <>
       <div className="flex min-w-0 flex-col gap-1 sm:mr-auto">
-        <FieldError message={formError} />
+        <ErrorMessage message={formError} />
         <p role="status" className="text-body-sm text-muted-foreground">
           {status}
         </p>

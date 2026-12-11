@@ -45,12 +45,12 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 /** The roles and documents the preview lists; the manage page may already have them. */
-export type EventPreviewResources = {
+type EventPreviewResources = {
   roles: EventRoleSummary[]
   documents: EventDocumentSummary[]
 }
 
-export type EventPreviewButtonProps = {
+type EventPreviewButtonProps = {
   event: Event
   now: number
   /** The event's roles and documents. Left out, the dialog loads them when it opens. */

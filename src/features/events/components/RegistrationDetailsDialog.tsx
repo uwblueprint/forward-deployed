@@ -24,7 +24,7 @@ const STATUS_CHIP: Record<RegistrationStatusLabel, { tone: StatusTone; icon?: ty
   Rejected: { tone: "neutral" },
 }
 
-export type RegistrationStatusChipProps = {
+type RegistrationStatusChipProps = {
   registration: Pick<EventRegistration, "status" | "attendance_status">
   /** Whether the event requires approval: names a waiting sign-up "Pending review" rather than "On waitlist". */
   requiresApproval?: boolean
@@ -44,7 +44,7 @@ export function RegistrationStatusChip({ registration, requiresApproval = true }
 export const nameOfRegistration = (registration: EventRegistration) =>
   fullName(registration.volunteer?.user) || "Unnamed volunteer"
 
-export type RegistrationSummaryProps = {
+type RegistrationSummaryProps = {
   registration: EventRegistration
   requiresApproval?: boolean
   /** The name of the role they signed up for, when the event has roles. */
@@ -133,7 +133,7 @@ export function RegistrationSummary({
   )
 }
 
-export type RegistrationDetailsDialogProps = {
+type RegistrationDetailsDialogProps = {
   registration: EventRegistration
   onClose: () => void
   requiresApproval?: boolean

@@ -1,13 +1,12 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import { getSession } from "@/lib/supabase/session"
 
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
+import { getUserRole } from "@/lib/user-role"
 
 import { userNameSchema, type UserName } from "../schemas/volunteerSchema"
-import { validationFailure } from "./common"
 
 export type UserNameError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }

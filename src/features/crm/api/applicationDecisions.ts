@@ -2,7 +2,8 @@ import { z } from "zod"
 
 import type { Enums } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
 import { RLS_VIOLATION } from "@/lib/pg-errors"
 
 export type ApplicationDecision = "approved" | "rejected"
@@ -16,9 +17,7 @@ export type ApplicationDecisionError =
   | { type: "not-latest" }
   | { type: "backend"; message: string }
 
-export type ApplicationDecisionResult =
-  | { ok: true; data: { status: ApplicationDecision } }
-  | { ok: false; error: ApplicationDecisionError }
+export type ApplicationDecisionResult = Result<{ status: ApplicationDecision }, ApplicationDecisionError>
 
 export interface ApplicationDecisionOptions {
   /** The status the reviewer saw. Pass the current decision to change it. */
@@ -74,9 +73,7 @@ export async function approveOrRejectApplication(
     expectedStatus: options?.expectedStatus ?? "pending",
     note: options?.note,
   })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const { supabase, user } = await getSession()
 
@@ -115,9 +112,7 @@ export type BulkDecisionError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
   | { type: "unauthenticated" }
 
-export type BulkDecisionResult =
-  | { ok: true; data: { status: ApplicationDecision; outcomes: BulkDecisionOutcome[] } }
-  | { ok: false; error: BulkDecisionError }
+export type BulkDecisionResult = Result<{ status: ApplicationDecision; outcomes: BulkDecisionOutcome[] }, BulkDecisionError>
 
 /** Enough for any page of the queue a reviewer can tick through at once. */
 const BULK_DECISION_LIMIT = 200
@@ -155,9 +150,7 @@ export async function decideApplications(
     decision,
     applicantMessage: decision === "rejected" ? applicantMessage : undefined,
   })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const { user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
@@ -183,9 +176,7 @@ export type ApplicantMessageError =
   | { type: "not-rejected" }
   | { type: "backend"; message: string }
 
-export type ApplicantMessageResult =
-  | { ok: true; data: { applicantMessage: string | null } }
-  | { ok: false; error: ApplicantMessageError }
+export type ApplicantMessageResult = Result<{ applicantMessage: string | null }, ApplicantMessageError>
 
 const messageSchema = z.object({
   applicationId: z.guid(),
@@ -209,9 +200,7 @@ export async function editApplicantMessage(
   applicantMessage: string
 ): Promise<ApplicantMessageResult> {
   const parsed = messageSchema.safeParse({ applicationId, applicantMessage })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const { supabase, user } = await getSession()
 

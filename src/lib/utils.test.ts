@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { cn } from "@/lib/utils"
+import { cn, moveItem } from "@/lib/utils"
 
 describe("cn", () => {
   it("joins class names and skips falsy values", () => {
@@ -19,5 +19,14 @@ describe("cn", () => {
   it("lets a later type token replace an earlier size", () => {
     expect(cn("text-sm", "text-body-md")).toBe("text-body-md")
     expect(cn("text-header-lg", "text-header-sm")).toBe("text-header-sm")
+  })
+})
+
+describe("moveItem", () => {
+  it("moves one item up or down and leaves the list it was given alone", () => {
+    const items = ["a", "b", "c"]
+    expect(moveItem(items, 2, -1)).toEqual(["a", "c", "b"])
+    expect(moveItem(items, 0, 1)).toEqual(["b", "a", "c"])
+    expect(items).toEqual(["a", "b", "c"])
   })
 })

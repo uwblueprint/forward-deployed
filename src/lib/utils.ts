@@ -32,3 +32,11 @@ export const cn = createCn({
     },
   },
 })
+
+/** A copy of `items` with the one at `index` moved `offset` places (a row's up and down buttons). */
+export function moveItem<T>(items: T[], index: number, offset: number): T[] {
+  const next = [...items]
+  const [moved] = next.splice(index, 1)
+  next.splice(index + offset, 0, moved)
+  return next
+}

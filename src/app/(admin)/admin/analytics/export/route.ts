@@ -1,17 +1,12 @@
 import { NextResponse } from "next/server"
 
 import { completedEventsCsv, getAnalyticsReport } from "@/features/analytics"
+import { unavailableResponse } from "@/lib/file-route"
 
 /** The completed-events report as a CSV download. Staff only; everyone else gets the same 404. */
 export async function GET() {
   const result = await getAnalyticsReport()
-
-  if (!result.ok) {
-    if (result.error.type === "backend") {
-      return new NextResponse("Something went wrong. Please try again.", { status: 500 })
-    }
-    return new NextResponse("This report isn't available.", { status: 404 })
-  }
+  if (!result.ok) return unavailableResponse(result.error, "This report isn't available.")
 
   return new NextResponse(completedEventsCsv(result.data.completedEvents), {
     headers: {

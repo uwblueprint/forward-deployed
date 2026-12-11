@@ -3,15 +3,18 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react"
 import { FileTextIcon, UploadIcon, XIcon } from "lucide-react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { discardUpload } from "@/lib/browser-upload"
 import { formatFileSize } from "@/lib/format"
 import { createBrowserSupabaseClient } from "@/lib/supabase/client"
+import { uploadPath } from "@/lib/uploads"
 
 import { RESUME_MAX_BYTES, type ResumeFile } from "../schemas/volunteerSchema"
-import { FieldError, Required } from "./formFields"
+import { Required } from "./formFields"
 
-export interface ResumeUploadProps {
+interface ResumeUploadProps {
   /** The caller's own volunteer id - the resumes bucket's RLS policies key off this path segment. */
   volunteerId: string
   value: string | null
@@ -20,16 +23,6 @@ export interface ResumeUploadProps {
   onChange: (path: string | null, file: ResumeFile | null) => void
   disabled?: boolean
   error?: string
-}
-
-/**
- * A new name for every upload, never the original filename: a submitted
- * resume can't be overwritten (see the bucket's storage policies), so a
- * reapplication needs its own file, and nothing user-controlled ends up in a
- * storage path that RLS parses into folder segments.
- */
-function resumePath(volunteerId: string): string {
-  return `${volunteerId}/${crypto.randomUUID()}.pdf`
 }
 
 /**
@@ -159,7 +152,7 @@ export function UploadRow({
         }}
       />
 
-      <FieldError id={errorId} message={error} />
+      <ErrorMessage id={errorId} message={error} />
     </div>
   )
 }
@@ -192,7 +185,9 @@ export function ResumeUpload({ volunteerId, value, file: selectedFile, onChange,
     setUploadError(null)
     setUploading(true)
     try {
-      const path = resumePath(volunteerId)
+      // A new name for every upload: a submitted resume can't be overwritten (see the bucket's
+      // storage policies), so a reapplication needs its own file.
+      const path = uploadPath(volunteerId, "application/pdf")
       const { error: uploadErr } = await createBrowserSupabaseClient().storage.from("resumes").upload(path, file)
       if (uploadErr) {
         setUploadError("Couldn't upload your resume. Try again.")
@@ -206,7 +201,7 @@ export function ResumeUpload({ volunteerId, value, file: selectedFile, onChange,
 
   function remove() {
     // Best-effort: an upload that's never submitted is only clutter.
-    if (value) void createBrowserSupabaseClient().storage.from("resumes").remove([value])
+    if (value) void discardUpload("resumes", value)
     onChange(null, null)
     if (inputRef.current) inputRef.current.value = ""
   }

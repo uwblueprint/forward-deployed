@@ -3,12 +3,13 @@
 import { ImageIcon, Trash2Icon, UploadIcon } from "lucide-react"
 import { useId } from "react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { publicFileUrl } from "@/lib/storage"
 
 import { HiddenFileInput, useSingleFileField } from "./eventFileField"
 
-export type EventCoverFieldProps = {
+type EventCoverFieldProps = {
   /** The cover's storage path in event-covers, or null for none. */
   value: string | null
   /** The cover the saved event has, which stays in Storage until the form is saved. */
@@ -96,11 +97,7 @@ export function EventCoverField({
       <p id={hintId} className="text-center text-caption-sm text-muted-foreground">
         Cover image: JPEG, PNG or WebP, up to 5 MB.
       </p>
-      {message && (
-        <p id={errorId} role="alert" className="text-center text-body-sm text-danger">
-          {message}
-        </p>
-      )}
+      <ErrorMessage id={errorId} message={message} className="text-center" />
 
       <HiddenFileInput
         inputRef={inputRef}

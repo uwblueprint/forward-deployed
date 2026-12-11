@@ -45,7 +45,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }))
 
-vi.mock("@/features/auth", () => ({ getUserRole: mockGetUserRole }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: mockGetUserRole }))
 
 import { DASHBOARD_UPCOMING_EVENTS_PAGE_SIZE, getDashboardUpcomingEvents } from "./upcomingEvents"
 

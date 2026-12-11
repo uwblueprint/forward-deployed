@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { InitialsAvatar } from "@/components/common/data-display/InitialsAvatar"
+import { InitialsAvatar, initialsOf } from "@/components/common/data-display/InitialsAvatar"
 import { clearAllDrafts } from "@/components/common/forms"
 import { cn } from "@/lib/utils"
 
@@ -20,12 +20,6 @@ type AccountMenuProps = {
   onSignOut: () => Promise<{ ok: boolean }>
   /** The person's own photo, shown in a circle in place of the initials tile. */
   avatarSrc?: string | null
-}
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2)
-  return letters.toUpperCase()
 }
 
 // Sidebar footer from the Figma "Sidebar" (SidebarFooter: 32px avatar tile with 8px
@@ -61,7 +55,7 @@ export function AccountMenu({ name, email, onSignOut, avatarSrc }: AccountMenuPr
             aria-hidden
             className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-tertiary text-body-sm text-foreground"
           >
-            {initials(name)}
+            {initialsOf(name)}
           </span>
         )}
         <span className="flex min-w-0 flex-1 flex-col">

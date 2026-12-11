@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { isCalendarDay } from "@/lib/calendar"
+import { DISPLAY_TIME_ZONE } from "@/lib/format"
 
 import {
   EVENT_REPEAT_FREQUENCIES,
@@ -16,7 +18,6 @@ import {
   type EventRepeatFrequency,
 } from "../schemas/eventSchema"
 import { REPEAT_LABELS, repeatProblem, seriesOccurrences, type SeriesDates } from "../utils/eventSeries"
-import { EVENT_TIME_ZONE, isCalendarDay } from "../utils/formatEvent"
 import { formatLongDate } from "../utils/formatStaffEvent"
 
 /** The Repeats controls as typed: the boxes' text, checked on save. */
@@ -154,7 +155,7 @@ export function RepeatEnds({
               size="default"
               value={value.untilDate}
               min={minDate}
-              timeZone={EVENT_TIME_ZONE}
+              timeZone={DISPLAY_TIME_ZONE}
               disabled={disabled || value.ends !== "on"}
               aria-invalid={error && value.ends === "on" ? true : undefined}
               aria-describedby={describedBy}

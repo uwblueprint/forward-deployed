@@ -1,7 +1,5 @@
-import type { Json } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
 import type { CustomField } from "@/lib/customFieldAnswers"
-import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 
@@ -12,18 +10,12 @@ export type ApplicationQuestionsError =
   | { type: "no-organization" }
   | { type: "backend"; message: string }
 
-export type ApplicationAnswersError =
-  | ApplicationQuestionsError
-  | { type: "validation"; fieldErrors: Record<string, string[]> }
-
 export type ApplicationStatusError =
   | { type: "unauthenticated" }
   | { type: "no-profile" }
   | { type: "backend"; message: string }
 
 export type ApplicationQuestionsResult<T> = Result<T, ApplicationQuestionsError>
-
-export type ApplicationAnswersResult<T> = Result<T, ApplicationAnswersError>
 
 export type ApplicationStatusResult<T> = Result<T, ApplicationStatusError>
 
@@ -79,28 +71,6 @@ export async function getApplicationQuestions(): Promise<ApplicationQuestionsRes
   }
 
   return { ok: true, data: fields ?? [] }
-}
-
-/**
- * Validates a submitted application-answers payload against the caller's
- * organization's `application` custom fields. Doesn't write anything -
- * callers decide what to do with a validated payload (e.g. insert it as
- * `applications.responses`).
- */
-export async function validateApplicationAnswers(
-  responses: unknown
-): Promise<ApplicationAnswersResult<Record<string, Json>>> {
-  const questions = await getApplicationQuestions()
-  if (!questions.ok) {
-    return questions
-  }
-
-  const validated = validateCustomFieldAnswers(questions.data, responses)
-  if (!validated.ok) {
-    return { ok: false, error: { type: "validation", fieldErrors: validated.fieldErrors } }
-  }
-
-  return { ok: true, data: validated.data }
 }
 
 /**

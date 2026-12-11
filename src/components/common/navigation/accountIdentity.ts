@@ -17,3 +17,8 @@ export function accountIdentity(user: AccountUser) {
     "Account"
   return { name, email }
 }
+
+/** The person's own first name, or null. No fallback to the email: "Good Morning, jsmith42" reads wrong. */
+export function givenName(metadata: Record<string, unknown> | null | undefined): string | null {
+  return text(metadata?.first_name) || text(metadata?.full_name).split(/\s+/)[0] || null
+}

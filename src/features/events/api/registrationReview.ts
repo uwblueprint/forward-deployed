@@ -2,11 +2,10 @@ import { z } from "zod"
 
 import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
 import type { Result } from "@/lib/result"
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
+import { staffSession } from "@/lib/staff-session"
 
 import type { EventStatus } from "../utils/eventState"
-import { staffSession } from "./staffContext"
-import { invalid } from "./validation"
 
 export type RegistrationReviewError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -72,7 +71,7 @@ export async function reviewRegistrations(
   decision: ReviewDecision
 ): Promise<RegistrationReviewResult<ReviewOutcome>> {
   const parsed = reviewSchema.safeParse({ eventId, registrationIds, decision })
-  if (!parsed.success) return invalid(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await staffSession()
   if (!session.ok) return session
@@ -147,7 +146,7 @@ export async function setRegistrationRole(
   roleId: string | null
 ): Promise<RegistrationReviewResult<{ id: string; role_id: string | null }>> {
   const parsed = roleSchema.safeParse({ registrationId, roleId })
-  if (!parsed.success) return invalid(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await staffSession()
   if (!session.ok) return session

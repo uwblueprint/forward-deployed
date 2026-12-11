@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useId, useState, useTransition } from "react"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -211,11 +211,7 @@ export function ApplicationDecisionDialog({
                 />
               )}
 
-              {error && (
-                <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
+              <ErrorMessage boxed message={error} />
             </ModalBody>
           )}
 

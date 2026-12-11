@@ -15,7 +15,7 @@ import {
 
 export type RosterFilterOption<T extends string> = { value: T; label: string }
 
-export type RosterFiltersProps<T extends string> = {
+type RosterFiltersProps<T extends string> = {
   /** Names the group in the menu, e.g. "Status". */
   label: string
   options: RosterFilterOption<T>[]

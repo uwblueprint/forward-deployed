@@ -20,6 +20,11 @@ describe("AccountMenu", () => {
     expect(screen.getByText("fwuong@uwblueprint.org")).toBeInTheDocument()
   })
 
+  it("makes initials the way InitialsAvatar does: one letter for a one-word name", () => {
+    render(<AccountMenu name="famay" email="famay@uwblueprint.org" onSignOut={signOut} />)
+    expect(screen.getByText("F")).toBeInTheDocument()
+  })
+
   it("shows the person's own photo in a circle when there is one", () => {
     const { container } = render(
       <AccountMenu name="Famay Wuong" email="fwuong@uwblueprint.org" onSignOut={signOut} avatarSrc="https://example.org/f.png" />

@@ -1,8 +1,6 @@
-import { getUserRole } from "@/features/auth"
 import type { Event } from "@/lib/adapters/types"
-import { isStaffRole } from "@/lib/roles"
 import { backendError } from "@/lib/server-errors"
-import { getSession } from "@/lib/supabase/session"
+import { staffSession } from "@/lib/staff-session"
 
 import type { DashboardCountsResult } from "./dashboardCounts"
 
@@ -34,11 +32,9 @@ export async function getDashboardUpcomingEvents({
   page: number
   pageSize?: number
 }): Promise<DashboardCountsResult<DashboardUpcomingEvents>> {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   const nowIso = new Date().toISOString()
   const offset = (page - 1) * pageSize

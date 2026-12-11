@@ -1,7 +1,7 @@
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
+import { staffSession } from "@/lib/staff-session"
 
-import { staffSession } from "./common"
 import type { VolunteerDetailsError } from "./volunteerDetails"
 
 /** Each volunteer's "Last Active": the start of the latest event they attended, or null for never. */

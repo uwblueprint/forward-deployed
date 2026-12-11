@@ -2,13 +2,12 @@ import { z } from "zod"
 
 import type { VolunteerWithUser } from "@/lib/adapters"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
+import { staffSession } from "@/lib/staff-session"
 
 import { isValidHours } from "../utils/attendanceHours"
-import { staffSession } from "./staffContext"
-import { invalid } from "./validation"
 
 export type EventRegistration = Pick<
   Tables<"registrations">,
@@ -81,7 +80,7 @@ export async function getEventRegistrations(
   filter: EventRegistrationsFilter = {}
 ): Promise<EventRegistrationsResult<EventRegistration[]>> {
   const parsedFilter = filterSchema.safeParse(filter ?? {})
-  if (!parsedFilter.success) return invalid(parsedFilter.error)
+  if (!parsedFilter.success) return validationFailure(parsedFilter.error)
   const { status } = parsedFilter.data
 
   const session = await staffSession()
@@ -157,7 +156,7 @@ export async function setAttendance(
   attendance: AttendanceStatus
 ): Promise<EventRegistrationsResult<EventRegistration>> {
   const parsed = attendanceSchema.safeParse({ registrationId, attendance })
-  if (!parsed.success) return invalid(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await staffSession()
   if (!session.ok) return session
@@ -222,7 +221,7 @@ export async function setAttendanceBulk(
   attendance: AttendanceStatus
 ): Promise<EventRegistrationsResult<{ updated: number }>> {
   const parsed = bulkAttendanceSchema.safeParse({ eventId, registrationIds, attendance })
-  if (!parsed.success) return invalid(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await staffSession()
   if (!session.ok) return session
@@ -276,7 +275,7 @@ export async function setAttendanceHours(
   hours: number | null
 ): Promise<EventRegistrationsResult<{ id: string; hours: number | null }>> {
   const parsed = hoursSchema.safeParse({ registrationId, hours })
-  if (!parsed.success) return invalid(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await staffSession()
   if (!session.ok) return session

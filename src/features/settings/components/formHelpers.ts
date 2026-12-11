@@ -1,24 +1,5 @@
 import type { SettingsError } from "../api/adminContext"
 
-export function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null
-  return (
-    <p id={id} className="text-body-sm text-danger">
-      {message}
-    </p>
-  )
-}
-
-/** A message about the whole form or action, announced when it appears. */
-export function FormAlert({ message }: { message: string | null }) {
-  if (!message) return null
-  return (
-    <p role="alert" className="text-body-sm text-danger">
-      {message}
-    </p>
-  )
-}
-
 /** A sentence for errors that aren't about one field. */
 export function errorMessage(error: SettingsError): string {
   switch (error.type) {

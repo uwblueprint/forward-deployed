@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useState, useTransition, type FormEvent } from "react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -11,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 
 import { updateOrganizationSettingsAction } from "../api/actions"
 import type { OrganizationSettings } from "../schemas/settingsSchema"
-import { FieldError, errorMessage, fieldErrorsOf } from "./formHelpers"
+import { errorMessage, fieldErrorsOf } from "./formHelpers"
 import { TextListEditor } from "./TextListEditor"
 
 // What the fields hold: a cleared text value shows as "".
@@ -73,7 +74,7 @@ export function OrganizationSettingsForm({ organization }: { organization: Organ
           aria-invalid={error("name") ? true : undefined}
           aria-describedby={describedBy("name")}
         />
-        <FieldError id="org-name-error" message={error("name")} />
+        <ErrorMessage id="org-name-error" message={error("name")} silent />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -93,7 +94,7 @@ export function OrganizationSettingsForm({ organization }: { organization: Organ
           aria-invalid={error("contactEmail") ? true : undefined}
           aria-describedby={describedBy("contactEmail", true)}
         />
-        <FieldError id="org-contactEmail-error" message={error("contactEmail")} />
+        <ErrorMessage id="org-contactEmail-error" message={error("contactEmail")} silent />
       </div>
 
       <fieldset className="flex flex-col gap-6">
@@ -115,7 +116,7 @@ export function OrganizationSettingsForm({ organization }: { organization: Organ
             aria-invalid={error("onboardingTagline") ? true : undefined}
             aria-describedby={describedBy("onboardingTagline", true)}
           />
-          <FieldError id="org-onboardingTagline-error" message={error("onboardingTagline")} />
+          <ErrorMessage id="org-onboardingTagline-error" message={error("onboardingTagline")} silent />
         </div>
 
         <div className="flex flex-col gap-2">
@@ -134,7 +135,7 @@ export function OrganizationSettingsForm({ organization }: { organization: Organ
             aria-invalid={error("estimatedReviewTime") ? true : undefined}
             aria-describedby={describedBy("estimatedReviewTime", true)}
           />
-          <FieldError id="org-estimatedReviewTime-error" message={error("estimatedReviewTime")} />
+          <ErrorMessage id="org-estimatedReviewTime-error" message={error("estimatedReviewTime")} silent />
         </div>
 
         <div className="flex flex-col gap-2">
@@ -170,7 +171,7 @@ export function OrganizationSettingsForm({ organization }: { organization: Organ
           aria-invalid={error("defaultRejectionMessage") ? true : undefined}
           aria-describedby={describedBy("defaultRejectionMessage", true)}
         />
-        <FieldError id="org-defaultRejectionMessage-error" message={error("defaultRejectionMessage")} />
+        <ErrorMessage id="org-defaultRejectionMessage-error" message={error("defaultRejectionMessage")} silent />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -186,7 +187,7 @@ export function OrganizationSettingsForm({ organization }: { organization: Organ
           invalid={Boolean(error("eventCategories"))}
           describedBy={describedBy("eventCategories")}
         />
-        <FieldError id="org-eventCategories-error" message={error("eventCategories")} />
+        <ErrorMessage id="org-eventCategories-error" message={error("eventCategories")} silent />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -202,7 +203,7 @@ export function OrganizationSettingsForm({ organization }: { organization: Organ
           invalid={Boolean(error("skills"))}
           describedBy={describedBy("skills")}
         />
-        <FieldError id="org-skills-error" message={error("skills")} />
+        <ErrorMessage id="org-skills-error" message={error("skills")} silent />
       </div>
 
       <div className="flex items-center gap-3">

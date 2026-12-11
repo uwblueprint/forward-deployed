@@ -30,7 +30,7 @@ function query(table: string) {
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(async () => ({ auth: { getUser: mockGetUser }, from: query })),
 }))
-vi.mock("@/features/auth", () => ({ getUserRole: (...args: unknown[]) => mockGetUserRole(...args) }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: (...args: unknown[]) => mockGetUserRole(...args) }))
 
 import { listVolunteerAnswers } from "./volunteerAnswers"
 

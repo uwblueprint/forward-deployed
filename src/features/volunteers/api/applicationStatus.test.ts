@@ -50,7 +50,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }))
 
-import { getApplicationQuestions, getApplicationStatus, validateApplicationAnswers } from "./applicationStatus"
+import { getApplicationQuestions, getApplicationStatus } from "./applicationStatus"
 
 const user = { id: "user-1", email: "person@example.com" }
 const field = {
@@ -97,57 +97,6 @@ describe("getApplicationQuestions", () => {
 
     await expect(getApplicationQuestions()).resolves.toEqual({ ok: true, data: [field] })
     expect(mockFieldsIs).toHaveBeenCalledWith("event_id", null)
-  })
-})
-
-describe("validateApplicationAnswers", () => {
-  it("returns a field error for a missing required answer", async () => {
-    mockGetUser.mockResolvedValue({ data: { user } })
-    mockMembershipMaybeSingle.mockResolvedValue({ data: { organization_id: "org-1" }, error: null })
-    mockFieldsOrder.mockResolvedValue({ data: [field], error: null })
-
-    await expect(validateApplicationAnswers({})).resolves.toEqual({
-      ok: false,
-      error: { type: "validation", fieldErrors: { f1: ["Why do you want to volunteer? is required"] } },
-    })
-  })
-
-  it("returns a field error for an invalid answer value", async () => {
-    mockGetUser.mockResolvedValue({ data: { user } })
-    mockMembershipMaybeSingle.mockResolvedValue({ data: { organization_id: "org-1" }, error: null })
-    mockFieldsOrder.mockResolvedValue({
-      data: [{ ...field, field_type: "number" as const, required: false }],
-      error: null,
-    })
-
-    await expect(validateApplicationAnswers({ f1: "not a number" })).resolves.toEqual({
-      ok: false,
-      error: {
-        type: "validation",
-        fieldErrors: { f1: ["Why do you want to volunteer? has an invalid value"] },
-      },
-    })
-  })
-
-  it("preserves valid submitted values, keyed by field id", async () => {
-    mockGetUser.mockResolvedValue({ data: { user } })
-    mockMembershipMaybeSingle.mockResolvedValue({ data: { organization_id: "org-1" }, error: null })
-    mockFieldsOrder.mockResolvedValue({ data: [field], error: null })
-
-    await expect(validateApplicationAnswers({ f1: "To help my community." })).resolves.toEqual({
-      ok: true,
-      data: { f1: "To help my community." },
-    })
-  })
-
-  it("propagates no-organization from the underlying question lookup", async () => {
-    mockGetUser.mockResolvedValue({ data: { user } })
-    mockMembershipMaybeSingle.mockResolvedValue({ data: null, error: null })
-
-    await expect(validateApplicationAnswers({})).resolves.toEqual({
-      ok: false,
-      error: { type: "no-organization" },
-    })
   })
 })
 

@@ -1,12 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { Database } from "@/lib/supabase/database.types"
-import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
+import { staffSession } from "@/lib/staff-session"
 
 /** A resume as the applicant picked it: its own name and size (the stored file is renamed). */
 export interface ResumeFile {
@@ -32,17 +30,6 @@ export type ApplicantDocumentsError =
   | { type: "forbidden" }
   | { type: "not-found" }
   | { type: "backend"; message: string }
-
-/** The caller's session, for admins and managers only. */
-export async function staffSession() {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
-
-  return { ok: true as const, supabase, role, userId: user.id }
-}
 
 /** The resume columns of an application, as a ResumeFile, or null when only the stored file is known. */
 export function resumeFileOf(row: { resume_file_name: string | null; resume_file_size: number | null }): ResumeFile | null {

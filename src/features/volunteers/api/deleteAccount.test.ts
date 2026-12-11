@@ -15,7 +15,7 @@ vi.mock("@/lib/supabase/server", () => ({
     rpc: (...args: unknown[]) => mockRpc(...args),
   })),
 }))
-vi.mock("@/features/auth", () => ({ getUserRole: (...args: unknown[]) => mockRole(...args) }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: (...args: unknown[]) => mockRole(...args) }))
 // The real module is server-only and reads the secret key.
 vi.mock("@/lib/supabase/admin", () => ({ createSecretSupabaseClient: () => mockSecretClient() }))
 

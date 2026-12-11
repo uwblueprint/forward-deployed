@@ -1,8 +1,6 @@
-import { getUserRole } from "@/features/auth"
-import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
+import { staffSession } from "@/lib/staff-session"
 
 import { capacityState } from "../utils/capacity"
 
@@ -28,11 +26,9 @@ export interface DashboardCounts {
  * caller's organization.
  */
 export async function getDashboardCounts(): Promise<DashboardCountsResult<DashboardCounts>> {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   const nowIso = new Date().toISOString()
 

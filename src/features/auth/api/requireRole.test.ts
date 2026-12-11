@@ -49,8 +49,8 @@ vi.mock("next/navigation", () => ({
 
 import type { User } from "@supabase/supabase-js";
 import { redirect, notFound } from "next/navigation";
+import { getUserRole } from "@/lib/user-role";
 import {
-  getUserRole,
   requireRole,
   requireRoleForRoute,
   type RoleResolver,

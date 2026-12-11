@@ -5,7 +5,7 @@ import type { ZodError, ZodType } from "zod"
 
 import { loadDraft, saveDraft } from "./wizardDraft"
 
-export interface UseMultiStepWizardOptions {
+interface UseMultiStepWizardOptions {
   totalSteps: number
   /** Clamped into bounds. Defaults to 0. */
   initialStep?: number
@@ -18,9 +18,9 @@ export interface UseMultiStepWizardOptions {
 }
 
 /** Shaped like Zod's safeParse result: the step's parsed (possibly transformed) data. */
-export type WizardAdvanceResult = { success: true; data: unknown } | { success: false }
+type WizardAdvanceResult = { success: true; data: unknown } | { success: false }
 
-export interface UseMultiStepWizardResult {
+interface UseMultiStepWizardResult {
   currentStepIndex: number
   isFirstStep: boolean
   isLastStep: boolean

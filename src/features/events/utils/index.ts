@@ -1,4 +1,4 @@
-export { addMonths, monthBounds, monthOf, zonedDay } from "./calendar"
+export { monthBounds, zonedDay } from "./calendar"
 export {
   eventsPageHref,
   eventsPageParams,
@@ -9,6 +9,6 @@ export {
 } from "./eventFilters"
 export type { EventFilterValues, EventsPageState, EventsView } from "./eventFilters"
 export { transitionBlocker } from "./eventState"
-export { EVENT_TIME_ZONE, formatEventDay, spotsLeft } from "./formatEvent"
+export { formatEventDay, spotsLeft } from "./formatEvent"
 export { formatCompactTimeRange, formatEventDate } from "./formatStaffEvent"
 export { calendarEvents, discoverEvents, isEventOver } from "./volunteerEvents"

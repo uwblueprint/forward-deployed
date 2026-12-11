@@ -3,6 +3,7 @@
 import { useRef, useState } from "react"
 import { z } from "zod"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -10,11 +11,11 @@ import { Label } from "@/components/ui/label"
 import { updateVolunteerProfileAction } from "../api/actions"
 import { volunteerProfileUpdateSchema, type VolunteerProfileUpdate } from "../schemas/volunteerSchema"
 import { toggleValue } from "../utils/volunteerFilters"
-import { AvailabilityFieldset, FieldError, errorsFor, type FieldErrors } from "./formFields"
+import { AvailabilityFieldset, errorsFor, type FieldErrors } from "./formFields"
 
 export type VolunteerProfileFormValues = VolunteerProfileUpdate
 
-export type VolunteerProfileFormProps = {
+type VolunteerProfileFormProps = {
   volunteerId: string
   initialValues: VolunteerProfileFormValues
   /** The organization's skill list. Staff can still type others. */
@@ -166,7 +167,7 @@ export function VolunteerProfileForm({
         {textField("emergencyContactRelationship", "Relationship")}
       </fieldset>
 
-      <FieldError message={formError} />
+      <ErrorMessage message={formError} />
 
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>

@@ -1,14 +1,13 @@
 import { z } from "zod"
 
 import type { Result } from "@/lib/result"
-import { BACKEND_ERROR_MESSAGE, backendError } from "@/lib/server-errors"
+import { BACKEND_ERROR_MESSAGE, backendError, validationFailure } from "@/lib/server-errors"
 import { getSession } from "@/lib/supabase/session"
 import { prepareSignedUpload } from "@/lib/uploads"
 
 import { REGISTRATION_FILE_MAX_BYTES, REGISTRATION_FILE_TYPES, REGISTRATION_UPLOAD_BUCKETS } from "../utils/registrationQuestions"
 import type { RegistrationFileType } from "../utils/registrationQuestions"
-import { FILE_LINK_SECONDS } from "./eventFileLinks"
-import { invalid } from "./validation"
+import { eventDocumentLink, signedLink } from "./eventFileLinks"
 
 export type VolunteerEventFileError =
   | { type: "unauthenticated" }
@@ -51,7 +50,7 @@ const uploadSchema = z.object({
  */
 export async function prepareRegistrationUpload(input: unknown): Promise<VolunteerEventFileResult<RegistrationUpload>> {
   const parsed = uploadSchema.safeParse(input)
-  if (!parsed.success) return invalid(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
@@ -98,10 +97,7 @@ export async function getVolunteerWaiverUrl(eventId: string): Promise<VolunteerE
     path = organization?.waiver_path ?? null
   }
   if (!path) return { ok: false, error: { type: "not-found" } }
-
-  const { data: link } = await supabase.storage.from("waivers").createSignedUrl(path, FILE_LINK_SECONDS, { download: "Waiver.pdf" })
-  if (!link?.signedUrl) return { ok: false, error: { type: "not-found" } }
-  return { ok: true, data: link.signedUrl }
+  return signedLink(supabase, "waivers", path, "Waiver.pdf")
 }
 
 /**
@@ -120,17 +116,5 @@ export async function getVolunteerEventDocumentUrl(
 
   const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const { data: document, error } = await supabase
-    .from("event_documents")
-    .select("storage_path")
-    .eq("id", documentId)
-    .eq("event_id", eventId)
-    .maybeSingle()
-  if (error) return { ok: false, error: backendError("events/volunteerEventFiles", error) }
-  if (!document) return { ok: false, error: { type: "not-found" } }
-
-  const { data: link } = await supabase.storage.from("event-documents").createSignedUrl(document.storage_path, FILE_LINK_SECONDS)
-  if (!link?.signedUrl) return { ok: false, error: { type: "not-found" } }
-  return { ok: true, data: link.signedUrl }
+  return eventDocumentLink(supabase, eventId, documentId, "events/volunteerEventFiles")
 }

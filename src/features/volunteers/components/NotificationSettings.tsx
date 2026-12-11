@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch"
 
 import type { NotificationPreferences } from "../schemas/volunteerSettingsSchema"
 
-export interface NotificationSettingsProps {
+interface NotificationSettingsProps {
   value: NotificationPreferences
   onChange: (value: NotificationPreferences) => void
   disabled?: boolean

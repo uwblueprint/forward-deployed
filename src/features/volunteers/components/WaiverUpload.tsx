@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react"
 
-import { createBrowserSupabaseClient } from "@/lib/supabase/client"
+import { discardUpload, uploadToSlot } from "@/lib/browser-upload"
 
 import { prepareSignedWaiverUploadAction } from "../api/actions"
 import { SIGNED_WAIVER_TYPES, signedWaiverKind, signedWaiverProblem, type SignedWaiverFile } from "../utils/signedWaiver"
@@ -11,7 +11,7 @@ import { ResumeAttachment, UploadRow } from "./ResumeUpload"
 /** Opens the organization's blank waiver through a fresh signed link. */
 const WAIVER_DOWNLOAD_HREF = "/volunteers/onboarding/waiver"
 
-export interface WaiverUploadProps {
+interface WaiverUploadProps {
   value: SignedWaiverFile | null
   onChange: (file: SignedWaiverFile | null) => void
   disabled?: boolean
@@ -50,10 +50,7 @@ export function WaiverUpload({ value, onChange, disabled, error }: WaiverUploadP
         )
         return
       }
-      const { error: uploadErr } = await createBrowserSupabaseClient()
-        .storage.from("signed-waivers")
-        .uploadToSignedUrl(slot.data.path, slot.data.token, file, { contentType: file.type })
-      if (uploadErr) {
+      if (!(await uploadToSlot("signed-waivers", slot.data, file))) {
         setUploadError("Couldn't upload the waiver. Try again.")
         return
       }
@@ -67,7 +64,7 @@ export function WaiverUpload({ value, onChange, disabled, error }: WaiverUploadP
 
   function remove() {
     // Best-effort: a copy that's never submitted is only clutter, and the bucket lets its owner remove it.
-    if (value) void createBrowserSupabaseClient().storage.from("signed-waivers").remove([value.path])
+    if (value) void discardUpload("signed-waivers", value.path)
     onChange(null)
     if (inputRef.current) inputRef.current.value = ""
   }

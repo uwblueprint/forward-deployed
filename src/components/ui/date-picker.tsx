@@ -6,72 +6,24 @@ import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { inputVariants } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  CALENDAR_KEY_STEPS,
+  WEEKDAYS,
+  addMonths,
+  formatLongDay,
+  formatMonth,
+  isCalendarDay,
+  monthOf,
+  monthWeeks,
+  utcMidnight,
+} from "@/lib/calendar"
 import { cn } from "@/lib/utils"
 
-// Days are "YYYY-MM-DD" and months "YYYY-MM": wall-calendar values with no zone. The
-// maths and formats run in UTC so a day never shifts with the browser's offset.
-const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
-const DAY_MS = 24 * 60 * 60 * 1000
-
-const utc = (day: string) => new Date(`${day}T00:00:00Z`)
-const monthOf = (day: string) => day.slice(0, 7)
-const weekdayOf = (day: string) => utc(day).getUTCDay()
-
-function isDay(value: string): boolean {
-  return DAY.test(value) && utc(value).toISOString().slice(0, 10) === value
-}
-
-function addDays(day: string, days: number): string {
-  return new Date(utc(day).getTime() + days * DAY_MS).toISOString().slice(0, 10)
-}
-
-function addMonths(month: string, months: number): string {
-  const [year, index] = month.split("-").map(Number)
-  return new Date(Date.UTC(year, index - 1 + months, 1)).toISOString().slice(0, 7)
-}
-
-function lastDayOf(month: string): string {
-  return addDays(`${addMonths(month, 1)}-01`, -1)
-}
-
-// The same date in another month, or that month's last day when it is shorter.
-function shiftMonth(day: string, months: number): string {
-  const target = addMonths(monthOf(day), months)
-  const candidate = `${target}-${day.slice(8)}`
-  const last = lastDayOf(target)
-  return candidate > last ? last : candidate
-}
-
-/** Whole weeks, Sunday to Saturday, covering the month (Figma Calendar: Sunday first). */
-function monthWeeks(month: string): string[][] {
-  const from = `${month}-01`
-  const to = lastDayOf(month)
-  let day = addDays(from, -weekdayOf(from))
-  const weeks: string[][] = []
-  while (day <= to) {
-    const week: string[] = []
-    for (let i = 0; i < 7; i++) {
-      week.push(day)
-      day = addDays(day, 1)
-    }
-    weeks.push(week)
-  }
-  return weeks
-}
-
 const shortFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
-const longFormat = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-})
-const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" })
 
 /** "Nov 21, 2026", the Figma date field format. */
 function formatPickerDate(day: string): string {
-  return shortFormat.format(utc(day))
+  return shortFormat.format(utcMidnight(day))
 }
 
 /** Today's date on the calendar of `timeZone` (the browser's own when left out). */
@@ -79,28 +31,6 @@ function todayIn(timeZone?: string): string {
   return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(
     new Date()
   )
-}
-
-const WEEKDAYS = [
-  ["Su", "Sunday"],
-  ["Mo", "Monday"],
-  ["Tu", "Tuesday"],
-  ["We", "Wednesday"],
-  ["Th", "Thursday"],
-  ["Fr", "Friday"],
-  ["Sa", "Saturday"],
-] as const
-
-const KEY_STEPS: Record<string, (day: string, shift: boolean) => string> = {
-  ArrowLeft: (day) => addDays(day, -1),
-  ArrowRight: (day) => addDays(day, 1),
-  ArrowUp: (day) => addDays(day, -7),
-  ArrowDown: (day) => addDays(day, 7),
-  Home: (day) => addDays(day, -weekdayOf(day)),
-  End: (day) => addDays(day, 6 - weekdayOf(day)),
-  // Shift moves a year, as in the WAI-ARIA date picker pattern.
-  PageUp: (day, shift) => shiftMonth(day, shift ? -12 : -1),
-  PageDown: (day, shift) => shiftMonth(day, shift ? 12 : 1),
 }
 
 export type DatePickerProps = {
@@ -148,7 +78,7 @@ export function DatePicker({
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
 }: DatePickerProps) {
-  const chosen = isDay(value) ? value : ""
+  const chosen = isCalendarDay(value) ? value : ""
   const [open, setOpen] = React.useState(false)
   const [today, setToday] = React.useState("")
   // Both are set again each time the calendar opens.
@@ -194,7 +124,7 @@ export function DatePicker({
   }
 
   function onKeyDown(event: React.KeyboardEvent, day: string) {
-    const step = KEY_STEPS[event.key]
+    const step = CALENDAR_KEY_STEPS[event.key]
     if (!step) return
     event.preventDefault()
     const next = clamp(step(day, event.shiftKey))
@@ -246,7 +176,7 @@ export function DatePicker({
             <ChevronLeftIcon aria-hidden />
           </Button>
           <p id={titleId} aria-live="polite" className="text-body-sm font-medium">
-            {monthFormat.format(utc(`${month}-01`))}
+            {formatMonth(month)}
           </p>
           <Button
             variant="ghost"
@@ -287,7 +217,7 @@ export function DatePicker({
                         type="button"
                         data-day={day}
                         tabIndex={day === tabStop ? 0 : -1}
-                        aria-label={longFormat.format(utc(day))}
+                        aria-label={formatLongDay(day)}
                         aria-current={day === today ? "date" : undefined}
                         aria-disabled={unavailable || undefined}
                         onClick={() => pick(day)}

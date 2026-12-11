@@ -1,7 +1,7 @@
 import Image from "next/image"
 import type { ReactNode } from "react"
 
-export interface OnboardingLayoutProps {
+interface OnboardingLayoutProps {
   children: ReactNode
   /** The organization's line under the logo; Blueprint's own when unset. */
   tagline?: string | null

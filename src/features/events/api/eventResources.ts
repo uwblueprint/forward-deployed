@@ -2,8 +2,7 @@ import { z } from "zod"
 
 import type { Result } from "@/lib/result"
 import { backendError } from "@/lib/server-errors"
-
-import { staffSession } from "./staffContext"
+import { staffSession } from "@/lib/staff-session"
 
 export type EventResourcesError =
   | { type: "unauthenticated" }

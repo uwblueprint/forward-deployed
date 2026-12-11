@@ -1,6 +1,6 @@
 import { Breadcrumbs, type BreadcrumbItem, type BreadcrumbPlacement } from "./Breadcrumbs"
 
-export type PageHeaderProps = {
+type PageHeaderProps = {
   title: React.ReactNode
   /** Shown beside the title, e.g. a status chip. */
   badge?: React.ReactNode

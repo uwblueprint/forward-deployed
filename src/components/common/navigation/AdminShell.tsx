@@ -5,7 +5,7 @@ import { ChartColumnIcon, HeartHandshakeIcon, HouseIcon, PlusIcon, SettingsIcon,
 
 import { AppShell, type NavItem } from "./AppShell"
 
-export type AdminNavItem = Omit<NavItem, "children"> & {
+type AdminNavItem = Omit<NavItem, "children"> & {
   // Shown only when the shell's `isAdmin` is true, e.g. settings managers can't open.
   adminOnly?: boolean
   children?: AdminNavItem[]

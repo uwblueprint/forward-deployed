@@ -1,5 +1,5 @@
 export { ApplicationAnswers } from "./ApplicationAnswers"
 export { ApplicantDocuments } from "./ApplicantDocuments"
-export type { ApplicantDocumentsProps, ApplicantResume, ApplicantSignedWaiver } from "./ApplicantDocuments"
+export type { ApplicantSignedWaiver } from "./ApplicantDocuments"
 export { NoteThread } from "./NoteThread"
-export type { NoteActionResult, NoteThreadEntry, NoteThreadProps } from "./NoteThread"
+export type { NoteThreadEntry, NoteThreadProps } from "./NoteThread"

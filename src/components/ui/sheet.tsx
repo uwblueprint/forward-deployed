@@ -17,24 +17,12 @@ import { DialogCloseIconButton, DialogOverlay } from "@/components/ui/dialog"
  *         <SheetTitle>Create event</SheetTitle>
  *       </SheetHeader>
  *       <SheetBody fill="gradient">…</SheetBody>
- *       <SheetFooter>
- *         <SheetClose render={<Button variant="outline" size="lg" />}>Cancel</SheetClose>
- *         <Button size="lg">Register</Button>
- *       </SheetFooter>
  *     </SheetContent>
  *   </Sheet>
  */
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
-}
-
-function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
-}
-
-function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
 }
 
 // Figma Flyout: Large 1147 wide, Small 675, full height; radius 16, 1px border/subtle,
@@ -79,7 +67,6 @@ function SheetHeader({
   className,
   icon,
   actions,
-  showCloseButton = true,
   children,
   ...props
 }: React.ComponentProps<"div"> & {
@@ -87,7 +74,6 @@ function SheetHeader({
   icon?: React.ReactNode
   /** Buttons placed before the close button, e.g. an expand icon-button. */
   actions?: React.ReactNode
-  showCloseButton?: boolean
 }) {
   return (
     <div
@@ -109,12 +95,10 @@ function SheetHeader({
         )}
         {children}
       </div>
-      {(actions || showCloseButton) && (
-        <div className="flex shrink-0 items-center gap-2">
-          {actions}
-          {showCloseButton && <DialogCloseIconButton />}
-        </div>
-      )}
+      <div className="flex shrink-0 items-center gap-2">
+        {actions}
+        <DialogCloseIconButton />
+      </div>
     </div>
   )
 }
@@ -125,19 +109,6 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
     <SheetPrimitive.Title
       data-slot="sheet-title"
       className={cn("min-w-0 text-body-sm font-normal text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
-function SheetDescription({
-  className,
-  ...props
-}: SheetPrimitive.Description.Props) {
-  return (
-    <SheetPrimitive.Description
-      data-slot="sheet-description"
-      className={cn("text-body-sm text-muted-foreground", className)}
       {...props}
     />
   )
@@ -172,29 +143,4 @@ function SheetBody({
   )
 }
 
-// Figma `_flyout-footer`: bg/primary bar with a top border, padding 16, content
-// right-aligned 8px apart (a chip, then Cancel and the primary action).
-function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sheet-footer"
-      className={cn(
-        "flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background p-4",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-export {
-  Sheet,
-  SheetBody,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-}
+export { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle }

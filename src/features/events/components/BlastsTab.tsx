@@ -5,6 +5,7 @@ import { useMemo, useState } from "react"
 
 import { StatusChip, type StatusTone } from "@/components/common/data-display"
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "@/components/ui/dialog"
 import type { Event } from "@/lib/adapters/types"
@@ -92,7 +93,7 @@ function BlastDetailsDialog({ blast, queue, onClose }: { blast: EventBlast; queu
   )
 }
 
-export type BlastsTabProps = {
+type BlastsTabProps = {
   event: Pick<Event, "requires_approval">
   /** Null when the history couldn't be loaded. */
   blasts: EventBlast[] | null
@@ -165,11 +166,7 @@ export function BlastsTab({ event, blasts, sendButton }: BlastsTabProps) {
   )
 
   if (!blasts) {
-    return (
-      <p role="alert" className="text-body-sm text-danger">
-        Couldn&apos;t load the blast history. Refresh the page to try again.
-      </p>
-    )
+    return <ErrorMessage message="Couldn't load the blast history. Refresh the page to try again." />
   }
 
   if (blasts.length === 0) {

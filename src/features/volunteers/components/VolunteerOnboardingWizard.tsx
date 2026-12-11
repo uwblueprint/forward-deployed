@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { AvailabilityGrid } from "@/components/common/availability-grid"
 import { CustomFieldQuestions, toCustomFieldAnswers } from "@/components/common/custom-fields"
 import type { QuestionValues } from "@/components/common/custom-fields"
-import { clearDraft, useMultiStepWizard } from "@/components/common/forms"
+import { clearDraft, ErrorMessage, useMultiStepWizard } from "@/components/common/forms"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -50,7 +50,7 @@ import {
   WAIVER_SIZE_DRAFT_KEY,
   type SignedWaiverFile,
 } from "../utils/signedWaiver"
-import { FieldError, Required } from "./formFields"
+import { Required } from "./formFields"
 import { ResumeAttachment, ResumeUpload } from "./ResumeUpload"
 import { WaiverUpload } from "./WaiverUpload"
 
@@ -94,7 +94,7 @@ function Field({
         {required && <Required />}
       </Label>
       {children}
-      <FieldError id={errorId(id)} message={error} />
+      <ErrorMessage id={errorId(id)} message={error} />
     </div>
   )
 }
@@ -224,7 +224,7 @@ function Stepper({ currentStepIndex }: { currentStepIndex: number }) {
   )
 }
 
-export interface VolunteerOnboardingWizardProps {
+interface VolunteerOnboardingWizardProps {
   displayFirstName?: string
   displayLastName?: string
   displayEmail?: string
@@ -580,10 +580,10 @@ export function VolunteerOnboardingWizard({
                       aria-describedby={describedBy("availability")}
                       legend
                     />
-                    <FieldError id={errorId("availability")} message={fieldError("availability")} />
+                    <ErrorMessage id={errorId("availability")} message={fieldError("availability")} />
                   </fieldset>
 
-                  <FieldError message={submitError} />
+                  <ErrorMessage message={submitError} />
                 </>
               )}
 
@@ -715,10 +715,10 @@ export function VolunteerOnboardingWizard({
                           I confirm that my answers were honest and true.
                         </label>
                       </Alert>
-                      <FieldError id={errorId("agreedToTerms")} message={consentError} />
+                      <ErrorMessage id={errorId("agreedToTerms")} message={consentError} />
                     </div>
 
-                    <FieldError message={submitError} />
+                    <ErrorMessage message={submitError} />
                   </div>
                 </>
               )}

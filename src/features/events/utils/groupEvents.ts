@@ -1,10 +1,9 @@
 // Pure helpers for the staff Events page; safe in client components.
 import type { Event } from "@/lib/adapters/types"
+import { DISPLAY_TIME_ZONE } from "@/lib/format"
 
-import { EVENT_TIME_ZONE } from "./formatEvent"
-
-const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: EVENT_TIME_ZONE })
-const yearFormat = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: EVENT_TIME_ZONE })
+const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: DISPLAY_TIME_ZONE })
+const yearFormat = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: DISPLAY_TIME_ZONE })
 
 /** True once an event is over: its end has passed, or it was completed or cancelled. */
 export function isPastEvent(event: Pick<Event, "status" | "ends_at">, now: number): boolean {
@@ -23,7 +22,7 @@ export function splitEventsByTime<T extends Pick<Event, "status" | "starts_at" |
   return { upcoming, past }
 }
 
-export type EventMonth<T> = { key: string; label: string; events: T[] }
+type EventMonth<T> = { key: string; label: string; events: T[] }
 
 /**
  * Consecutive events in the same month, in the order given. The heading is the

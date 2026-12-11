@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ErrorMessage } from "@/components/common/forms";
 import { Button } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isGoogleSignInAvailable } from "../utils/googleAvailability";
@@ -73,11 +74,7 @@ export function GoogleAuthButton({ next }: { next?: string }) {
         </svg>
         Sign in with Google
       </Button>
-      {error && (
-        <p role="alert" className="text-body-sm leading-6 text-danger">
-          {error}
-        </p>
-      )}
+      <ErrorMessage message={error} className="leading-6" />
     </div>
   );
 }

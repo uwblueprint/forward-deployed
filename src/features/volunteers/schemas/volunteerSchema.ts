@@ -5,8 +5,8 @@ import { SHIFTS, WEEKDAYS } from "@/lib/availability-slots"
  * Independently composable Zod schemas for the volunteer onboarding wizard
  * and the profile-edit form.
  *
- * The field groups below are the smallest composable units; the step
- * schemas and volunteerProfileUpdateSchema each compose whichever ones they
+ * The field groups below are the smallest composable units; the wizard's
+ * steps and volunteerProfileUpdateSchema each compose whichever ones they
  * need. Nothing here depends on generated database row types, so regrouping
  * never forces a form-engine rewrite.
  */
@@ -103,10 +103,6 @@ export const availabilitySchema = z.object({
   availability: z.array(availabilitySlotSchema).min(1, "Select at least one time you're available"),
 })
 
-export const skillsSchema = z.object({
-  skills: z.array(z.string().trim().min(1)).min(1, "Select or enter at least one skill"),
-})
-
 export const emergencyContactSchema = z.object({
   emergencyContactName: z.string().trim().min(1, "Emergency contact name is required"),
   emergencyContactPhone: z.string().trim().regex(PHONE_PATTERN, "Enter a valid phone number"),
@@ -122,7 +118,7 @@ export const consentSchema = z.object({
 
 /** The one fixed field on the "Questions" step - the organization's own
  * custom questions are the rest of that step, but aren't representable as a
- * static schema (see stepThreeSchema below). */
+ * static schema. */
 export const resumeSchema = z.object({
   resumePath: z.string().trim().min(1, "Attach your resume as a PDF"),
 })
@@ -150,18 +146,12 @@ export const resumeFileSchema = z.object({
 // --- Four composed onboarding steps, matching the frozen Figma design ----------
 // The design replaced skills and the emergency contact with the organization's
 // own questions, which vary per organization and are checked with
-// validateCustomFieldAnswers: stepThreeSchema is only the resume. Date of birth
+// validateCustomFieldAnswers: the third step is only the resume. Date of birth
 // is asked only here, so volunteerProfileUpdateSchema leaves it out.
 export const stepOneSchema = personalDetailsSchema.extend(dateOfBirthSchema.shape)
-export const stepTwoSchema = availabilitySchema
-export const stepThreeSchema = resumeSchema
-export const stepFourSchema = consentSchema
 
 /** Ordered step schemas, ready to pass directly as useMultiStepWizard's `stepSchemas`. */
-export const volunteerOnboardingStepSchemas = [stepOneSchema, stepTwoSchema, stepThreeSchema, stepFourSchema] as const
-
-/** The full, combined payload across all four steps. */
-export const volunteerOnboardingSchema = stepOneSchema.merge(stepTwoSchema).merge(stepThreeSchema).merge(stepFourSchema)
+export const volunteerOnboardingStepSchemas = [stepOneSchema, availabilitySchema, resumeSchema, consentSchema] as const
 
 // --- Form-input types (never generated database row types) -------------------
 
@@ -169,8 +159,6 @@ export type PersonalDetails = z.infer<typeof personalDetailsSchema>
 export type DateOfBirth = z.infer<typeof dateOfBirthSchema>
 export type ResumeFile = z.infer<typeof resumeFileSchema>
 export type Availability = z.infer<typeof availabilitySchema>
-export type Skills = z.infer<typeof skillsSchema>
-export type EmergencyContact = z.infer<typeof emergencyContactSchema>
 export type Consent = z.infer<typeof consentSchema>
 export type Resume = z.infer<typeof resumeSchema>
 

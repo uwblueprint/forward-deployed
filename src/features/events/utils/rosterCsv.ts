@@ -1,13 +1,10 @@
 import type { Event } from "@/lib/adapters/types"
-import { toCsv } from "@/lib/csv"
+import { csvDate, toCsv } from "@/lib/csv"
 import { fullName } from "@/lib/format"
 import { creditedHours } from "@/lib/hours"
 
 import type { EventRegistration } from "../api/eventRegistrations"
-import { EVENT_TIME_ZONE } from "./formatEvent"
 import { formatHours } from "./formatStaffEvent"
-
-const dateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: EVENT_TIME_ZONE })
 
 export type RegistrationStatusLabel =
   | "Registered"
@@ -35,7 +32,7 @@ export function registrationStatusLabel(
   return "Registered"
 }
 
-export type RosterCsvContext = {
+type RosterCsvContext = {
   event: Pick<Event, "starts_at" | "ends_at" | "requires_approval">
   /** The event's roles, to name each sign-up's role. */
   roles?: { id: string; name: string }[]
@@ -52,7 +49,7 @@ export function rosterCsv(registrations: EventRegistration[], { event, roles = [
     ...registrations.map((registration) => [
       fullName(registration.volunteer?.user) || null,
       registration.volunteer?.user?.email ?? null,
-      dateFormat.format(new Date(registration.created_at)),
+      csvDate(registration.created_at),
       registrationStatusLabel(registration, { requiresApproval: event.requires_approval }),
       (registration.role_id && roleNames.get(registration.role_id)) || null,
       registration.attendance_status === "attended"

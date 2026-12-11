@@ -4,47 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { CALENDAR_KEY_STEPS, WEEKDAYS, addMonths, formatLongDay, formatMonth, monthOf, monthWeeks } from "@/lib/calendar"
 import { cn } from "@/lib/utils"
-
-import {
-  addDays,
-  addMonths,
-  formatLongDay,
-  formatMonth,
-  monthOf,
-  monthSpan,
-  monthWeeks,
-  weekdayOf,
-} from "../utils/calendar"
-
-const WEEKDAYS = [
-  ["Su", "Sunday"],
-  ["Mo", "Monday"],
-  ["Tu", "Tuesday"],
-  ["We", "Wednesday"],
-  ["Th", "Thursday"],
-  ["Fr", "Friday"],
-  ["Sa", "Saturday"],
-] as const
-
-// The same date in another month, or that month's last day when it is shorter.
-function shiftMonth(day: string, months: number): string {
-  const target = addMonths(monthOf(day), months)
-  const candidate = `${target}-${day.slice(8)}`
-  const last = monthSpan(target).to
-  return candidate > last ? last : candidate
-}
-
-const KEY_STEPS: Record<string, (day: string) => string> = {
-  ArrowLeft: (day) => addDays(day, -1),
-  ArrowRight: (day) => addDays(day, 1),
-  ArrowUp: (day) => addDays(day, -7),
-  ArrowDown: (day) => addDays(day, 7),
-  Home: (day) => addDays(day, -weekdayOf(day)),
-  End: (day) => addDays(day, 6 - weekdayOf(day)),
-  PageUp: (day) => shiftMonth(day, -1),
-  PageDown: (day) => shiftMonth(day, 1),
-}
 
 interface RangeCalendarProps {
   /** The applied range, "" for an open end. */
@@ -94,10 +55,11 @@ export function RangeCalendar({ from, to, today, onSelect }: RangeCalendarProps)
   }
 
   function onKeyDown(event: React.KeyboardEvent, day: string) {
-    const step = KEY_STEPS[event.key]
+    const step = CALENDAR_KEY_STEPS[event.key]
     if (!step) return
     event.preventDefault()
-    const next = step(day)
+    // Shift+PageUp/PageDown still move a month here, not a year.
+    const next = step(day, false)
     if (!monthWeeks(month).flat().includes(next)) setMonth(monthOf(next))
     moveFocus.current = true
     setFocusDay(next)

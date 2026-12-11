@@ -6,7 +6,7 @@ import { DISPLAY_TIME_ZONE } from "@/lib/format"
 
 import type { ApplicationSummary } from "../api/applicationReview"
 
-export type ApplicationsOverviewProps = {
+type ApplicationsOverviewProps = {
   applications: ApplicationSummary[]
   /** The request's time, read on the server: which month "this month" is. */
   now: number

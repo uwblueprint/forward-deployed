@@ -10,7 +10,7 @@ import { registrationReviewErrorMessage } from "./eventErrorMessages"
 
 const NO_ROLE = "none"
 
-export type RoleSelectProps = {
+type RoleSelectProps = {
   registrationId: string
   /** Names the control: "Role for Morgan Chen". */
   volunteerName: string

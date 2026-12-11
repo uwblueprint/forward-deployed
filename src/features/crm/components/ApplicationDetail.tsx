@@ -13,14 +13,14 @@ import {
   TagList,
 } from "@/components/common/data-display"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { formatDate, fullName } from "@/lib/format"
+import { emergencyContactLine, formatDate, fullName } from "@/lib/format"
 
 import { addApplicationNoteAction, deleteApplicationNoteAction } from "../api/actions"
 import type { ApplicationReview, ApplicationSummary } from "../api/applicationReview"
 import { ApplicantsList } from "./ApplicantsList"
 import { ApplicationDecisionPanel } from "./ApplicationDecisionPanel"
 
-export type ApplicationDetailProps = {
+type ApplicationDetailProps = {
   application: ApplicationReview
   /** Another application still waiting, to move to after this one is decided. */
   nextApplicationId?: string | null
@@ -124,15 +124,7 @@ export function ApplicationDetail({
                 <DetailRow label="Email">{volunteer.user?.email}</DetailRow>
                 <DetailRow label="Phone">{volunteer.phone}</DetailRow>
                 <DetailRow label="Location">{volunteer.location}</DetailRow>
-                <DetailRow label="Emergency contact">
-                  {[
-                    volunteer.emergency_contact_name,
-                    volunteer.emergency_contact_relationship && `(${volunteer.emergency_contact_relationship})`,
-                    volunteer.emergency_contact_phone,
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                </DetailRow>
+                <DetailRow label="Emergency contact">{emergencyContactLine(volunteer)}</DetailRow>
               </DetailList>
             </DetailSection>
 

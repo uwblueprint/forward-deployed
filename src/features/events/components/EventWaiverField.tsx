@@ -3,12 +3,13 @@
 import { Trash2Icon, UploadIcon } from "lucide-react"
 import { useId } from "react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 
 import { eventWaiverHref } from "../utils/staffEventLinks"
 import { FileTile, HiddenFileInput, OpenFileLink, useSingleFileField } from "./eventFileField"
 
-export type EventWaiverFieldProps = {
+type EventWaiverFieldProps = {
   /** The saved event, so its waiver can be opened; absent while creating. */
   eventId?: string
   /** The waiver's storage path in the waivers bucket, or null for none. */
@@ -103,11 +104,7 @@ export function EventWaiverField({
         </FileTile>
       )}
 
-      {message && (
-        <p role="alert" className="text-body-sm text-danger">
-          {message}
-        </p>
-      )}
+      <ErrorMessage message={message} />
 
       <HiddenFileInput
         inputRef={inputRef}

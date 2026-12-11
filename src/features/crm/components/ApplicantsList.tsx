@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import type { ApplicationSummary } from "../api/applicationReview"
 import { applicantName, daysSince, formatDaysAgo, isOverdue } from "./format"
 
-export type ApplicantsListProps = {
+type ApplicantsListProps = {
   /** The queue as listApplications returns it: new first, oldest first. */
   applications: ApplicationSummary[]
   /** The application open on the page, highlighted in the list. */

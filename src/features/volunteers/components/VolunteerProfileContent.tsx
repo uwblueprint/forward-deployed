@@ -25,7 +25,7 @@ import type { VolunteerDetails, VolunteerLatestApplication as LatestApplication 
 import { hoursText } from "./VolunteerEventHistory"
 import { VolunteerLatestApplication } from "./VolunteerLatestApplication"
 
-export type VolunteerProfileContentProps = {
+type VolunteerProfileContentProps = {
   volunteer: Pick<Tables<"volunteers">, "id" | "phone" | "location" | "status" | "skills" | "date_of_birth"> & {
     availability: VolunteerAvailabilitySlot[]
   }

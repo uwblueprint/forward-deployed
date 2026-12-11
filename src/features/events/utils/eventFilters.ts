@@ -1,17 +1,19 @@
 // The volunteer event list's filters, as they live in the URL. Pure, so the
 // page (server) and the filter bar (client) share one definition.
+import { isCalendarDay } from "@/lib/calendar"
+
 import type { OpportunityFilters } from "../api/events"
 import { isCalendarMonth } from "./calendar"
-import { dayRangeToBounds, isCalendarDay } from "./formatEvent"
+import { dayRangeToBounds } from "./formatEvent"
 
 export interface EventFilterValues {
   /** Name search. */
   q: string
   category: string
   location: string
-  /** YYYY-MM-DD, inclusive, in EVENT_TIME_ZONE. */
+  /** YYYY-MM-DD, inclusive, in DISPLAY_TIME_ZONE. */
   from: string
-  /** YYYY-MM-DD, inclusive, in EVENT_TIME_ZONE. */
+  /** YYYY-MM-DD, inclusive, in DISPLAY_TIME_ZONE. */
   to: string
 }
 

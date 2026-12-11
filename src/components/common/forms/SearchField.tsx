@@ -109,4 +109,3 @@ function SearchField({
 }
 
 export { SearchField }
-export type { SearchFieldProps }

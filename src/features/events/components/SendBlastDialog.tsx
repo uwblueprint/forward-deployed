@@ -5,6 +5,7 @@ import { MailIcon } from "lucide-react"
 import { useId, useMemo, useState, useTransition } from "react"
 import { z } from "zod"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { DialogClose, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -28,7 +29,6 @@ import {
 import { reviewQueueLabel } from "../utils/reviewQueue"
 import { blastErrorMessage } from "./eventErrorMessages"
 import { ModalButton } from "./ModalButton"
-import { ErrorAlert } from "./ErrorAlert"
 
 type FieldErrors = { subject?: string; body?: string }
 
@@ -180,7 +180,7 @@ function SendBlastForm({
           </p>
         </div>
 
-        <ErrorAlert message={error} />
+        <ErrorMessage boxed message={error} />
       </ModalBody>
       <ModalFooter>
         <DialogClose render={<Button type="button" variant="outline" disabled={sending} />}>Cancel</DialogClose>
@@ -192,7 +192,7 @@ function SendBlastForm({
   )
 }
 
-export type SendBlastButtonProps = {
+type SendBlastButtonProps = {
   event: Event
   /** The roster, to count who the blast goes to before it's sent. */
   registrations: EventRegistration[]

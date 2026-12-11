@@ -7,7 +7,7 @@ import { Minimize2Icon, XIcon } from "lucide-react"
 
 import { Breadcrumbs, DetailRow, DetailSection, type BreadcrumbItem } from "@/components/common/data-display"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { formatDate } from "@/lib/format"
+import { emergencyContactLine, formatDate } from "@/lib/format"
 
 import type { VolunteerDetails } from "../api/volunteerDetails"
 import { UserNameForm } from "./UserNameForm"
@@ -15,7 +15,7 @@ import { VolunteerEventHistory } from "./VolunteerEventHistory"
 import { notesOf, VolunteerProfileContent } from "./VolunteerProfileContent"
 import { VolunteerProfileForm, type VolunteerProfileFormValues } from "./VolunteerProfileForm"
 
-export type VolunteerProfileProps = {
+type VolunteerProfileProps = {
   details: VolunteerDetails
   /** Admins rename anyone in their organization; managers can't. */
   canRename: boolean
@@ -57,14 +57,6 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
     close()
     startRefresh(() => router.refresh())
   }
-
-  const emergencyContact = [
-    volunteer.emergency_contact_name,
-    volunteer.emergency_contact_relationship && `(${volunteer.emergency_contact_relationship})`,
-    volunteer.emergency_contact_phone && `· ${volunteer.emergency_contact_phone}`,
-  ]
-    .filter(Boolean)
-    .join(" ")
 
   return (
     <div className="flex flex-col gap-4">
@@ -125,7 +117,7 @@ export function VolunteerProfile({ details, canRename }: VolunteerProfileProps) 
             }
             moreBasicRows={
               <>
-                <DetailRow label="Emergency contact">{emergencyContact}</DetailRow>
+                <DetailRow label="Emergency contact">{emergencyContactLine(volunteer)}</DetailRow>
                 {joinedAt && <DetailRow label="Joined">{formatDate(joinedAt)}</DetailRow>}
                 <DetailRow label="Signed up">{formatDate(volunteer.created_at)}</DetailRow>
               </>

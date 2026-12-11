@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getSafeRedirectPath } from "./safe-redirect";
+import { firstSearchParam, getSafeRedirectPath } from "./safe-redirect";
 
 describe("getSafeRedirectPath", () => {
   it("returns the fallback when next is missing", () => {
@@ -45,5 +45,16 @@ describe("getSafeRedirectPath", () => {
 
   it("rejects a path not starting with a slash", () => {
     expect(getSafeRedirectPath("dashboard", "/dashboard")).toBe("/dashboard");
+  });
+});
+
+describe("a repeated ?next=", () => {
+  it("uses the first value and never throws", () => {
+    expect(firstSearchParam(["/a", "/b"])).toBe("/a");
+    expect(firstSearchParam("/a")).toBe("/a");
+    expect(firstSearchParam(undefined)).toBeUndefined();
+    expect(getSafeRedirectPath(["/events", "https://evil.com"], "/dashboard")).toBe("/events");
+    expect(getSafeRedirectPath(["//evil.com", "/events"], "/dashboard")).toBe("/dashboard");
+    expect(getSafeRedirectPath([], "/dashboard")).toBe("/dashboard");
   });
 });

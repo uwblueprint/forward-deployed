@@ -32,7 +32,7 @@ describe("getGreeting", () => {
     expect(getGreeting("Famay")).toBe("Good Evening, Famay")
   })
 
-  it("uses EVENT_TIME_ZONE rather than the server's own UTC clock", () => {
+  it("uses DISPLAY_TIME_ZONE rather than the server's own UTC clock", () => {
     // 2026-01-15T16:00:00Z is 16:00 UTC (afternoon there), but it's still
     // 2026-01-15T11:00 EST - morning in Toronto.
     vi.setSystemTime(new Date("2026-01-15T16:00:00.000Z"))

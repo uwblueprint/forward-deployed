@@ -5,11 +5,11 @@ import type { Event } from "@/lib/adapters/types"
 import { RLS_VIOLATION } from "@/lib/pg-errors"
 import { backendError } from "@/lib/server-errors"
 import type { Database, TablesInsert } from "@/lib/supabase/database.types"
+import { requireStaffMembership } from "@/lib/staff-session"
 
 import type { EventRepeat } from "../schemas/eventSchema"
 import { seriesOccurrences } from "../utils/eventSeries"
 import type { EventMutationResult } from "./manageEvents"
-import { requireEventStaff } from "./staffContext"
 
 const CONTEXT = "events/eventSeries"
 const EVENT_COLUMNS = "*, registration_count, pending_count"
@@ -64,7 +64,7 @@ export async function createSeriesEvents(
  */
 export async function publishEventSeries(seriesId: string): Promise<EventMutationResult<{ published: number }>> {
   if (!z.guid().safeParse(seriesId).success) return { ok: false, error: { type: "not-found" } }
-  const staff = await requireEventStaff(CONTEXT)
+  const staff = await requireStaffMembership(CONTEXT)
   if (!staff.ok) return staff
 
   const { data, error } = await staff.data.supabase

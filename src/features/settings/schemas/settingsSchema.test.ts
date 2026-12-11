@@ -80,11 +80,6 @@ describe("customFieldCreateSchema", () => {
     expect(customFieldCreateSchema.parse({ ...base, fieldType: "text", description: "  " }).description).toBeNull()
   })
 
-  it("puts a question on one event, as a registration question", () => {
-    const eventId = "11111111-1111-4111-8111-111111111111"
-    expect(customFieldCreateSchema.parse({ ...base, entityType: "registration", fieldType: "text", eventId }).eventId).toBe(eventId)
-  })
-
   it.each(["select", "multiselect"])("requires options for a %s question", (fieldType) => {
     const result = customFieldCreateSchema.safeParse({ ...base, fieldType, options: [] })
     expect(result.success).toBe(false)
@@ -105,8 +100,6 @@ describe("customFieldCreateSchema", () => {
     ["an unknown kind", { fieldType: "text", entityType: "event" }, "entityType"],
     ["a blank question", { fieldType: "text", fieldName: " " }, "fieldName"],
     ["helper text over 500 characters", { fieldType: "text", description: "x".repeat(501) }, "description"],
-    ["an event's application question", { fieldType: "text", eventId: "11111111-1111-4111-8111-111111111111" }, "entityType"],
-    ["an event id that isn't one", { fieldType: "text", entityType: "registration", eventId: "nope" }, "eventId"],
   ])("refuses %s", (_, change, field) => {
     const result = customFieldCreateSchema.safeParse({ ...base, ...change })
     expect(result.success).toBe(false)

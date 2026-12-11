@@ -1,5 +1,6 @@
 import type { User } from "@supabase/supabase-js";
-import { getUserRole } from "./requireRole";
+import { isStaffRole } from "@/lib/roles";
+import { getUserRole } from "@/lib/user-role";
 
 /**
  * Staff (admin/manager) go to the admin dashboard; everyone else goes to the
@@ -7,9 +8,5 @@ import { getUserRole } from "./requireRole";
  * unknown roles, which sends the user to /dashboard, never /admin/dashboard.
  */
 export async function resolveRoleRedirect(user: User): Promise<string> {
-  const role = await getUserRole(user);
-
-  return role === "admin" || role === "manager"
-    ? "/admin/dashboard"
-    : "/dashboard";
+  return isStaffRole(await getUserRole(user)) ? "/admin/dashboard" : "/dashboard";
 }

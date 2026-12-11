@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { capitalize, formatCalendarDate, formatDate, formatFileSize, formatTableDate, fullName } from "./format"
+import { capitalize, emergencyContactLine, formatCalendarDate, formatDate, formatFileSize, formatTableDate, fullName } from "./format"
 
 describe("formatDate", () => {
   it("formats in the organization's time zone, not UTC", () => {
@@ -56,5 +56,29 @@ describe("formatFileSize", () => {
     expect(formatFileSize(2.4 * 1024 * 1024)).toBe("2.4 MB")
     expect(formatFileSize(40 * 1024)).toBe("40 KB")
     expect(formatFileSize(10)).toBe("1 KB")
+  })
+
+  it("keeps the decimal on a whole number of megabytes", () => {
+    expect(formatFileSize(2 * 1024 * 1024)).toBe("2.0 MB")
+  })
+})
+
+describe("emergencyContactLine", () => {
+  const contact = {
+    emergency_contact_name: "Jamie Lee",
+    emergency_contact_relationship: "Sibling",
+    emergency_contact_phone: "555-987-6543",
+  }
+
+  it("reads name (relationship) · phone", () => {
+    expect(emergencyContactLine(contact)).toBe("Jamie Lee (Sibling) · 555-987-6543")
+  })
+
+  it("leaves out what isn't set", () => {
+    expect(emergencyContactLine({ ...contact, emergency_contact_relationship: null })).toBe("Jamie Lee · 555-987-6543")
+    expect(emergencyContactLine({ ...contact, emergency_contact_phone: null })).toBe("Jamie Lee (Sibling)")
+    expect(emergencyContactLine({ ...contact, emergency_contact_name: null, emergency_contact_relationship: null })).toBe(
+      "555-987-6543"
+    )
   })
 })

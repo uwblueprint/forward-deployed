@@ -1,5 +1,6 @@
 "use client"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -140,7 +141,7 @@ export function CustomFieldQuestions({
                   {label}
                 </Label>
                 {helper}
-                <FieldError id={errorId} message={error} />
+                <ErrorMessage id={errorId} message={error} silent className="text-caption-md" />
               </div>
             )
           case "select":
@@ -180,7 +181,7 @@ export function CustomFieldQuestions({
                   </Label>
                 ))}
                 {helper}
-                <FieldError id={errorId} message={error} />
+                <ErrorMessage id={errorId} message={error} silent className="text-caption-md" />
               </fieldset>
             )
           }
@@ -195,19 +196,10 @@ export function CustomFieldQuestions({
             </Label>
             {control}
             {helper}
-            <FieldError id={errorId} message={error} />
+            <ErrorMessage id={errorId} message={error} silent className="text-caption-md" />
           </div>
         )
       })}
     </div>
-  )
-}
-
-function FieldError({ id, message }: { id?: string; message?: string }) {
-  if (!message) return null
-  return (
-    <p id={id} className="text-caption-md text-danger">
-      {message}
-    </p>
   )
 }

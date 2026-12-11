@@ -2,7 +2,7 @@ import { InboxIcon } from "lucide-react"
 
 import { StateMessage, type StateMessageProps } from "./StateMessage"
 
-export type EmptyStateProps = Omit<StateMessageProps, "icon"> & {
+type EmptyStateProps = Omit<StateMessageProps, "icon"> & {
   // Defaults to an inbox icon on the dashed variant. Pass `null` for no icon.
   icon?: StateMessageProps["icon"] | null
 }

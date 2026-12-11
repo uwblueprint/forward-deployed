@@ -4,7 +4,7 @@ import { useId, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Trash2Icon } from "lucide-react"
 
-import { clearAllDrafts } from "@/components/common/forms"
+import { clearAllDrafts, ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -22,9 +22,8 @@ import { toast } from "@/components/ui/toast"
 import { deleteMyAccountAction } from "../api/actions"
 import type { DeleteAccountError } from "../api/deleteAccount"
 import { DELETE_ACCOUNT_CONFIRMATION } from "../schemas/volunteerSettingsSchema"
-import { FieldError } from "./formFields"
 
-export interface AccountSettingsProps {
+interface AccountSettingsProps {
   /** Admins and managers can't delete their own account, so they get a note instead of the button. */
   canDeleteAccount: boolean
 }
@@ -129,7 +128,7 @@ export function AccountSettings({ canDeleteAccount }: AccountSettingsProps) {
                   setError(null)
                 }}
               />
-              <FieldError id={errorId} message={error} />
+              <ErrorMessage id={errorId} message={error} />
             </div>
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline" disabled={deleting} />}>

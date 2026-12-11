@@ -7,8 +7,8 @@ export type CustomFieldAnswersResult =
   | { ok: true; data: Record<string, Json> }
   | { ok: false; fieldErrors: Record<string, string[]> }
 
-/** A select or multiselect question's options; anything that isn't a string is skipped. */
-export function optionStrings(options: Json): string[] {
+/** A select or multiselect question's options, or any other JSON list of text; anything that isn't a string is skipped. */
+export function optionStrings(options: unknown): string[] {
   return Array.isArray(options) ? options.filter((option): option is string => typeof option === "string") : []
 }
 

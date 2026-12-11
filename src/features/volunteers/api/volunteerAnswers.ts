@@ -2,8 +2,9 @@ import { answeredQuestionIds, questionSnapshot, responsesObject } from "@/lib/ap
 import type { Json } from "@/lib/supabase/database.types"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
+import { staffSession } from "@/lib/staff-session"
+import { allRows } from "@/lib/supabase/all-rows"
 
-import { staffSession } from "./common"
 import type { VolunteerDetailsError } from "./volunteerDetails"
 
 export interface AnswerQuestion {
@@ -19,8 +20,6 @@ export interface VolunteerAnswers {
   byVolunteer: Record<string, Record<string, Json>>
 }
 
-const PAGE_SIZE = 1000
-
 /**
  * Plain server-side function - not a Server Action.
  *
@@ -33,23 +32,16 @@ export async function listVolunteerAnswers(): Promise<Result<VolunteerAnswers, V
   if (!session.ok) return session
   const { supabase } = session
 
-  // Newest first, so the first row seen for a volunteer is their latest. The
-  // API caps rows per request, so read every page.
-  const page = (from: number) =>
+  // Newest first, so the first row seen for a volunteer is their latest.
+  const { data: rows, error: rowsError } = await allRows((from, to) =>
     supabase
       .from("applications")
       .select("id, volunteer_id, questions, responses")
       .order("submitted_at", { ascending: false })
       .order("id", { ascending: false })
-      .range(from, from + PAGE_SIZE - 1)
-
-  const rows: NonNullable<Awaited<ReturnType<typeof page>>["data"]> = []
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await page(from)
-    if (error) return { ok: false, error: backendError("volunteers/volunteerAnswers", error) }
-    rows.push(...data)
-    if (data.length < PAGE_SIZE) break
-  }
+      .range(from, to)
+  )
+  if (rowsError) return { ok: false, error: backendError("volunteers/volunteerAnswers", rowsError) }
 
   const questions = new Map<string, AnswerQuestion>()
   const unlabelled = new Set<string>()

@@ -70,4 +70,12 @@ describe("AvailabilityGrid", () => {
     expect(screen.getByRole("button", { name: "Monday morning" })).toHaveAccessibleDescription("Available")
     expect(screen.getByRole("button", { name: "Tuesday morning" })).toHaveAccessibleDescription("Not available")
   })
+
+  it("draws the legend's Not available swatch in an empty cell's colour", () => {
+    render(<AvailabilityGrid value={[]} legend />)
+
+    const swatch = screen.getByText("Not available").previousElementSibling
+    expect(swatch).toHaveClass("bg-muted")
+    expect(screen.getByRole("button", { name: "Monday morning" })).toHaveClass("bg-muted")
+  })
 })

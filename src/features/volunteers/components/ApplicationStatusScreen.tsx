@@ -11,7 +11,7 @@ import { DISPLAY_TIME_ZONE } from "@/lib/format"
 
 import type { ApplicationStatus } from "../api/applicationStatus"
 
-export interface ApplicationStatusScreenProps {
+interface ApplicationStatusScreenProps {
   status: ApplicationStatus
   /** Where "Contact Us" writes to. The button is left out when there's no address. */
   contactEmail?: string | null

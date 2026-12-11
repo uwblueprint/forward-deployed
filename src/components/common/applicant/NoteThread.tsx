@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react"
 import { Trash2Icon } from "lucide-react"
 
 import { DetailSection, InitialsAvatar } from "@/components/common/data-display"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { DISPLAY_TIME_ZONE } from "@/lib/format"
 import type { Result } from "@/lib/result"
@@ -24,7 +25,7 @@ export type NoteThreadEntry = {
 type NoteError = { type: string; fieldErrors?: Record<string, string[]> }
 
 /** What adding or deleting reports back: a feature's typed result. */
-export type NoteActionResult<T> = Result<T, NoteError>
+type NoteActionResult<T> = Result<T, NoteError>
 
 export type NoteThreadProps = {
   entries: NoteThreadEntry[]
@@ -143,11 +144,7 @@ export function NoteThread({ entries, onAdd, onDelete, className }: NoteThreadPr
           </Button>
         </div>
       </form>
-      {error && (
-        <p id={`${fieldId}-error`} role="alert" className="text-body-sm text-danger">
-          {error}
-        </p>
-      )}
+      <ErrorMessage id={`${fieldId}-error`} message={error} />
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>

@@ -25,7 +25,7 @@ export type NavItem = {
   children?: NavItem[]
 }
 
-export type AppShellProps = {
+type AppShellProps = {
   children: ReactNode
   navItems: NavItem[]
   // Pinned above the account menu at the bottom of the sidebar.

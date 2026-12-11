@@ -10,7 +10,8 @@ const { mockRequireRole, mockGetUserRole, mockGetDashboardCounts, mockGetDashboa
   mockRefresh: vi.fn(),
 }))
 
-vi.mock("@/features/auth", () => ({ requireRole: mockRequireRole, getUserRole: mockGetUserRole }))
+vi.mock("@/features/auth", () => ({ requireRole: mockRequireRole }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: mockGetUserRole }))
 vi.mock("../api/dashboardCounts", () => ({ getDashboardCounts: mockGetDashboardCounts }))
 vi.mock("../api/upcomingEvents", () => ({ getDashboardUpcomingEvents: mockGetDashboardUpcomingEvents }))
 vi.mock("next/navigation", () => ({

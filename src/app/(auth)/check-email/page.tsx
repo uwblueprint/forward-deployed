@@ -5,7 +5,7 @@ import { getSafeRedirectPath } from "@/lib/safe-redirect";
 async function PendingEmailPanel({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string | string[] }>;
 }) {
   const [email, { next }] = await Promise.all([
     getPendingEmail(),
@@ -19,7 +19,7 @@ async function PendingEmailPanel({
 export default function CheckEmailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string | string[] }>;
 }) {
   return (
     <Suspense>

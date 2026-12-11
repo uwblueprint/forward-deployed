@@ -3,6 +3,7 @@
 import { Trash2Icon, UploadIcon } from "lucide-react"
 import { useId } from "react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatFileSize } from "@/lib/format"
@@ -54,7 +55,7 @@ export function documentsInput(documents: DocumentDraft[]) {
   )
 }
 
-export type EventDocumentsFieldProps = {
+type EventDocumentsFieldProps = {
   /** The saved event, so its documents can be opened; absent while creating. */
   eventId?: string
   documents: DocumentDraft[]
@@ -191,11 +192,7 @@ export function EventDocumentsField({
           PDF, image or Word file, up to 10 MB each.
         </p>
       </div>
-      {message && (
-        <p role="alert" className="text-body-sm text-danger">
-          {message}
-        </p>
-      )}
+      <ErrorMessage message={message} />
 
       <HiddenFileInput
         inputRef={inputRef}

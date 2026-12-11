@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { FormField } from "@/components/common/forms";
+import { ErrorMessage, FormField } from "@/components/common/forms";
 import { cn } from "@/lib/utils";
 import { fieldError } from "../api/fieldError";
 import {
@@ -42,9 +42,7 @@ function FormMessage({
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <p role="alert" className="text-body-sm text-danger">
-        {state.message}
-      </p>
+      <ErrorMessage message={state.message} />
       {onStartOver && (
         <button
           type="button"

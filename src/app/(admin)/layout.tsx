@@ -5,7 +5,8 @@ import {
   AppShellSkeleton,
   accountIdentity,
 } from "@/components/common/navigation";
-import { getUserRole, requireRole, signOutAction } from "@/features/auth";
+import { requireRole, signOutAction } from "@/features/auth";
+import { getUserRole } from "@/lib/user-role";
 import { getCurrentUser } from "@/lib/supabase/require-user";
 
 async function AdminArea({ children }: { children: React.ReactNode }) {

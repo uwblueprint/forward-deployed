@@ -1,14 +1,13 @@
 // Display helpers for the staff event screens (Figma "Event Management"); safe in client components.
 import type { Event } from "@/lib/adapters/types"
+import { DISPLAY_TIME_ZONE } from "@/lib/format"
 import { creditedHours } from "@/lib/hours"
-
-import { EVENT_TIME_ZONE } from "./formatEvent"
 
 const clockFormat = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
   timeZoneName: "short",
-  timeZone: EVENT_TIME_ZONE,
+  timeZone: DISPLAY_TIME_ZONE,
 })
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -16,7 +15,7 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
-  timeZone: EVENT_TIME_ZONE,
+  timeZone: DISPLAY_TIME_ZONE,
 })
 
 const dateTimeFormat = new Intl.DateTimeFormat("en-US", {
@@ -25,7 +24,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   hour: "numeric",
   minute: "2-digit",
-  timeZone: EVENT_TIME_ZONE,
+  timeZone: DISPLAY_TIME_ZONE,
 })
 
 type Clock = { time: string; period: string; zone: string }
@@ -76,16 +75,4 @@ export function formatHours(hours: number): string {
 /** The event's length: what an attended volunteer is credited with unless staff set their hours. */
 export function eventLengthHours(event: Pick<Event, "starts_at" | "ends_at">): number {
   return creditedHours({ hours: null, attendance_status: "attended", starts_at: event.starts_at, ends_at: event.ends_at })
-}
-
-/** The default credit for attending, formatted: "2", "1.5", "1.33". */
-export function formatEventHours(event: Pick<Event, "starts_at" | "ends_at">): string {
-  return formatHours(eventLengthHours(event))
-}
-
-/** "2.4 MB"; small files read in KB so they don't show as "0 MB". */
-export function formatFileSize(bytes: number): string {
-  const megabytes = bytes / (1024 * 1024)
-  if (megabytes >= 0.1) return `${Math.round(megabytes * 10) / 10} MB`
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }

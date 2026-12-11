@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { getSession } from "@/lib/supabase/session"
 
@@ -12,7 +12,6 @@ import {
   volunteerProfileUpdateSchema,
   type VolunteerProfileUpdate,
 } from "../schemas/volunteerSchema"
-import { myVolunteerId, validationFailure } from "./common"
 
 export type { VolunteerProfileUpdate }
 
@@ -107,16 +106,6 @@ export async function updateVolunteerProfile(volunteerId: string, input: unknown
   if (error) return { ok: false, error: backendError("volunteers/volunteerProfile", error) }
   if (!savedId) return { ok: false, error: { type: "not-found" } }
   return { ok: true, data: { id: savedId } }
-}
-
-/** Convenience for the common case: a volunteer updating their own profile. */
-export async function updateMyVolunteerProfile(input: unknown): Saved {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const volunteer = await myVolunteerId(supabase, user.id, "volunteers/volunteerProfile")
-  if (!volunteer.ok) return volunteer
-  return updateVolunteerProfile(volunteer.data, input)
 }
 
 /**

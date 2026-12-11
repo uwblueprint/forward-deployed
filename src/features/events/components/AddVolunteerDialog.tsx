@@ -6,6 +6,7 @@ import { CheckIcon, ChevronDownIcon, PlusIcon } from "lucide-react"
 import { useEffect, useId, useState, useTransition } from "react"
 
 import { CustomFieldQuestions, toCustomFieldAnswers, type QuestionValues } from "@/components/common/custom-fields"
+import { ErrorMessage } from "@/components/common/forms"
 import { LoadingState } from "@/components/common/states"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -22,7 +23,6 @@ import type { AddVolunteerOptions, VolunteerOption } from "../api/staffRegistrat
 import { addVolunteerErrorMessage } from "./eventErrorMessages"
 import { isRoleFull, roleFill } from "../utils/roleFill"
 import { ModalButton } from "./ModalButton"
-import { ErrorAlert } from "./ErrorAlert"
 
 const NO_ROLE = "none"
 
@@ -116,7 +116,7 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
     return (
       <>
         <ModalBody>
-          <ErrorAlert message={load.message} />
+          <ErrorMessage boxed message={load.message} />
         </ModalBody>
         <ModalFooter>
           <DialogClose render={<Button type="button" variant="outline" />}>Close</DialogClose>
@@ -264,7 +264,7 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
           </section>
         )}
 
-        <ErrorAlert message={error} />
+        <ErrorMessage boxed message={error} />
       </ModalBody>
       <ModalFooter>
         <DialogClose render={<Button type="button" variant="outline" disabled={saving} />}>Cancel</DialogClose>
@@ -278,7 +278,7 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
   )
 }
 
-export type AddVolunteerButtonProps = {
+type AddVolunteerButtonProps = {
   eventId: string
   eventTitle: string
 }

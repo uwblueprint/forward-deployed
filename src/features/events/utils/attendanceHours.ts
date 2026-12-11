@@ -10,7 +10,7 @@ export function isValidHours(hours: number): boolean {
   return Number.isFinite(hours) && hours >= 0 && hours <= MAX_CREDITED_HOURS && isQuarterHour(hours)
 }
 
-export type ParsedHours = { ok: true; hours: number | null } | { ok: false; message: string }
+type ParsedHours = { ok: true; hours: number | null } | { ok: false; message: string }
 
 /**
  * What staff typed in an Hours field. Blank means "the event's length" (null);

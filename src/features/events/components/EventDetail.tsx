@@ -16,6 +16,7 @@ import {
   TriangleAlertIcon,
   UserRoundIcon,
 } from "lucide-react"
+import { formatImpactHours } from "@/lib/hours"
 import { cn } from "@/lib/utils"
 
 import { DocumentLink, LocationPill, StatusChip } from "@/components/common/data-display"
@@ -40,7 +41,7 @@ import { formatFileSize } from "@/lib/format"
 import { cancelRegistrationAction, registerForEventAction } from "../api/actions"
 import type { EventDetails, MyRegistration } from "../api/eventDetails"
 import { deriveEventState } from "../utils/eventState"
-import { formatEventDay, formatImpactHours } from "../utils/formatEvent"
+import { formatEventDay } from "../utils/formatEvent"
 import { formatCompactTimeRange } from "../utils/formatStaffEvent"
 import { validateRegistrationAnswers } from "../utils/registrationQuestions"
 import { eventCoverUrl, isEventOver } from "../utils/volunteerEvents"

@@ -573,6 +573,18 @@ describe("resendVerificationEmail", () => {
     });
   });
 
+  // The same rate-limit codes the friendly messages know (authErrorMessage).
+  it("returns a backend error for over_sms_send_rate_limit", async () => {
+    resend.mockResolvedValue({
+      data: null,
+      error: { message: "SMS rate limit exceeded", code: "over_sms_send_rate_limit", status: 400 },
+    });
+
+    const result = await resendVerificationEmail({ email: "person@example.com" });
+
+    expect(result).toMatchObject({ ok: false, error: { type: "backend", code: "over_sms_send_rate_limit" } });
+  });
+
   it("returns a backend error for a plain 429 status with no known code", async () => {
     resend.mockResolvedValue({
       data: null,

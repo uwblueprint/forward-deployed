@@ -1,17 +1,18 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useSearchParams } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRightIcon, DownloadIcon, PlusIcon } from "lucide-react"
 
 import { summarizeAvailability } from "@/components/common/availability-grid"
 import { PageHeader, VOLUNTEER_STATUS_LABEL, VolunteerStatusChip } from "@/components/common/data-display"
-import { DataTable, type DataTableApi, type DataTableColumnDef } from "@/components/common/data-table"
+import { DataTable, PAGE_SIZE_OPTIONS, type DataTableApi, type DataTableColumnDef } from "@/components/common/data-table"
 import { Button, buttonVariants } from "@/components/ui/button"
 import type { VolunteerWithUser } from "@/lib/adapters"
 import { downloadCsv } from "@/lib/download"
 import { formatTableDate, fullName } from "@/lib/format"
+import { useSearchParamState } from "@/lib/useSearchParamState"
 
 import type { LastActiveByVolunteer } from "../api/lastActive"
 import type { VolunteerAnswers } from "../api/volunteerAnswers"
@@ -20,7 +21,7 @@ import { volunteersCsv } from "../utils/volunteersCsv"
 import { VolunteerFilterMenu } from "./VolunteerFilterMenu"
 import { VolunteerProfileFlyout } from "./VolunteerProfileFlyout"
 
-export type VolunteerListProps = {
+type VolunteerListProps = {
   volunteers: VolunteerWithUser[]
   /** Each volunteer's latest application answers, for the Filters menu's "Custom fields". */
   answers?: VolunteerAnswers
@@ -31,8 +32,6 @@ export type VolunteerListProps = {
   /** "page": the directory is the page, with its own title. "section": it sits under the CRM home. */
   heading?: "page" | "section"
 }
-
-const PAGE_SIZES = [10, 20, 50]
 
 // Location, availability and skills stay out of the table but are still
 // searched, so "tutoring" finds who can tutor.
@@ -117,15 +116,7 @@ export function VolunteerList({
   heading = "page",
 }: VolunteerListProps) {
   const pathname = usePathname()
-  const searchParams = useSearchParams()
-  const param = searchParams.get("volunteer")
-  const [openId, setOpenId] = useState(param)
-  // Follow Back/Forward, or a link to this page with another ?volunteer=.
-  const [seenParam, setSeenParam] = useState(param)
-  if (param !== seenParam) {
-    setSeenParam(param)
-    setOpenId(param)
-  }
+  const [openId, setOpenId] = useSearchParamState("volunteer", (param) => param)
   // Back right after opening can come before the router has rendered the
   // pushState below, so the search params never change: follow the address.
   useEffect(() => {
@@ -206,7 +197,7 @@ export function VolunteerList({
         initialColumnVisibility={HIDDEN_COLUMNS}
         searchPlaceholder="Search volunteers..."
         itemNoun="volunteers"
-        pageSizeOptions={PAGE_SIZES}
+        pageSizeOptions={PAGE_SIZE_OPTIONS}
         filters={<VolunteerFilterMenu filters={filters} onChange={setFilters} options={options} />}
         onRowClick={open}
         rowSelection={{

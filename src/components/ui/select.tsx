@@ -9,16 +9,6 @@ import { FIELD_SIZES, MENU_SURFACE } from "./shared-classes"
 
 const Select = SelectPrimitive.Root
 
-function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
-  return (
-    <SelectPrimitive.Group
-      data-slot="select-group"
-      className={cn("scroll-my-1", className)}
-      {...props}
-    />
-  )
-}
-
 function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
   return (
     <SelectPrimitive.Value
@@ -121,23 +111,6 @@ function SelectContent({
   )
 }
 
-// Figma group title: 16/24 medium, text/primary, indented to line up with the labels.
-function SelectLabel({
-  className,
-  ...props
-}: SelectPrimitive.GroupLabel.Props) {
-  return (
-    <SelectPrimitive.GroupLabel
-      data-slot="select-label"
-      className={cn(
-        "py-1.5 pr-2 pl-8 text-body-md font-medium text-foreground",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
 // Figma option row: 36px (py 6, px 8), 16/24, radius 6, hover bg/hover; the check for
 // the chosen option sits on the left and every label is indented past it. The chosen
 // option also gets the design system's "selected" pairing (bg/selected, brand text).
@@ -169,4 +142,4 @@ function SelectItem({
   )
 }
 
-export { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue }
+export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue }

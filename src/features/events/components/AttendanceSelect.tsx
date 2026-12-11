@@ -38,7 +38,7 @@ function AttendanceChip({ status }: { status: AttendanceStatus | null }) {
   )
 }
 
-export type AttendanceSelectProps = {
+type AttendanceSelectProps = {
   registrationId: string
   /** Names the control: "Attendance for Morgan Chen". */
   volunteerName: string

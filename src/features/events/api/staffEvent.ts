@@ -1,9 +1,10 @@
 import { z } from "zod"
 
 import type { Event } from "@/lib/adapters/types"
+import type { Result } from "@/lib/result"
 import { backendError } from "@/lib/server-errors"
-
-import { staffSession } from "./staffContext"
+import { optionStrings } from "@/lib/customFieldAnswers"
+import { staffSession } from "@/lib/staff-session"
 
 export type StaffEventError =
   | { type: "unauthenticated" }
@@ -11,7 +12,7 @@ export type StaffEventError =
   | { type: "not-found" }
   | { type: "backend"; message: string }
 
-export type StaffEventResult<T> = { ok: true; data: T } | { ok: false; error: StaffEventError }
+export type StaffEventResult<T> = Result<T, StaffEventError>
 
 // registration_count is a computed column, so it has to be asked for by name.
 const EVENT_COLUMNS = "*, registration_count, pending_count"
@@ -65,5 +66,5 @@ export async function getEventCategories(): Promise<StaffEventResult<string[]>> 
   const settings = data?.settings
   const list =
     typeof settings === "object" && settings !== null && !Array.isArray(settings) ? settings.event_categories : undefined
-  return { ok: true, data: Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : [] }
+  return { ok: true, data: optionStrings(list) }
 }

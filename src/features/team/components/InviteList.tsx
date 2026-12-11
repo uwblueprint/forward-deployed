@@ -2,33 +2,19 @@
 
 import { useState, useTransition } from "react"
 
+import { ConfirmDialog } from "@/components/common/dialogs"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { formatDate } from "@/lib/format"
 
 import { revokeInvitationAction } from "../api/actions"
 import type { UnusedInvite } from "../types"
 import { revokeInvitationErrorMessage } from "./errorMessages"
 import { ROLE_LABELS } from "./roles"
 
-export type InviteListProps = {
+type InviteListProps = {
   invites: UnusedInvite[]
-}
-
-// Fixed locale and zone so server and client render the same text.
-const dateFormat = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: "UTC" })
-
-function formatDate(iso: string): string {
-  return dateFormat.format(new Date(iso))
 }
 
 /** Invites that haven't been used yet, each revocable. */
@@ -83,34 +69,27 @@ function InviteRow({ invite }: { invite: UnusedInvite }) {
       <TableCell>{ROLE_LABELS[invite.role]}</TableCell>
       <TableCell>{formatDate(invite.createdAt)}</TableCell>
       <TableCell>
-        <Dialog
+        <ConfirmDialog
           open={open}
           onOpenChange={(next) => {
             setOpen(next)
             if (!next) setError(null)
           }}
+          trigger={
+            <Button type="button" variant="outline" size="sm" disabled={pending}>
+              Revoke
+            </Button>
+          }
+          title={<>Revoke the invite to {invite.email}?</>}
+          description="They won't be able to use this invite link anymore."
+          cancelLabel="Cancel"
+          confirmLabel={pending ? "Revoking…" : "Revoke invite"}
+          confirmVariant="destructive"
+          pending={pending}
+          onConfirm={revoke}
         >
-          <DialogTrigger render={<Button type="button" variant="outline" size="sm" disabled={pending} />}>
-            Revoke
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Revoke the invite to {invite.email}?</DialogTitle>
-              <DialogDescription>They won&apos;t be able to use this invite link anymore.</DialogDescription>
-            </DialogHeader>
-            {error && (
-              <p role="alert" className="text-body-sm text-danger">
-                {error}
-              </p>
-            )}
-            <DialogFooter>
-              <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-              <Button type="button" variant="destructive" onClick={revoke} disabled={pending}>
-                {pending ? "Revoking…" : "Revoke invite"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          <ErrorMessage message={error} />
+        </ConfirmDialog>
       </TableCell>
     </TableRow>
   )

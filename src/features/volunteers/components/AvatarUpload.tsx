@@ -4,12 +4,12 @@ import { useId, useRef } from "react"
 import { Trash2Icon, UploadIcon } from "lucide-react"
 
 import { InitialsAvatar } from "@/components/common/data-display"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 
 import { AVATAR_TYPES, avatarFileProblem } from "../schemas/volunteerSettingsSchema"
-import { FieldError } from "./formFields"
 
-export interface AvatarUploadProps {
+interface AvatarUploadProps {
   /** Whose avatar: the initials show when there is no photo. */
   name: string
   /** The photo to show: the saved one, or the one chosen and not yet saved. */
@@ -79,7 +79,7 @@ export function AvatarUpload({ name, src, onSelect, onRemove, error, onError, di
       <p id={helpId} className="text-caption-md text-muted-foreground">
         A JPG, PNG or WebP image of 2 MB or less.
       </p>
-      <FieldError id={errorId} message={error} />
+      <ErrorMessage id={errorId} message={error} />
     </div>
   )
 }

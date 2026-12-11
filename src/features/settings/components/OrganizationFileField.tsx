@@ -5,9 +5,10 @@ import { useId, useRef, useState, useTransition } from "react"
 import { UploadIcon } from "lucide-react"
 
 import { DocumentLink } from "@/components/common/data-display"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
-import { createBrowserSupabaseClient } from "@/lib/supabase/client"
+import { uploadToSlot } from "@/lib/browser-upload"
 
 import {
   prepareOrganizationFileUploadAction,
@@ -20,7 +21,7 @@ import {
   organizationFileProblem,
   type OrganizationFileKind,
 } from "../schemas/organizationFileRules"
-import { FormAlert, errorMessage, fieldErrorsOf } from "./formHelpers"
+import { errorMessage, fieldErrorsOf } from "./formHelpers"
 
 const NOUN = { "onboarding-image": "image", waiver: "waiver" } as const
 
@@ -29,7 +30,7 @@ function uploadErrorMessage(error: SettingsError): string {
   return fieldErrorsOf(error).file?.[0] ?? errorMessage(error)
 }
 
-export type OrganizationFileFieldProps = {
+type OrganizationFileFieldProps = {
   kind: OrganizationFileKind
   /** The field's name, e.g. "Onboarding image". */
   label: string
@@ -66,10 +67,7 @@ export function OrganizationFileField({ kind, label, description, imageUrl = nul
       const slot = await prepareOrganizationFileUploadAction({ kind, contentType: file.type, size: file.size })
       if (!slot.ok) return setError(uploadErrorMessage(slot.error))
 
-      const { error: uploadError } = await createBrowserSupabaseClient()
-        .storage.from(rules.bucket)
-        .uploadToSignedUrl(slot.data.path, slot.data.token, file, { contentType: file.type })
-      if (uploadError) return setError(`Couldn't upload the ${noun}. Try again.`)
+      if (!(await uploadToSlot(rules.bucket, slot.data, file))) return setError(`Couldn't upload the ${noun}. Try again.`)
 
       const saved = await saveOrganizationFileAction(kind, slot.data.path)
       if (!saved.ok) return setError(uploadErrorMessage(saved.error))
@@ -135,7 +133,7 @@ export function OrganizationFileField({ kind, label, description, imageUrl = nul
         }}
       />
 
-      <FormAlert message={error} />
+      <ErrorMessage message={error} />
     </div>
   )
 }

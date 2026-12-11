@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { toCsv } from "./csv"
+import { csvDate, toCsv } from "./csv"
 
 describe("toCsv", () => {
   it("joins rows with CRLF after a UTF-8 mark", () => {
@@ -13,5 +13,12 @@ describe("toCsv", () => {
 
   it("makes a typed cell that starts like a formula plain text, but not a number", () => {
     expect(toCsv([["=SUM(A1)", "@x", -5]])).toBe("﻿'=SUM(A1),'@x,-5\r\n")
+  })
+})
+
+describe("csvDate", () => {
+  it("gives the date on Toronto's calendar", () => {
+    // 2am UTC on Nov 21 is still Nov 20 in Toronto.
+    expect(csvDate("2026-11-21T02:00:00Z")).toBe("2026-11-20")
   })
 })

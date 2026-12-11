@@ -1,9 +1,9 @@
-import { getUserRole } from "@/features/auth"
 import { RLS_VIOLATION } from "@/lib/pg-errors"
 import type { Result } from "@/lib/result"
 import { isStaffRole } from "@/lib/roles"
 import { backendError } from "@/lib/server-errors"
 import { getSession } from "@/lib/supabase/session"
+import { getUserRole } from "@/lib/user-role"
 
 import { deleteAccountConfirmationSchema } from "../schemas/volunteerSettingsSchema"
 

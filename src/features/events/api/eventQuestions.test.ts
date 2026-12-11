@@ -5,7 +5,7 @@ import { argsOf, createQueryMock } from "@/test/supabaseQueryMock"
 const { mockStaff, rpc } = vi.hoisted(() => ({ mockStaff: vi.fn(), rpc: vi.fn() }))
 const db = createQueryMock()
 
-vi.mock("./staffContext", () => ({ requireEventStaff: mockStaff }))
+vi.mock("@/lib/staff-session", () => ({ requireStaffMembership: mockStaff }))
 
 import { getRegistrationQuestions, insertEventQuestions, syncEventQuestions, toEventQuestion } from "./eventQuestions"
 

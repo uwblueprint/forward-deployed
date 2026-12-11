@@ -1,5 +1,6 @@
 import type { PostgrestSingleResponse, SupabaseClient } from "@supabase/supabase-js"
 import type { Database } from "@/lib/supabase/database.types"
+import { allRows } from "@/lib/supabase/all-rows"
 import type { EventCreate, EventRepository, EventUpdate, VolunteerCreate, VolunteerRepository, VolunteerUpdate } from "../types"
 
 /** Returns a client for the current request, e.g. createServerSupabaseClient. */
@@ -10,8 +11,6 @@ function unwrap<T>(result: PostgrestSingleResponse<T>): T {
   if (result.error) throw result.error
   return result.data
 }
-
-const PAGE_SIZE = 1000
 
 // Embeds users through volunteers_user_id_fkey, renamed to `user`.
 const VOLUNTEER_WITH_USER_COLUMNS =
@@ -27,22 +26,12 @@ export class SupabaseVolunteerRepository implements VolunteerRepository {
 
   async getAllWithUser() {
     const client = await this.client()
-    // The API returns at most a page of rows per request (max_rows in
-    // supabase/config.toml), so read every page instead of silently stopping
-    // at the first. The id keeps the order stable between pages.
-    const rows = []
-    for (let from = 0; ; from += PAGE_SIZE) {
-      const data = unwrap(
-        await client
-          .from("volunteers")
-          .select(VOLUNTEER_WITH_USER_COLUMNS)
-          .order("created_at")
-          .order("id")
-          .range(from, from + PAGE_SIZE - 1)
-      )
-      rows.push(...data)
-      if (data.length < PAGE_SIZE) return rows
-    }
+    // The id keeps the order stable between pages.
+    const { data, error } = await allRows((from, to) =>
+      client.from("volunteers").select(VOLUNTEER_WITH_USER_COLUMNS).order("created_at").order("id").range(from, to)
+    )
+    if (error) throw error
+    return data
   }
 
   async getById(id: string) {

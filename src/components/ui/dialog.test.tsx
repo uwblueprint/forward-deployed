@@ -56,7 +56,9 @@ describe("Dialog", () => {
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent showCloseButton={false}>
             <DialogTitle>Cancel your registration?</DialogTitle>
-            <DialogFooter showCloseButton />
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       )

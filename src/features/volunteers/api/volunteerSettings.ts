@@ -1,11 +1,11 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { Result } from "@/lib/result"
 import { isStaffRole } from "@/lib/roles"
-import { BACKEND_ERROR_MESSAGE, backendError } from "@/lib/server-errors"
+import { BACKEND_ERROR_MESSAGE, backendError, validationFailure } from "@/lib/server-errors"
 import { getSession } from "@/lib/supabase/session"
 import { isUploadPath, prepareSignedUpload, storedFile, type UploadSlot } from "@/lib/uploads"
+import { getUserRole } from "@/lib/user-role"
 
 import {
   AVATAR_MAX_BYTES,
@@ -16,7 +16,6 @@ import {
   readNotificationPreferences,
   type NotificationPreferences,
 } from "../schemas/volunteerSettingsSchema"
-import { validationFailure } from "./common"
 
 export type VolunteerSettingsError =
   | { type: "unauthenticated" }

@@ -3,10 +3,11 @@ import { z } from "zod"
 
 import { backendError } from "@/lib/server-errors"
 import type { Database, Tables } from "@/lib/supabase/database.types"
+import { optionStrings } from "@/lib/customFieldAnswers"
+import { requireStaffMembership } from "@/lib/staff-session"
 
 import { EVENT_QUESTION_TYPES, type EventQuestionDraft, type EventQuestionType } from "../schemas/eventSchema"
 import type { EventMutationResult } from "./manageEvents"
-import { requireEventStaff } from "./staffContext"
 
 const CONTEXT = "events/eventQuestions"
 // What the database reports when the ids handed to reorder_custom_fields aren't exactly the event's questions.
@@ -42,7 +43,7 @@ export function toEventQuestion(field: Tables<"custom_fields">): EventQuestion {
       ? (field.field_type as EventQuestionType)
       : "text",
     required: field.required,
-    options: Array.isArray(field.options) ? field.options.filter((item): item is string => typeof item === "string") : [],
+    options: optionStrings(field.options),
     description: field.description,
     position: field.position,
   }
@@ -59,7 +60,7 @@ export function toEventQuestion(field: Tables<"custom_fields">): EventQuestion {
 export async function getRegistrationQuestions(eventId?: string): Promise<EventMutationResult<RegistrationQuestions>> {
   if (eventId !== undefined && !z.guid().safeParse(eventId).success) return { ok: false, error: { type: "not-found" } }
 
-  const staff = await requireEventStaff(CONTEXT)
+  const staff = await requireStaffMembership(CONTEXT)
   if (!staff.ok) return staff
   const { supabase, organizationId } = staff.data
 

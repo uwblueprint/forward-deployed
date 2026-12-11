@@ -16,7 +16,7 @@ vi.mock("@/lib/supabase/server", () => ({
     storage: { from: storage.from },
   })),
 }))
-vi.mock("@/features/auth", () => ({ getUserRole: (...args: unknown[]) => mockRole(...args) }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: (...args: unknown[]) => mockRole(...args) }))
 
 import {
   getMyAvatarPath,

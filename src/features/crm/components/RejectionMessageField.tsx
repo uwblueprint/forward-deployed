@@ -10,7 +10,7 @@ export const MESSAGE_LIMIT = 2000
 // Long text scrolls inside the box instead of pushing the buttons off screen.
 export const TEXTAREA_CLASS = "max-h-40 overflow-y-auto wrap-anywhere"
 
-export type RejectionMessageFieldProps = {
+type RejectionMessageFieldProps = {
   /** Ticked: the reviewer writes the message. Unticked: the organization's default goes out. */
   custom: boolean
   onCustomChange: (custom: boolean) => void
