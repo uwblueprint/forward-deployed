@@ -10,7 +10,7 @@ import { MAX_CREDITED_HOURS, parseHoursInput } from "../utils/attendanceHours"
 import { formatHours } from "../utils/formatStaffEvent"
 import { attendanceErrorMessage } from "./eventErrorMessages"
 
-export type HoursFieldProps = {
+type HoursFieldProps = {
   registrationId: string
   /** Names the field: "Hours for Morgan Chen". */
   volunteerName: string

@@ -1,11 +1,11 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { Result } from "@/lib/result"
 import { isStaffRole } from "@/lib/roles"
-import { BACKEND_ERROR_MESSAGE, backendError } from "@/lib/server-errors"
+import { BACKEND_ERROR_MESSAGE, backendError, validationFailure } from "@/lib/server-errors"
 import { getSession } from "@/lib/supabase/session"
 import { isUploadPath, prepareSignedUpload, storedFile, type UploadSlot } from "@/lib/uploads"
+import { getUserRole } from "@/lib/user-role"
 
 import {
   AVATAR_MAX_BYTES,
@@ -50,10 +50,6 @@ async function myVolunteer() {
   if (error) return { ok: false as const, error: backendError("volunteers/volunteerSettings", error) }
   if (!data) return { ok: false as const, error: { type: "no-profile" as const } }
   return { ok: true as const, supabase, volunteer: data }
-}
-
-function validation(error: z.ZodError) {
-  return { ok: false as const, error: { type: "validation" as const, fieldErrors: z.flattenError(error).fieldErrors } }
 }
 
 /**
@@ -138,7 +134,7 @@ export async function getMyName(): Promise<{ firstName: string; lastName: string
  */
 export async function prepareAvatarUpload(input: unknown): Promise<VolunteerSettingsResult<UploadSlot>> {
   const parsed = avatarFileSchema.safeParse(input)
-  if (!parsed.success) return validation(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await myVolunteer()
   if (!session.ok) return session
@@ -190,7 +186,7 @@ export async function setMyAvatar(path: unknown): Promise<VolunteerSettingsResul
 /** The one-line bio on the Impact card. Blank clears it. */
 export async function updateMyBio(input: unknown): Promise<VolunteerSettingsResult<{ bio: string | null }>> {
   const parsed = z.object({ bio: bioSchema }).safeParse({ bio: input })
-  if (!parsed.success) return validation(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await myVolunteer()
   if (!session.ok) return session
@@ -209,7 +205,7 @@ export async function updateMyNotificationPreferences(
   input: unknown
 ): Promise<VolunteerSettingsResult<NotificationPreferences>> {
   const parsed = notificationPreferencesSchema.safeParse(input)
-  if (!parsed.success) return validation(parsed.error)
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await myVolunteer()
   if (!session.ok) return session

@@ -3,10 +3,11 @@ import { redirect } from "next/navigation"
 import type { ReactNode } from "react"
 
 import { MetricCard, type MetricCardProps } from "@/components/common/metrics"
-import { accountIdentity } from "@/components/common/navigation"
+import { accountIdentity, givenName } from "@/components/common/navigation"
 import { EmptyState, ReloadErrorState } from "@/components/common/states"
 import { buttonVariants } from "@/components/ui/button"
-import { getUserRole, requireRole } from "@/features/auth"
+import { requireRole } from "@/features/auth"
+import { getUserRole } from "@/lib/user-role"
 
 import { DashboardLayout } from "./DashboardLayout"
 import { ProfileCard } from "./ProfileCard"
@@ -28,12 +29,6 @@ const DASHBOARD_LINKS = {
 function parsePage(value: string | undefined): number {
   if (!value || !/^\d{1,6}$/.test(value)) return 1
   return Math.max(1, Number(value))
-}
-
-// The person's own first name. No fallback to the email: "Good Morning, jsmith42" reads wrong.
-function firstNameOf(metadata: Record<string, unknown> | undefined): string | null {
-  const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
-  return text(metadata?.first_name) || text(metadata?.full_name).split(" ")[0] || null
 }
 
 // Figma state cards sit in the middle of the content area, 668px wide.
@@ -118,7 +113,7 @@ export async function DashboardOverview({ searchParams }: { searchParams: Promis
         <>
           {/* Figma: the greeting is a quiet line above the cards, not a page title. */}
           <div className="flex flex-col gap-2">
-            <h1 className="text-caption-md text-muted-foreground">{getGreeting(firstNameOf(user.user_metadata))}</h1>
+            <h1 className="text-caption-md text-muted-foreground">{getGreeting(givenName(user.user_metadata))}</h1>
             <div className="flex flex-wrap gap-2">
               {metrics.map((metric) => (
                 <MetricCard key={metric.label} {...metric} />
@@ -126,12 +121,7 @@ export async function DashboardOverview({ searchParams }: { searchParams: Promis
             </div>
           </div>
           <div className="mt-5">
-            <UpcomingEventsSection
-              events={upcoming.data.events}
-              page={upcoming.data.page}
-              pageSize={upcoming.data.pageSize}
-              totalCount={upcoming.data.totalCount}
-            />
+            <UpcomingEventsSection {...upcoming.data} />
           </div>
         </>
       }

@@ -46,45 +46,27 @@ const CONSENT_GIVEN_SIGNAL = new Date(0).toISOString()
  * Plain server-side function - not a Server Action. Call it from inside a
  * Server Action or Route Handler; do not add "use server" to this file.
  *
- * Persists a pending `public.applications` row for the current
- * authenticated user's existing volunteer profile (see docs/role-model.md,
- * "Applications and volunteer status"). This is deliberately separate from
- * `submitVolunteerOnboarding` (src/features/volunteers/api/volunteers.ts),
- * which creates the profile from the onboarding form - creating a profile and
- * applying are two distinct steps in the agreed model.
+ * Submits a pending application for the caller's existing volunteer profile
+ * (docs/role-model.md, "Applications and volunteer status"). Creating the
+ * profile (submitVolunteerOnboarding) and applying are separate steps.
  *
- * `responses` are answers to the organization's application questions, keyed
- * by `custom_fields.id` - not the onboarding form, whose fields already live
- * on the volunteer profile. They're checked against the questions of the
- * volunteer's organization (the same ones the database checks), and answers
- * to anything else are dropped. Ownership and duplicate-submission protection
- * are not re-implemented here: the volunteer_id is always the caller's own
- * (never taken from input), and the database's RLS check plus the
- * `applications_one_pending_per_volunteer` partial unique index are the
- * single atomic source of truth for "is this caller allowed to apply" and
- * "do they already have an open application." This function only translates
- * those outcomes into a typed result for the caller.
+ * `responses` answer the organization's application questions, keyed by
+ * custom_fields.id, and are checked against them as the database does;
+ * answers to anything else are dropped. The volunteer_id is always the
+ * caller's own, and RLS plus the applications_one_pending_per_volunteer index
+ * decide whether they may apply and whether one is already open: this only
+ * translates those outcomes.
  *
- * `resumePath` is the storage path of a resume already uploaded to the
- * `resumes` bucket - upload first, then submit the resulting path. Required,
- * per the frozen onboarding design (FOR-105).
+ * `resumePath` is a resume already uploaded to the `resumes` bucket
+ * (required, FOR-105); `resumeFile` its original name and size, for staff
+ * (optional: an older draft may not have it). Consent (`agreedToTerms`) is
+ * recorded here, not when the profile was saved two steps earlier, before the
+ * volunteer saw the terms. `signedWaiver` ({ path, name }, uploaded through
+ * prepareSignedWaiverUpload) is required, and recorded first, when the
+ * organization has a waiver; it is ignored when it has none.
  *
- * `agreedToTerms` is the confirm checkbox on the wizard's last step. Consent is
- * recorded here, at submit, and not when the profile row is first saved: that
- * happens two steps earlier, before the volunteer has seen the terms.
- *
- * `resumeFile` is the original file name and size, so staff see what the
- * applicant attached rather than the stored file's random name. Optional (an
- * older draft may not have it), and only ever saved with `resumePath`.
- *
- * `signedWaiver` is `{ path, name }`: the applicant's signed copy of the
- * organization's waiver, uploaded through prepareSignedWaiverUpload.
- * Required when the organization has a waiver, and recorded (with no event)
- * before the application; ignored when it has none.
- *
- * The result carries the application's status as the database left it: an
- * organization that accepts applications automatically approves a first
- * application as it is inserted, so it is read back after the insert.
+ * An organization that accepts applications automatically approves a first
+ * application as it is inserted, so the status is read back afterwards.
  */
 export async function submitVolunteerApplication(
   responses: unknown = {},

@@ -105,44 +105,16 @@ describe("createCustomField", () => {
     expect(result).toMatchObject({ ok: true, data: { description: "This will not affect your application." } })
   })
 
-  it("lets a manager add a question to one of the organization's events, at the end of that event's list", async () => {
-    signedInAs("manager")
-    db.respond("events.select", { data: { id: EVENT }, error: null })
-    db.respond("custom_fields.select", { data: { position: 0 }, error: null })
-    db.respond("custom_fields.insert", { data: row({ entity_type: "registration", event_id: EVENT, position: 1 }), error: null })
-
-    const result = await createCustomField({ ...shirtQuestion, entityType: "registration", eventId: EVENT })
-
-    expect(result).toMatchObject({ ok: true })
-    expect(db.find("events.select")[0].chain).toContainEqual(["eq", ["organization_id", ORG]])
-    expect(db.find("custom_fields.select")[0].chain).toContainEqual(["eq", ["event_id", EVENT]])
-    expect(argsOf(db.find("custom_fields.insert")[0], "insert")).toEqual([
-      expect.objectContaining({ entity_type: "registration", event_id: EVENT, position: 1 }),
-    ])
-  })
-
-  it("can ask an event's registration for a file", async () => {
+  it("can ask a registration for a file", async () => {
     signedInAs("admin")
-    db.respond("events.select", { data: { id: EVENT }, error: null })
     db.respond("custom_fields.select", { data: null, error: null })
     db.respond("custom_fields.insert", { data: row({ entity_type: "registration", field_type: "file", options: [] }), error: null })
 
-    await createCustomField({ ...shirtQuestion, entityType: "registration", fieldType: "file", eventId: EVENT })
+    await createCustomField({ ...shirtQuestion, entityType: "registration", fieldType: "file" })
 
     expect(argsOf(db.find("custom_fields.insert")[0], "insert")).toEqual([
-      expect.objectContaining({ field_type: "file", options: [], event_id: EVENT }),
+      expect.objectContaining({ field_type: "file", options: [] }),
     ])
-  })
-
-  it("won't add a question to another organization's event", async () => {
-    signedInAs("manager")
-    db.respond("events.select", { data: null, error: null })
-
-    await expect(createCustomField({ ...shirtQuestion, entityType: "registration", eventId: EVENT })).resolves.toEqual({
-      ok: false,
-      error: { type: "not-found" },
-    })
-    expect(db.find("custom_fields.insert")).toHaveLength(0)
   })
 
   it("starts at position 0 when it's the first question", async () => {
@@ -295,19 +267,6 @@ describe("reorderCustomFields", () => {
       ordered_ids: [Q2, Q1, Q3],
     })
     expect(db.find("custom_fields.update")).toHaveLength(0)
-  })
-
-  it("reorders one event's questions, for any staff", async () => {
-    signedInAs("manager")
-    mockRpc.mockResolvedValue({ data: null, error: null })
-
-    await reorderCustomFields({ entityType: "registration", eventId: EVENT, ids: [Q2, Q1] })
-
-    expect(mockRpc).toHaveBeenCalledWith("reorder_custom_fields", {
-      target_entity_type: "registration",
-      ordered_ids: [Q2, Q1],
-      target_event_id: EVENT,
-    })
   })
 
   it("changes nothing if the questions changed since the page loaded", async () => {

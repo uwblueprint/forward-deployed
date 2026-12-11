@@ -15,7 +15,7 @@ vi.mock("@/lib/supabase/server", () => ({
     rpc: (...args: unknown[]) => mockRpc(...args),
   })),
 }))
-vi.mock("@/features/auth", () => ({ getUserRole: (...args: unknown[]) => mockGetUserRole(...args) }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: (...args: unknown[]) => mockGetUserRole(...args) }))
 vi.mock("@/lib/email", () => ({ sendEmail: (...args: unknown[]) => mockSendEmail(...args) }))
 
 import { getEventBlasts, sendEventBlast } from "./eventBlasts"

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { revokeInvitationSchema } from "../schemas"
+import { revokeInvitationSchema } from "../schemas/teamSchema"
 import { adminSession } from "./session"
 
 export type RevokeInvitationReason = "not-found" | "forbidden" | "backend"
@@ -25,9 +25,7 @@ export async function revokeInvitation(invitationId: string): Promise<RevokeInvi
   }
 
   const session = await adminSession()
-  if (!session.ok) {
-    return { ok: false, reason: session.error.type === "unauthenticated" ? "unauthenticated" : "forbidden" }
-  }
+  if (!session.ok) return { ok: false, reason: session.error.type }
 
   const { error } = await session.supabase.rpc("revoke_invitation", {
     target_invitation_id: parsed.data.invitationId,

@@ -6,8 +6,9 @@ import { CirclePlusIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import type { Event } from "@/lib/adapters/types"
+import { formatLongDay } from "@/lib/calendar"
 
-import { formatLongDay, formatShortDay } from "../utils/calendar"
+import { formatShortDay } from "../utils/calendar"
 import { CalendarEventTile, type CalendarTileOptions } from "./CalendarEventTile"
 
 /**

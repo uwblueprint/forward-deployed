@@ -22,7 +22,7 @@ vi.mock("@/lib/supabase/server", () => ({
     },
   })),
 }))
-vi.mock("@/features/auth", () => ({ getUserRole: mockGetUserRole }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: mockGetUserRole }))
 
 import { getSignedWaiverUrl, resumeFileOf } from "./applicantDocuments"
 

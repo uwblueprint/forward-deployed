@@ -32,7 +32,7 @@ vi.mock("./auth", () => ({
   resendVerificationEmail,
 }));
 
-vi.mock("./requireRole", () => ({
+vi.mock("@/lib/user-role", () => ({
   getUserRole,
 }));
 

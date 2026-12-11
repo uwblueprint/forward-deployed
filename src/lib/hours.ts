@@ -1,6 +1,6 @@
 const HOUR_MS = 60 * 60 * 1000
 
-export interface CreditedHoursInput {
+interface CreditedHoursInput {
   /** registrations.hours: what staff credited, or null for the event's own length. */
   hours: number | null
   /** registrations.attendance_status: only "attended" earns hours. */
@@ -19,4 +19,9 @@ export function creditedHours({ hours, attendance_status, starts_at, ends_at }: 
   if (attendance_status !== "attended") return 0
   if (hours != null) return hours
   return Math.max(0, (Date.parse(ends_at) - Date.parse(starts_at)) / HOUR_MS)
+}
+
+/** Total hours as "242", "2.5": one decimal at most. One signup's hours show two places instead. */
+export function formatImpactHours(hours: number): string {
+  return String(Math.round(hours * 10) / 10)
 }

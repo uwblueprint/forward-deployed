@@ -1,22 +1,18 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowRightIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/common/forms";
+import { useState } from "react";
+import { ErrorMessage, FormField } from "@/components/common/forms";
 import { fieldError } from "../api/fieldError";
 import { signUpAction, type SignUpActionState } from "../api/actions";
-import { INVALID_EMAIL_MESSAGE, looksLikeEmail } from "../utils/looksLikeEmail";
-import { EmailStepField } from "./EmailStepField";
-import { GoogleAuthButton } from "./GoogleAuthButton";
+import { useAuthFormAction } from "../hooks/useAuthFormAction";
+import { withNext } from "../utils/withNext";
 import {
-  AuthDivider,
-  AuthLinks,
+  AuthFormLinks,
   AuthScreen,
+  ContinueButton,
   authInvalidFieldClassName,
-  authLinkClassName,
 } from "./AuthShell";
+import { EmailFirstStep } from "./EmailFirstStep";
 
 const initialState: SignUpActionState = { status: "idle" };
 
@@ -34,80 +30,30 @@ export function SignUpForm({ next }: { next?: string }) {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [step, setStep] = useState<"email" | "details">("email");
-  // Step 1 never reaches the server, so the address is checked here before moving on.
-  const [emailStepError, setEmailStepError] = useState<string>();
-  const [state, formAction, actionPending] = useActionState(
+  const [state, formAction, pending] = useAuthFormAction(
     signUpAction,
     initialState,
   );
-  // An invite link comes back to be loaded in full (see redirectAfterAuth);
-  // the button stays busy until the browser leaves.
-  const redirectTo = state.status === "redirect" ? state.to : undefined;
-  const pending = actionPending || Boolean(redirectTo);
-  useEffect(() => {
-    if (redirectTo) window.location.assign(redirectTo);
-  }, [redirectTo]);
-
-  const firstNameError = fieldError(state.fieldErrors, "firstName");
-  const lastNameError = fieldError(state.fieldErrors, "lastName");
-  const emailError = fieldError(state.fieldErrors, "email");
-  const passwordError = fieldError(state.fieldErrors, "password");
 
   const links = (
-    <AuthLinks>
-      <p className="text-muted-foreground">
-        Already have an account?{" "}
-        <Link
-          href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}
-          className={authLinkClassName}
-        >
-          Log in
-        </Link>
-      </p>
-      <Link href="/forgot-password" className={authLinkClassName}>
-        Forgot Password
-      </Link>
-    </AuthLinks>
+    <AuthFormLinks
+      prompt="Already have an account?"
+      label="Log in"
+      href={withNext("/login", next)}
+    />
   );
 
   if (step === "email") {
     return (
-      <AuthScreen title="Create an account" topBar={false}>
-        <div className="flex flex-col gap-4">
-          <GoogleAuthButton next={next} />
-          <AuthDivider />
-          <form
-            noValidate
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!looksLikeEmail(email)) {
-                setEmailStepError(INVALID_EMAIL_MESSAGE);
-                return;
-              }
-              setStep("details");
-            }}
-          >
-            <EmailStepField
-              autoComplete="email"
-              placeholder="Enter email address"
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setEmailStepError(undefined);
-              }}
-              error={emailStepError}
-            />
-            <div className="flex flex-col gap-2">
-              <Button type="submit" size="lg" className="w-full">
-                Continue
-                <ArrowRightIcon />
-              </Button>
-              {links}
-            </div>
-          </form>
-        </div>
-      </AuthScreen>
+      <EmailFirstStep
+        title="Create an account"
+        topBar={false}
+        next={next}
+        email={email}
+        onEmailChange={setEmail}
+        onContinue={() => setStep("details")}
+        links={links}
+      />
     );
   }
 
@@ -128,7 +74,7 @@ export function SignUpForm({ next }: { next?: string }) {
             requiredMark
             value={firstName}
             onChange={(event) => setFirstName(event.target.value)}
-            error={firstNameError}
+            error={fieldError(state.fieldErrors, "firstName")}
             className={authInvalidFieldClassName}
           />
           <FormField
@@ -140,7 +86,7 @@ export function SignUpForm({ next }: { next?: string }) {
             requiredMark
             value={lastName}
             onChange={(event) => setLastName(event.target.value)}
-            error={lastNameError}
+            error={fieldError(state.fieldErrors, "lastName")}
             className={authInvalidFieldClassName}
           />
         </div>
@@ -153,7 +99,7 @@ export function SignUpForm({ next }: { next?: string }) {
           requiredMark
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          error={emailError}
+          error={fieldError(state.fieldErrors, "email")}
           className={authInvalidFieldClassName}
         />
         <FormField
@@ -163,24 +109,12 @@ export function SignUpForm({ next }: { next?: string }) {
           autoComplete="new-password"
           placeholder="Password"
           requiredMark
-          error={passwordError}
+          error={fieldError(state.fieldErrors, "password")}
           className={authInvalidFieldClassName}
         />
         <div className="flex flex-col gap-2">
-          {state.status === "error" && state.message && (
-            <p role="alert" className="text-body-sm text-danger">
-              {state.message}
-            </p>
-          )}
-          <Button
-            type="submit"
-            size="lg"
-            disabled={pending}
-            className="w-full"
-          >
-            {pending ? "Creating account..." : "Continue"}
-            {!pending && <ArrowRightIcon />}
-          </Button>
+          {state.status === "error" && <ErrorMessage message={state.message} />}
+          <ContinueButton pending={pending} pendingLabel="Creating account..." />
           {links}
         </div>
       </form>

@@ -39,7 +39,7 @@ const statusChipVariants = cva(
   }
 )
 
-export type StatusChipProps = {
+type StatusChipProps = {
   /** Defaults to neutral (Figma "Default"). */
   tone?: StatusTone
   /** Defaults to sm (24px). */
@@ -102,5 +102,3 @@ export function StatusChip({
     </span>
   )
 }
-
-export { statusChipVariants }

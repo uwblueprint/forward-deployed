@@ -1,17 +1,19 @@
 // The volunteer event list's filters, as they live in the URL. Pure, so the
 // page (server) and the filter bar (client) share one definition.
+import { isCalendarDay } from "@/lib/calendar"
+
 import type { OpportunityFilters } from "../api/events"
 import { isCalendarMonth } from "./calendar"
-import { dayRangeToBounds, isCalendarDay } from "./formatEvent"
+import { dayRangeToBounds } from "./formatEvent"
 
 export interface EventFilterValues {
   /** Name search. */
   q: string
   category: string
   location: string
-  /** YYYY-MM-DD, inclusive, in EVENT_TIME_ZONE. */
+  /** YYYY-MM-DD, inclusive, in DISPLAY_TIME_ZONE. */
   from: string
-  /** YYYY-MM-DD, inclusive, in EVENT_TIME_ZONE. */
+  /** YYYY-MM-DD, inclusive, in DISPLAY_TIME_ZONE. */
   to: string
 }
 
@@ -74,8 +76,6 @@ export interface EventsPageState {
   /** "YYYY-MM" shown in the calendar, or "" for the current month. */
   month: string
 }
-
-export const DEFAULT_EVENTS_PAGE: EventsPageState = { tab: "discover", view: "grid", month: "" }
 
 /** Reads the tab, view and calendar month, falling back to the defaults for anything unknown. */
 export function parseEventsPageState(params: SearchParams): EventsPageState {

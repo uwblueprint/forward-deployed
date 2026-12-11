@@ -1,13 +1,11 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { VolunteerWithUser } from "@/lib/adapters"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
-import { getSession } from "@/lib/supabase/session"
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
-import { isStaffRole } from "@/lib/roles"
+import { staffSession } from "@/lib/staff-session"
 
 import { isValidHours } from "../utils/attendanceHours"
 
@@ -82,16 +80,12 @@ export async function getEventRegistrations(
   filter: EventRegistrationsFilter = {}
 ): Promise<EventRegistrationsResult<EventRegistration[]>> {
   const parsedFilter = filterSchema.safeParse(filter ?? {})
-  if (!parsedFilter.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsedFilter.error).fieldErrors } }
-  }
+  if (!parsedFilter.success) return validationFailure(parsedFilter.error)
   const { status } = parsedFilter.data
 
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   // A malformed id can't match any event; don't send it to Postgres as a uuid.
   // guid, not uuid: Postgres accepts ids that aren't RFC 4122 variants.
@@ -162,15 +156,11 @@ export async function setAttendance(
   attendance: AttendanceStatus
 ): Promise<EventRegistrationsResult<EventRegistration>> {
   const parsed = attendanceSchema.safeParse({ registrationId, attendance })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   const { data: current, error: readError } = await supabase
     .from("registrations")
@@ -231,15 +221,11 @@ export async function setAttendanceBulk(
   attendance: AttendanceStatus
 ): Promise<EventRegistrationsResult<{ updated: number }>> {
   const parsed = bulkAttendanceSchema.safeParse({ eventId, registrationIds, attendance })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   const { data: event, error: eventError } = await supabase
     .from("events")
@@ -289,15 +275,11 @@ export async function setAttendanceHours(
   hours: number | null
 ): Promise<EventRegistrationsResult<{ id: string; hours: number | null }>> {
   const parsed = hoursSchema.safeParse({ registrationId, hours })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   // Only while attended, so a change to no-show in between can't be given hours.
   const { data, error } = await supabase

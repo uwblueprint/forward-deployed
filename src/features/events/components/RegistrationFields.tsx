@@ -3,17 +3,18 @@
 import { useId, useRef, useState } from "react"
 import { FileIcon, FileTextIcon, UploadIcon, XIcon } from "lucide-react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { discardUpload, uploadToSlot } from "@/lib/browser-upload"
 import { formatFileSize } from "@/lib/format"
-import { createBrowserSupabaseClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 
 import { prepareRegistrationUploadAction } from "../api/actions"
 import type { EventRoleOption } from "../api/eventDetails"
 import type { RegistrationUploadKind } from "../api/volunteerEventFiles"
-import { REGISTRATION_FILE_ACCEPT, registrationFileProblem } from "../utils/registrationQuestions"
+import { REGISTRATION_FILE_ACCEPT, REGISTRATION_UPLOAD_BUCKETS, registrationFileProblem } from "../utils/registrationQuestions"
 
 /** A file the volunteer attached while signing up: where it is stored, and how they named it. */
 export interface UploadedFile {
@@ -23,7 +24,6 @@ export interface UploadedFile {
   size: number
 }
 
-const BUCKETS = { answer: "registration-files", waiver: "signed-waivers" } as const
 const UPLOAD_FAILED = "Couldn't upload the file. Try again."
 
 /**
@@ -31,7 +31,7 @@ const UPLOAD_FAILED = "Couldn't upload the file. Try again."
  * path it picks in the volunteer's own folder; the bytes then go straight to
  * storage, which holds them to the same limits.
  */
-export async function uploadRegistrationFile(
+async function uploadRegistrationFile(
   kind: RegistrationUploadKind,
   file: File
 ): Promise<{ ok: true; file: UploadedFile } | { ok: false; message: string }> {
@@ -44,10 +44,7 @@ export async function uploadRegistrationFile(
       const message = slot.error.type === "validation" ? Object.values(slot.error.fieldErrors).flat()[0] : null
       return { ok: false, message: message ?? UPLOAD_FAILED }
     }
-    const { error } = await createBrowserSupabaseClient()
-      .storage.from(slot.data.bucket)
-      .uploadToSignedUrl(slot.data.path, slot.data.token, file, { contentType: file.type })
-    if (error) return { ok: false, message: UPLOAD_FAILED }
+    if (!(await uploadToSlot(slot.data.bucket, slot.data, file))) return { ok: false, message: UPLOAD_FAILED }
     return { ok: true, file: { kind, path: slot.data.path, name: file.name, size: file.size } }
   } catch {
     return { ok: false, message: UPLOAD_FAILED }
@@ -56,10 +53,7 @@ export async function uploadRegistrationFile(
 
 /** Removes an upload no sign-up will name. Best effort: a stray file in the volunteer's own folder harms nothing. */
 export function discardRegistrationUpload(file: Pick<UploadedFile, "kind" | "path">) {
-  void createBrowserSupabaseClient()
-    .storage.from(BUCKETS[file.kind])
-    .remove([file.path])
-    .catch(() => {})
+  void discardUpload(REGISTRATION_UPLOAD_BUCKETS[file.kind], file.path)
 }
 
 /** The attached file as a chip (icon, name, size) with a remove button, like the onboarding resume. */
@@ -209,11 +203,7 @@ export function RegistrationFileField({
           if (file) void choose(file)
         }}
       />
-      {message && (
-        <p id={errorId} role="alert" className="text-caption-md text-danger">
-          {message}
-        </p>
-      )}
+      <ErrorMessage id={errorId} message={message} className="text-caption-md" />
     </div>
   )
 }
@@ -318,11 +308,7 @@ export function RolePicker({
           )
         })}
       </RadioGroup>
-      {error && (
-        <p id={errorId} role="alert" className="text-caption-md text-danger">
-          {error}
-        </p>
-      )}
+      <ErrorMessage id={errorId} message={error} className="text-caption-md" />
     </fieldset>
   )
 }

@@ -1,12 +1,13 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js"
 
-import type { Database, Json, Tables } from "@/lib/supabase/database.types"
-import { getSession } from "@/lib/supabase/session"
+import { optionStrings } from "@/lib/customFieldAnswers"
+import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
+import type { Result } from "@/lib/result"
+import { backendError } from "@/lib/server-errors"
+import { requireStaffMembership, type StaffMembership } from "@/lib/staff-session"
+import type { Database, Tables } from "@/lib/supabase/database.types"
 
 import { CUSTOM_FIELD_TYPES, type CustomFieldType } from "../schemas/settingsSchema"
-import { backendError } from "@/lib/server-errors"
-import type { Result } from "@/lib/result"
-import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
 
 export type SettingsError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -29,63 +30,28 @@ export interface CustomQuestion {
   description: string | null
 }
 
-type AdminContext = { supabase: SupabaseClient<Database>; organizationId: string }
-type StaffContext = AdminContext & { role: "admin" | "manager" }
-
-/**
- * The signed-in admin's organization. The database enforces the same rule
- * (RLS lets only admins change settings and questions); checking here first
- * turns a refusal into a clear not-allowed instead of zero rows changed.
- */
-export async function getAdminContext(): Promise<{ ok: true; data: AdminContext } | { ok: false; error: SettingsError }> {
-  const { supabase, user } = await getSession()
-
-  if (!user) {
-    return { ok: false, error: { type: "unauthenticated" } }
-  }
-
-  const { data: membership, error } = await supabase
-    .from("memberships")
-    .select("organization_id, role")
-    .eq("user_id", user.id)
-    .maybeSingle()
-
-  if (error) {
-    return { ok: false, error: backendError("settings/adminContext", error) }
-  }
-  if (membership?.role !== "admin") {
-    return { ok: false, error: { type: "not-allowed" } }
-  }
-
-  return { ok: true, data: { supabase, organizationId: membership.organization_id } }
-}
+export type AdminContext = { supabase: SupabaseClient<Database>; organizationId: string }
 
 /**
  * The signed-in admin's or manager's organization. Only an event's own
  * questions are staff business; everything else in settings is admin-only, so
  * callers check what a manager is touching.
  */
-export async function getStaffContext(): Promise<{ ok: true; data: StaffContext } | { ok: false; error: SettingsError }> {
-  const { supabase, user } = await getSession()
+export async function getStaffContext(): Promise<SettingsResult<StaffMembership>> {
+  const staff = await requireStaffMembership("settings/adminContext")
+  if (staff.ok) return staff
+  return { ok: false, error: staff.error.type === "forbidden" ? { type: "not-allowed" } : staff.error }
+}
 
-  if (!user) {
-    return { ok: false, error: { type: "unauthenticated" } }
-  }
-
-  const { data: membership, error } = await supabase
-    .from("memberships")
-    .select("organization_id, role")
-    .eq("user_id", user.id)
-    .maybeSingle()
-
-  if (error) {
-    return { ok: false, error: backendError("settings/adminContext", error) }
-  }
-  if (membership?.role !== "admin" && membership?.role !== "manager") {
-    return { ok: false, error: { type: "not-allowed" } }
-  }
-
-  return { ok: true, data: { supabase, organizationId: membership.organization_id, role: membership.role } }
+/**
+ * The signed-in admin's organization. The database enforces the same rule
+ * (RLS lets only admins change settings and questions); checking here first
+ * turns a refusal into a clear not-allowed instead of zero rows changed.
+ */
+export async function getAdminContext(): Promise<SettingsResult<AdminContext>> {
+  const context = await getStaffContext()
+  if (context.ok && context.data.role !== "admin") return { ok: false, error: { type: "not-allowed" } }
+  return context
 }
 
 // Check constraints the settings tables have, by the field they're about.
@@ -116,11 +82,6 @@ export function fromDatabaseError(error: PostgrestError): SettingsError {
   return backendError("settings/adminContext", error)
 }
 
-/** A JSON list of strings, ignoring anything else. */
-export function textList(value: Json | undefined): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []
-}
-
 export function toCustomQuestion(field: Tables<"custom_fields">): CustomQuestion {
   return {
     id: field.id,
@@ -130,7 +91,7 @@ export function toCustomQuestion(field: Tables<"custom_fields">): CustomQuestion
       ? (field.field_type as CustomFieldType)
       : "text",
     required: field.required,
-    options: textList(field.options),
+    options: optionStrings(field.options),
     position: field.position,
     description: field.description ?? null,
   }

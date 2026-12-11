@@ -2,7 +2,7 @@ import type { Json } from "@/lib/supabase/database.types"
 
 import type { EventRegistration } from "../api/eventRegistrations"
 
-export type RegistrationAnswer = {
+type RegistrationAnswer = {
   questionId: string
   question: string
   /** Null when the volunteer left an optional question blank. For a file, what kind of file it is ("PDF file"). */

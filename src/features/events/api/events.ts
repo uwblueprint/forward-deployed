@@ -1,15 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { Event } from "@/lib/adapters/types"
 import type { Database, Enums } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
+import { backendError, validationFailure } from "@/lib/server-errors"
+import type { Result } from "@/lib/result"
+import { staffSession } from "@/lib/staff-session"
 
 import { deriveEventState } from "../utils/eventState"
-import { backendError } from "@/lib/server-errors"
-import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
 
 export type EventQueryError =
   | { type: "unauthenticated" }
@@ -107,8 +106,6 @@ function filteredEvents(supabase: SupabaseClient<Database>, filters: EventFilter
  * row is visible), which is the opposite of what "volunteer-authorized" and
  * "tenant isolation" need here. RLS is the single source of truth for both,
  * same as the rest of this feature.
- *
- * Backend queries only - no event-discovery or My Events screens here.
  */
 export async function getOpportunities(
   filters: OpportunityFilters = {}
@@ -176,16 +173,12 @@ const staffFiltersSchema = z.object({
  */
 export async function getEvents(filters: StaffEventFilters = {}): Promise<EventQueryResult<Event[]>> {
   const parsed = staffFiltersSchema.safeParse(filters ?? {})
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
   const { status, range } = parsed.data
 
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   let query = filteredEvents(supabase, filters)
   // An empty list means no status filter, same as omitting it.

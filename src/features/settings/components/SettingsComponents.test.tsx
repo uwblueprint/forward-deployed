@@ -197,28 +197,6 @@ describe("CustomQuestionsEditor", () => {
     expect(await within(dialog).findByText("Add at least one option")).toBeInTheDocument()
   })
 
-  it("works on one event's questions when given its id, and offers a file answer only when allowed", async () => {
-    const user = userEvent.setup()
-    actions.createCustomFieldAction.mockResolvedValue({ ok: true, data: { ...questions[0], id: "q3" } })
-    actions.reorderCustomFieldsAction.mockResolvedValue({ ok: true, data: { ids: ["q2", "q1"] } })
-    render(<CustomQuestionsEditor entityType="registration" eventId="e1" allowFileType questions={questions} />)
-
-    await user.click(screen.getByRole("button", { name: 'Move "Why do you want to volunteer?" down' }))
-    expect(actions.reorderCustomFieldsAction).toHaveBeenCalledWith({ entityType: "registration", eventId: "e1", ids: ["q2", "q1"] })
-
-    await user.click(screen.getByRole("button", { name: "Add question" }))
-    const dialog = await screen.findByRole("dialog")
-    await user.click(within(dialog).getByLabelText("Answer type"))
-    expect(await screen.findByRole("option", { name: "File upload" })).toBeInTheDocument()
-    await user.keyboard("{Escape}")
-    await user.type(within(dialog).getByLabelText("Question"), "Signed permission slip")
-    await user.click(within(dialog).getByRole("button", { name: "Add question" }))
-
-    expect(actions.createCustomFieldAction).toHaveBeenCalledWith(
-      expect.objectContaining({ entityType: "registration", eventId: "e1", fieldName: "Signed permission slip" })
-    )
-  })
-
   it("doesn't offer a file answer for the organization's questions", async () => {
     const user = userEvent.setup()
     render(<CustomQuestionsEditor entityType="application" questions={[]} />)

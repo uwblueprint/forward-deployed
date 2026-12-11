@@ -7,13 +7,13 @@ import { useMemo } from "react"
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
 import type { Event } from "@/lib/adapters/types"
 import { formatDate } from "@/lib/format"
-import { publicFileUrl } from "@/lib/storage"
 
 import { formatCompactTimeRange } from "../utils/formatStaffEvent"
+import { eventCoverUrl } from "../utils/volunteerEvents"
 import { EventThumbnail } from "./EventThumbnail"
 import { StaffEventStatusChip, staffEventStatus } from "./StaffEventStatusChip"
 
-export type StaffEventListProps = {
+type StaffEventListProps = {
   events: Event[]
   /** The time the page was rendered, so the server and the browser agree on which events have ended. */
   now: number
@@ -34,7 +34,7 @@ function columnsFor(now: number): DataTableColumnDef<Event>[] {
         <span className="flex items-center gap-3">
           {/* No list frame exists; a small cover helps tell events apart, like the tiles. */}
           <EventThumbnail
-            src={publicFileUrl("event-covers", row.original.cover_image_path)}
+            src={eventCoverUrl(row.original)}
             className="size-10 rounded-lg [&>svg]:size-4"
           />
           <span className="flex min-w-0 flex-col">

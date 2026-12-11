@@ -7,10 +7,11 @@ import confetti from "canvas-confetti"
 import { ArrowUpRightIcon, MailIcon } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
+import { DISPLAY_TIME_ZONE } from "@/lib/format"
 
 import type { ApplicationStatus } from "../api/applicationStatus"
 
-export interface ApplicationStatusScreenProps {
+interface ApplicationStatusScreenProps {
   status: ApplicationStatus
   /** Where "Contact Us" writes to. The button is left out when there's no address. */
   contactEmail?: string | null
@@ -27,12 +28,11 @@ export interface ApplicationStatusScreenProps {
 /** Opens the wizard again for a rejected volunteer - see the onboarding page. */
 const REAPPLY_HREF = "/volunteers/onboarding?reapply=1"
 
-const TIME_ZONE = "America/Toronto"
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
-  timeZone: TIME_ZONE,
+  timeZone: DISPLAY_TIME_ZONE,
 })
 
 /** "29-10-2026", as drawn in 563:15707. */

@@ -5,17 +5,10 @@ import { useState, useTransition } from "react"
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { StatusChip } from "@/components/common/data-display"
+import { ConfirmDialog } from "@/components/common/dialogs"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { moveItem } from "@/lib/utils"
 
 import { deleteCustomFieldAction, reorderCustomFieldsAction } from "../api/actions"
 import type { CustomQuestion } from "../api/adminContext"
@@ -23,34 +16,22 @@ import type { CustomFieldEntityType } from "../schemas/settingsSchema"
 import { errorMessage } from "./formHelpers"
 import { QUESTION_TYPE_LABELS, QuestionDialog } from "./QuestionDialog"
 
-export type CustomQuestionsEditorProps = {
+type CustomQuestionsEditorProps = {
   entityType: CustomFieldEntityType
   questions: CustomQuestion[]
-  /**
-   * One event's own registration questions instead of the organization's.
-   * Pass entityType "registration" with it; staff of the event can edit them.
-   */
-  eventId?: string
-  /** Offer "File upload" as an answer type (registration questions only). */
-  allowFileType?: boolean
 }
 
-/**
- * One list of custom questions (the organization's application or event
- * signup questions, or one event's own): add, edit, reorder, remove.
- */
-export function CustomQuestionsEditor({ entityType, questions, eventId, allowFileType = false }: CustomQuestionsEditorProps) {
+/** The organization's application or event signup questions: add, edit, reorder, remove. */
+export function CustomQuestionsEditor({ entityType, questions }: CustomQuestionsEditorProps) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
   function move(index: number, offset: -1 | 1) {
-    const ids = questions.map((question) => question.id)
-    const [moved] = ids.splice(index, 1)
-    ids.splice(index + offset, 0, moved)
+    const ids = moveItem(questions, index, offset).map((question) => question.id)
     setError(null)
     startTransition(async () => {
-      const result = await reorderCustomFieldsAction({ entityType, ids, ...(eventId ? { eventId } : {}) })
+      const result = await reorderCustomFieldsAction({ entityType, ids })
       if (!result.ok) setError(errorMessage(result.error))
       // Inside the transition, so the buttons stay disabled until the new
       // order arrives and a second quick move can't be built from the old one.
@@ -58,12 +39,7 @@ export function CustomQuestionsEditor({ entityType, questions, eventId, allowFil
     })
   }
 
-  const empty =
-    entityType === "application"
-      ? "No application questions yet."
-      : eventId
-        ? "No questions for this event yet."
-        : "No event signup questions yet."
+  const empty = entityType === "application" ? "No application questions yet." : "No event signup questions yet."
 
   return (
     <div className="flex flex-col gap-3">
@@ -113,8 +89,6 @@ export function CustomQuestionsEditor({ entityType, questions, eventId, allowFil
                 <QuestionDialog
                   entityType={entityType}
                   question={question}
-                  eventId={eventId}
-                  allowFileType={allowFileType}
                   trigger={
                     <Button type="button" variant="ghost" size="icon-sm" aria-label={`Edit "${question.fieldName}"`} disabled={pending}>
                       <PencilIcon />
@@ -128,17 +102,11 @@ export function CustomQuestionsEditor({ entityType, questions, eventId, allowFil
         </ol>
       )}
 
-      {error && (
-        <p role="alert" className="text-body-sm text-danger">
-          {error}
-        </p>
-      )}
+      <ErrorMessage message={error} />
 
       <div>
         <QuestionDialog
           entityType={entityType}
-          eventId={eventId}
-          allowFileType={allowFileType}
           trigger={
             <Button type="button" variant="outline" disabled={pending}>
               <PlusIcon />
@@ -171,39 +139,30 @@ function DeleteQuestionDialog({ question, disabled }: { question: CustomQuestion
   }
 
   return (
-    <Dialog
+    <ConfirmDialog
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
         if (!next) setError(null)
       }}
+      trigger={
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove "${question.fieldName}"`} disabled={disabled}>
+          <Trash2Icon />
+        </Button>
+      }
+      title="Remove this question?"
+      description={
+        <>
+          &ldquo;{question.fieldName}&rdquo; won&apos;t be asked anymore. Answers people already gave are kept.
+        </>
+      }
+      cancelLabel="Cancel"
+      confirmLabel={pending ? "Removing…" : "Remove question"}
+      confirmVariant="destructive"
+      pending={pending}
+      onConfirm={remove}
     >
-      <DialogTrigger
-        render={
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove "${question.fieldName}"`} disabled={disabled}>
-            <Trash2Icon />
-          </Button>
-        }
-      />
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Remove this question?</DialogTitle>
-          <DialogDescription>
-            &ldquo;{question.fieldName}&rdquo; won&apos;t be asked anymore. Answers people already gave are kept.
-          </DialogDescription>
-        </DialogHeader>
-        {error && (
-          <p role="alert" className="text-body-sm text-danger">
-            {error}
-          </p>
-        )}
-        <DialogFooter>
-          <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-          <Button type="button" variant="destructive" onClick={remove} disabled={pending}>
-            {pending ? "Removing…" : "Remove question"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <ErrorMessage message={error} />
+    </ConfirmDialog>
   )
 }

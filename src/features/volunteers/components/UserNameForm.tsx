@@ -3,14 +3,16 @@
 import { useRef, useState } from "react"
 import { z } from "zod"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 import { updateUserNameAction } from "../api/actions"
 import { userNameSchema, type UserName } from "../schemas/volunteerSchema"
+import { errorsFor, type FieldErrors } from "./formFields"
 
-export type UserNameFormProps = {
+type UserNameFormProps = {
   userId: string
   initialValues: UserName
   onSaved: () => void
@@ -20,12 +22,13 @@ export type UserNameFormProps = {
 /** Changes someone's first and last name. Only admins see it for other people. */
 export function UserNameForm({ userId, initialValues, onSaved, onCancel }: UserNameFormProps) {
   const [values, setValues] = useState(initialValues)
-  const [errors, setErrors] = useState<Partial<Record<string, string[]>>>({})
+  const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   // A ref, not the saving state: two quick submits both run before a re-render.
   const inFlight = useRef(false)
+  const { invalid, error } = errorsFor(errors)
 
   async function save() {
     if (inFlight.current) return
@@ -81,22 +84,13 @@ export function UserNameForm({ userId, initialValues, onSaved, onCancel }: UserN
               id={name}
               value={values[name]}
               onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))}
-              aria-invalid={errors[name] ? true : undefined}
-              aria-describedby={errors[name] ? `${name}-error` : undefined}
+              {...invalid(name)}
             />
-            {errors[name] && (
-              <p id={`${name}-error`} role="alert" className="text-body-sm text-danger">
-                {errors[name][0]}
-              </p>
-            )}
+            {error(name)}
           </div>
         ))}
       </div>
-      {formError && (
-        <p role="alert" className="text-body-sm text-danger">
-          {formError}
-        </p>
-      )}
+      <ErrorMessage message={formError} />
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={saving}>
           {saving ? "Saving…" : "Save name"}

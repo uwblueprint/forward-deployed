@@ -4,7 +4,7 @@
  * DO NOT export internal sub-components or route-specific logic.
  */
 
-export * from "./schemas"
 export * from "./components"
 export * from "./api"
-export * from "./utils/onboardingDraft"
+export { supportContactEmail } from "./utils/contactEmail"
+export { splitOnboardingDraft } from "./utils/onboardingDraft"

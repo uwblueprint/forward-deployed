@@ -1,18 +1,14 @@
-import type { Json } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
 import type { CustomField } from "@/lib/customFieldAnswers"
-import { validateCustomFieldAnswers } from "@/lib/customFieldAnswers"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
+
+import { myVolunteerId } from "./common"
 
 export type ApplicationQuestionsError =
   | { type: "unauthenticated" }
   | { type: "no-organization" }
   | { type: "backend"; message: string }
-
-export type ApplicationAnswersError =
-  | ApplicationQuestionsError
-  | { type: "validation"; fieldErrors: Record<string, string[]> }
 
 export type ApplicationStatusError =
   | { type: "unauthenticated" }
@@ -20,8 +16,6 @@ export type ApplicationStatusError =
   | { type: "backend"; message: string }
 
 export type ApplicationQuestionsResult<T> = Result<T, ApplicationQuestionsError>
-
-export type ApplicationAnswersResult<T> = Result<T, ApplicationAnswersError>
 
 export type ApplicationStatusResult<T> = Result<T, ApplicationStatusError>
 
@@ -33,16 +27,11 @@ export interface ApplicationStatus {
 }
 
 /**
- * Plain server-side functions - not Server Actions. Call them from inside a
- * Server Action or Route Handler; do not add "use server" to this file.
+ * Plain server-side functions - not Server Actions. Call them from a Server
+ * Component or inside a Server Action; do not add "use server" to this file.
  *
- * `applications.responses` is keyed by `custom_fields.id` (see
- * supabase/migrations/20261027220355_create_tables.sql's column comment),
- * so answers are always validated against the caller's own organization's
- * question definitions - never a fixed, hardcoded shape.
- *
- * No question rendering, review step, or status screens here - those are
- * later tickets.
+ * `applications.responses` is keyed by `custom_fields.id`, so answers are
+ * always checked against the caller's own organization's questions.
  */
 export async function getApplicationQuestions(): Promise<ApplicationQuestionsResult<CustomField[]>> {
   const { supabase, user } = await getSession()
@@ -85,43 +74,14 @@ export async function getApplicationQuestions(): Promise<ApplicationQuestionsRes
 }
 
 /**
- * Validates a submitted application-answers payload against the caller's
- * organization's `application` custom fields. Doesn't write anything -
- * callers decide what to do with a validated payload (e.g. insert it as
- * `applications.responses`).
- */
-export async function validateApplicationAnswers(
-  responses: unknown
-): Promise<ApplicationAnswersResult<Record<string, Json>>> {
-  const questions = await getApplicationQuestions()
-  if (!questions.ok) {
-    return questions
-  }
-
-  const validated = validateCustomFieldAnswers(questions.data, responses)
-  if (!validated.ok) {
-    return { ok: false, error: { type: "validation", fieldErrors: validated.fieldErrors } }
-  }
-
-  return { ok: true, data: validated.data }
-}
-
-/**
  * The caller's own latest application (by `submitted_at`, matching
- * `private.sync_volunteer_status`'s definition of "latest"), or `null` if
- * they haven't applied. `applicantMessage` is already authoritative and
- * fully configured by the database: a rejection with no written message is
- * backfilled from the organization's `default_rejection_message`, and
- * approval clears it (see `private.review_application`) - this function
- * only reads it back, never computes it.
+ * `private.sync_volunteer_status`'s "latest"), or `null` if they haven't
+ * applied. `applicantMessage` is read back as the database resolved it (a
+ * rejection without one gets the organization's default), never computed.
  *
- * There is deliberately no corresponding "update my application" operation:
- * volunteers have no RLS policy or column grant letting them edit
- * `responses`, `status`, or `applicant_message` on their own application
- * once submitted (see supabase/tests/database/access_control.test.sql,
- * "volunteer cannot review their application"). Reapplying after a
- * rejection always creates a new row (submitVolunteerApplication), never
- * edits the old one.
+ * There is deliberately no "update my application": volunteers can't edit a
+ * submitted application (RLS and column grants), and reapplying after a
+ * rejection always creates a new row.
  */
 export async function getApplicationStatus(): Promise<ApplicationStatusResult<ApplicationStatus | null>> {
   const { supabase, user } = await getSession()
@@ -130,23 +90,13 @@ export async function getApplicationStatus(): Promise<ApplicationStatusResult<Ap
     return { ok: false, error: { type: "unauthenticated" } }
   }
 
-  const { data: volunteer, error: volunteerError } = await supabase
-    .from("volunteers")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle()
-
-  if (volunteerError) {
-    return { ok: false, error: backendError("volunteers/applicationStatus", volunteerError) }
-  }
-  if (!volunteer) {
-    return { ok: false, error: { type: "no-profile" } }
-  }
+  const volunteer = await myVolunteerId(supabase, user.id, "volunteers/applicationStatus")
+  if (!volunteer.ok) return volunteer
 
   const { data: application, error: applicationError } = await supabase
     .from("applications")
     .select("id, status, applicant_message, submitted_at")
-    .eq("volunteer_id", volunteer.id)
+    .eq("volunteer_id", volunteer.data)
     .order("submitted_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(1)

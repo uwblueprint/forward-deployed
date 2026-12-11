@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase/server", () => ({
     },
   })),
 }))
-vi.mock("@/features/auth", () => ({ getUserRole: (...args: unknown[]) => mockGetUserRole(...args) }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: (...args: unknown[]) => mockGetUserRole(...args) }))
 
 import { getEventDocumentUrl, getEventWaiverUrl, getRegistrationFileUrl } from "./eventFileLinks"
 

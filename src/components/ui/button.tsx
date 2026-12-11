@@ -11,6 +11,10 @@ import { cn } from "@/lib/utils"
 const FILLED_DISABLED =
   "disabled:border-disabled disabled:bg-disabled disabled:text-on-disabled aria-disabled:border-disabled aria-disabled:bg-disabled aria-disabled:text-on-disabled"
 
+// Small (24px). `xs` and `icon-xs` are older names for the same sizes.
+const SMALL = "h-6 gap-1.5 px-2 text-button-sm [&_svg:not([class*='size-'])]:size-3"
+const ICON_SMALL = "size-6 [&_svg:not([class*='size-'])]:size-3"
+
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border bg-clip-padding text-button whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none aria-disabled:pointer-events-none aria-invalid:border-danger aria-invalid:ring-3 aria-invalid:ring-danger/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
@@ -47,14 +51,13 @@ const buttonVariants = cva(
       size: {
         // Base, 32px.
         default: "h-8 gap-2 px-3",
-        // Small, 24px. `xs` is the old name for the same size.
-        xs: "h-6 gap-1.5 px-2 text-button-sm [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-6 gap-1.5 px-2 text-button-sm [&_svg:not([class*='size-'])]:size-3",
+        xs: SMALL,
+        sm: SMALL,
         // Large, 40px.
         lg: "h-10 gap-2 px-4",
         icon: "size-8",
-        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-6 [&_svg:not([class*='size-'])]:size-3",
+        "icon-xs": ICON_SMALL,
+        "icon-sm": ICON_SMALL,
         "icon-lg": "size-10",
       },
       // Figma's icon-button comes square (default) or as a circle.

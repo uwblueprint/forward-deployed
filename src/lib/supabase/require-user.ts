@@ -1,24 +1,12 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { createServerSupabaseClient } from "./server";
+import { getSession } from "./session";
 
 /**
- * Deduplicates `supabase.auth.getUser()` via React's `cache()`, which
- * shares one result across a single server component render pass. That
- * covers `requireUser()`, since a layout and its page can both call it in
- * the same render. Route handlers aren't part of a render pass, so each
- * invocation runs in its own `cache()` scope and calls `getUser()`
- * independently. That's fine: `requireRoleForRoute()` only checks once per
- * handler invocation, so there's nothing to dedupe.
+ * The signed-in user, read once per render pass (`cache()`), since a layout
+ * and its page can both ask. A route handler gets its own scope per request.
  */
-export const getCurrentUser = cache(async () => {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  return user;
-});
+export const getCurrentUser = cache(async () => (await getSession()).user);
 
 /**
  * Must be called inside any server component that renders protected content,

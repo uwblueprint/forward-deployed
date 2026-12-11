@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useState, useTransition, type FormEvent } from "react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -11,50 +12,40 @@ import { Textarea } from "@/components/ui/textarea"
 
 import { updateOrganizationSettingsAction } from "../api/actions"
 import type { OrganizationSettings } from "../schemas/settingsSchema"
-import { FieldError, errorMessage, fieldErrorsOf } from "./formHelpers"
+import { errorMessage, fieldErrorsOf } from "./formHelpers"
 import { TextListEditor } from "./TextListEditor"
 
-export type OrganizationSettingsFormProps = {
-  organization: OrganizationSettings
+// What the fields hold: a cleared text value shows as "".
+function formValues(organization: OrganizationSettings) {
+  return {
+    name: organization.name,
+    defaultRejectionMessage: organization.defaultRejectionMessage ?? "",
+    eventCategories: organization.eventCategories,
+    skills: organization.skills,
+    contactEmail: organization.contactEmail ?? "",
+    estimatedReviewTime: organization.estimatedReviewTime ?? "",
+    onboardingTagline: organization.onboardingTagline ?? "",
+    autoAcceptApplications: organization.autoAcceptApplications ?? false,
+  }
 }
 
-export function OrganizationSettingsForm({ organization }: OrganizationSettingsFormProps) {
+export function OrganizationSettingsForm({ organization }: { organization: OrganizationSettings }) {
   const router = useRouter()
-  const [name, setName] = useState(organization.name)
-  const [message, setMessage] = useState(organization.defaultRejectionMessage ?? "")
-  const [eventCategories, setEventCategories] = useState(organization.eventCategories)
-  const [skills, setSkills] = useState(organization.skills)
-  const [contactEmail, setContactEmail] = useState(organization.contactEmail ?? "")
-  const [estimatedReviewTime, setEstimatedReviewTime] = useState(organization.estimatedReviewTime ?? "")
-  const [onboardingTagline, setOnboardingTagline] = useState(organization.onboardingTagline ?? "")
-  const [autoAccept, setAutoAccept] = useState(organization.autoAcceptApplications ?? false)
+  const [values, setValues] = useState(() => formValues(organization))
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
   const [status, setStatus] = useState<{ kind: "saved" } | { kind: "error"; message: string } | null>(null)
   const [pending, startTransition] = useTransition()
+
+  const set = (change: Partial<typeof values>) => setValues((current) => ({ ...current, ...change }))
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setStatus(null)
     startTransition(async () => {
-      const result = await updateOrganizationSettingsAction({
-        name,
-        defaultRejectionMessage: message,
-        eventCategories,
-        skills,
-        contactEmail,
-        estimatedReviewTime,
-        onboardingTagline,
-        autoAcceptApplications: autoAccept,
-      })
+      const result = await updateOrganizationSettingsAction(values)
       if (result.ok) {
         // Show what was saved: trimmed, and a blank message cleared.
-        setName(result.data.name)
-        setMessage(result.data.defaultRejectionMessage ?? "")
-        setEventCategories(result.data.eventCategories)
-        setSkills(result.data.skills)
-        setContactEmail(result.data.contactEmail ?? "")
-        setEstimatedReviewTime(result.data.estimatedReviewTime ?? "")
-        setOnboardingTagline(result.data.onboardingTagline ?? "")
+        setValues(formValues(result.data))
         setFieldErrors({})
         setStatus({ kind: "saved" })
         router.refresh()
@@ -66,7 +57,9 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
   }
 
   const error = (field: string) => fieldErrors[field]?.[0]
-  const describedBy = (field: string) => (error(field) ? `org-${field}-error` : undefined)
+  // The field's help line (when it has one), then its error.
+  const describedBy = (field: string, help = false) =>
+    [help && `org-${field}-help`, error(field) && `org-${field}-error`].filter(Boolean).join(" ") || undefined
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-6" noValidate>
@@ -75,13 +68,13 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
         <Input
           id="org-name"
           className="max-w-md"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
+          value={values.name}
+          onChange={(event) => set({ name: event.target.value })}
           disabled={pending}
           aria-invalid={error("name") ? true : undefined}
           aria-describedby={describedBy("name")}
         />
-        <FieldError id="org-name-error" message={error("name")} />
+        <ErrorMessage id="org-name-error" message={error("name")} silent />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -95,13 +88,13 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
           autoComplete="email"
           className="max-w-md"
           maxLength={320}
-          value={contactEmail}
-          onChange={(event) => setContactEmail(event.target.value)}
+          value={values.contactEmail}
+          onChange={(event) => set({ contactEmail: event.target.value })}
           disabled={pending}
           aria-invalid={error("contactEmail") ? true : undefined}
-          aria-describedby={["org-contactEmail-help", describedBy("contactEmail")].filter(Boolean).join(" ")}
+          aria-describedby={describedBy("contactEmail", true)}
         />
-        <FieldError id="org-contactEmail-error" message={error("contactEmail")} />
+        <ErrorMessage id="org-contactEmail-error" message={error("contactEmail")} silent />
       </div>
 
       <fieldset className="flex flex-col gap-6">
@@ -117,13 +110,13 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
             className="max-w-2xl"
             rows={2}
             maxLength={300}
-            value={onboardingTagline}
-            onChange={(event) => setOnboardingTagline(event.target.value)}
+            value={values.onboardingTagline}
+            onChange={(event) => set({ onboardingTagline: event.target.value })}
             disabled={pending}
             aria-invalid={error("onboardingTagline") ? true : undefined}
-            aria-describedby={["org-onboardingTagline-help", describedBy("onboardingTagline")].filter(Boolean).join(" ")}
+            aria-describedby={describedBy("onboardingTagline", true)}
           />
-          <FieldError id="org-onboardingTagline-error" message={error("onboardingTagline")} />
+          <ErrorMessage id="org-onboardingTagline-error" message={error("onboardingTagline")} silent />
         </div>
 
         <div className="flex flex-col gap-2">
@@ -136,20 +129,20 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
             className="max-w-xs"
             maxLength={50}
             placeholder="3-10 days"
-            value={estimatedReviewTime}
-            onChange={(event) => setEstimatedReviewTime(event.target.value)}
+            value={values.estimatedReviewTime}
+            onChange={(event) => set({ estimatedReviewTime: event.target.value })}
             disabled={pending}
             aria-invalid={error("estimatedReviewTime") ? true : undefined}
-            aria-describedby={["org-estimatedReviewTime-help", describedBy("estimatedReviewTime")].filter(Boolean).join(" ")}
+            aria-describedby={describedBy("estimatedReviewTime", true)}
           />
-          <FieldError id="org-estimatedReviewTime-error" message={error("estimatedReviewTime")} />
+          <ErrorMessage id="org-estimatedReviewTime-error" message={error("estimatedReviewTime")} silent />
         </div>
 
         <div className="flex flex-col gap-2">
           <Label className="font-medium">
             <Switch
-              checked={autoAccept}
-              onCheckedChange={setAutoAccept}
+              checked={values.autoAcceptApplications}
+              onCheckedChange={(checked) => set({ autoAcceptApplications: checked })}
               disabled={pending}
               aria-describedby="org-autoAccept-help"
             />
@@ -172,15 +165,13 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
           id="org-defaultRejectionMessage"
           className="max-w-2xl"
           rows={4}
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
+          value={values.defaultRejectionMessage}
+          onChange={(event) => set({ defaultRejectionMessage: event.target.value })}
           disabled={pending}
           aria-invalid={error("defaultRejectionMessage") ? true : undefined}
-          aria-describedby={
-            ["org-defaultRejectionMessage-help", describedBy("defaultRejectionMessage")].filter(Boolean).join(" ")
-          }
+          aria-describedby={describedBy("defaultRejectionMessage", true)}
         />
-        <FieldError id="org-defaultRejectionMessage-error" message={error("defaultRejectionMessage")} />
+        <ErrorMessage id="org-defaultRejectionMessage-error" message={error("defaultRejectionMessage")} silent />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -190,13 +181,13 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
           id="org-eventCategories"
           noun="category"
           plural="categories"
-          values={eventCategories}
-          onChange={setEventCategories}
+          values={values.eventCategories}
+          onChange={(eventCategories) => set({ eventCategories })}
           disabled={pending}
           invalid={Boolean(error("eventCategories"))}
           describedBy={describedBy("eventCategories")}
         />
-        <FieldError id="org-eventCategories-error" message={error("eventCategories")} />
+        <ErrorMessage id="org-eventCategories-error" message={error("eventCategories")} silent />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -206,13 +197,13 @@ export function OrganizationSettingsForm({ organization }: OrganizationSettingsF
           id="org-skills"
           noun="skill"
           plural="skills"
-          values={skills}
-          onChange={setSkills}
+          values={values.skills}
+          onChange={(skills) => set({ skills })}
           disabled={pending}
           invalid={Boolean(error("skills"))}
           describedBy={describedBy("skills")}
         />
-        <FieldError id="org-skills-error" message={error("skills")} />
+        <ErrorMessage id="org-skills-error" message={error("skills")} silent />
       </div>
 
       <div className="flex items-center gap-3">

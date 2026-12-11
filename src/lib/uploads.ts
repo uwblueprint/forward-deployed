@@ -12,12 +12,15 @@ import { generatedFileName } from "@/lib/storage"
  * the upload as well.
  */
 
-/** File types the app accepts, and the extension each is stored with. */
-export const UPLOAD_EXTENSIONS: Record<string, string> = {
+/** File types the app accepts, and the extension each is stored with. Each caller checks the type first. */
+const UPLOAD_EXTENSIONS: Record<string, string> = {
   "application/pdf": "pdf",
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
+  // Event documents only.
+  "application/msword": "doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
 }
 
 /** Where the browser sends the file: the server-chosen path and its one-time token. */

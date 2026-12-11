@@ -27,6 +27,11 @@ export const NO_FILTERS: VolunteerFilters = {
   answers: {},
 }
 
+/** How many answers are ticked, across every question. */
+export function answerFilterCount(filters: VolunteerFilters): number {
+  return Object.values(filters.answers).reduce((total, values) => total + values.length, 0)
+}
+
 /** How many values are ticked, across every kind. */
 export function activeFilterCount(filters: VolunteerFilters): number {
   return (
@@ -35,7 +40,7 @@ export function activeFilterCount(filters: VolunteerFilters): number {
     filters.shifts.length +
     filters.locations.length +
     filters.skills.length +
-    Object.values(filters.answers).reduce((total, values) => total + values.length, 0)
+    answerFilterCount(filters)
   )
 }
 

@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(async () => ({ auth: { getUser: mockGetUser }, rpc: mockRpc })),
 }))
 
-vi.mock("@/features/auth", () => ({ getUserRole: mockGetUserRole }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: mockGetUserRole }))
 
 import { setUserRole } from "./setUserRole"
 

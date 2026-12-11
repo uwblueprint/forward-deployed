@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { moveItem } from "@/lib/utils"
 
 import {
   EVENT_QUESTION_TYPES,
@@ -75,7 +76,7 @@ export function questionInput(question: QuestionDraft) {
   }
 }
 
-export function newQuestion(): QuestionDraft {
+function newQuestion(): QuestionDraft {
   return { key: newRowKey("question"), fieldName: "", fieldType: "text", required: false, description: "", options: [] }
 }
 
@@ -147,7 +148,7 @@ function OptionsEditor({
   )
 }
 
-export type EventQuestionsEditorProps = {
+type EventQuestionsEditorProps = {
   questions: QuestionDraft[]
   onChange: (questions: QuestionDraft[]) => void
   errors?: Record<string, QuestionErrors>
@@ -167,12 +168,7 @@ export function EventQuestionsEditor({ questions, onChange, errors = {} }: Event
     onChange(questions.map((question, at) => (at === index ? { ...question, ...change } : question)))
   }
 
-  function move(index: number, offset: -1 | 1) {
-    const next = [...questions]
-    const [moved] = next.splice(index, 1)
-    next.splice(index + offset, 0, moved)
-    onChange(next)
-  }
+  const move = (index: number, offset: -1 | 1) => onChange(moveItem(questions, index, offset))
 
   return (
     <div className="flex flex-col gap-3">

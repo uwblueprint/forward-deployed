@@ -7,8 +7,10 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 
 export const MESSAGE_LIMIT = 2000
+// Long text scrolls inside the box instead of pushing the buttons off screen.
+export const TEXTAREA_CLASS = "max-h-40 overflow-y-auto wrap-anywhere"
 
-export type RejectionMessageFieldProps = {
+type RejectionMessageFieldProps = {
   /** Ticked: the reviewer writes the message. Unticked: the organization's default goes out. */
   custom: boolean
   onCustomChange: (custom: boolean) => void
@@ -61,7 +63,7 @@ export function RejectionMessageField({
         value={custom ? message : (defaultMessage ?? "")}
         placeholder={custom ? "Write a message to the applicant" : "No message"}
         maxLength={MESSAGE_LIMIT}
-        className="max-h-40 overflow-y-auto wrap-anywhere"
+        className={TEXTAREA_CLASS}
         onChange={(event) => onMessageChange(event.target.value)}
       />
       <p id={hintId} className="sr-only">

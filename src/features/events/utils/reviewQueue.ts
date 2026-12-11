@@ -19,7 +19,7 @@ export function hasReviewQueue(event: Pick<Event, "requires_approval" | "waitlis
   return event.requires_approval || event.waitlist_enabled || pending > 0
 }
 
-export type ReviewFailure = {
+type ReviewFailure = {
   reason: "full" | "role-full" | "not-pending" | "not-found" | "failed"
   name: string
   /** The role they asked for, to name it when it's the one that's full. */

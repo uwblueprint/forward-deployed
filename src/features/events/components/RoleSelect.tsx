@@ -1,18 +1,16 @@
 "use client"
 
-import { useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
-
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 import { setRegistrationRoleAction } from "../api/actions"
 import type { EventRoleSummary } from "../api/eventResources"
 import { isRoleFull } from "../utils/roleFill"
+import { useSavedChoice } from "../hooks/useSavedChoice"
 import { registrationReviewErrorMessage } from "./eventErrorMessages"
 
 const NO_ROLE = "none"
 
-export type RoleSelectProps = {
+type RoleSelectProps = {
   registrationId: string
   /** Names the control: "Role for Morgan Chen". */
   volunteerName: string
@@ -28,34 +26,14 @@ export type RoleSelectProps = {
  * ("This role is full") if it fills up meanwhile.
  */
 export function RoleSelect({ registrationId, volunteerName, roleId, roles, disabled, onError }: RoleSelectProps) {
-  const router = useRouter()
-  const [saving, startSaving] = useTransition()
   const current = roleId ?? NO_ROLE
-
-  // Shows the choice at once; follows the server again once the refreshed row arrives.
-  const [shown, setShown] = useState(current)
-  const [synced, setSynced] = useState(current)
-  if (current !== synced) {
-    setSynced(current)
-    setShown(current)
-  }
+  const { shown, saving, choose } = useSavedChoice(current, onError, async (next) => {
+    const result = await setRegistrationRoleAction(registrationId, next === NO_ROLE ? null : next)
+    return result.ok ? null : registrationReviewErrorMessage(result.error)
+  })
 
   const items: Record<string, string> = { [NO_ROLE]: "No role" }
   for (const role of roles) items[role.id] = role.name
-
-  function choose(next: string) {
-    if (next === shown) return
-    onError(null)
-    setShown(next)
-    startSaving(async () => {
-      const result = await setRegistrationRoleAction(registrationId, next === NO_ROLE ? null : next)
-      if (!result.ok) {
-        setShown(current)
-        onError(registrationReviewErrorMessage(result.error))
-      }
-      router.refresh()
-    })
-  }
 
   return (
     <Select

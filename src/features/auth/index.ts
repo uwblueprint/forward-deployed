@@ -4,47 +4,13 @@
  * DO NOT export internal sub-components or route-specific logic.
  */
 
-export {
-  requestPasswordReset,
-  resendVerificationEmail,
-  signInWithEmail,
-  signOut,
-  signOutAction,
-  signUpWithEmail,
-  updatePassword,
-  verifyResetCode,
-} from "./api";
-export type { AuthError, AuthResult, AuthSessionData } from "./api";
-export type { Role, RoleResolver } from "./api";
-export {
-  getPendingEmail,
-  getUserRole,
-  isProtectedPath,
-  requireRole,
-  requireRoleForRoute,
-  resolveRoleRedirect,
-} from "./api";
-export {
-  forgotPasswordSchema,
-  loginSchema,
-  registerSchema,
-  resendVerificationSchema,
-  resetPasswordSchema,
-  verifyResetCodeSchema,
-} from "./schemas";
-export type {
-  ForgotPasswordInput,
-  LoginInput,
-  RegisterInput,
-  ResendVerificationInput,
-  ResetPasswordInput,
-  VerifyResetCodeInput,
-} from "./schemas";
-export {
-  AuthScreen,
-  AuthShell,
-  CheckEmailPanel,
-  ForgotPasswordFlow,
-  SignInForm,
-  SignUpForm,
-} from "./components";
+export { signOutAction } from "./api/actions";
+export { getPendingEmail } from "./api/pendingEmail";
+export { requireRole, requireRoleForRoute } from "./api/requireRole";
+export { resolveRoleRedirect } from "./api/resolveRoleRedirect";
+export { isProtectedPath } from "./api/session";
+export { AuthScreen, AuthShell } from "./components/AuthShell";
+export { CheckEmailPanel } from "./components/CheckEmailPanel";
+export { ForgotPasswordFlow } from "./components/ForgotPasswordFlow";
+export { SignInForm } from "./components/SignInForm";
+export { SignUpForm } from "./components/SignUpForm";

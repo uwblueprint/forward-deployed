@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import { fullName } from "@/lib/format"
 import type { Database } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
+import { getUserRole } from "@/lib/user-role"
 
 export type ApplicationNoteEntryError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -125,23 +125,13 @@ async function adminSession() {
  * edited; their author can delete them.
  */
 
-/** The thread, for an admin. Another organization's application, or the caller's own, reads as empty. */
-export async function listApplicationNotes(applicationId: string): Promise<ApplicationNoteEntryResult<ApplicationNoteEntry[]>> {
-  if (!z.guid().safeParse(applicationId).success) return { ok: false, error: { type: "not-found" } }
-  const session = await adminSession()
-  if (!session.ok) return session
-  return readNoteThread(session.supabase, applicationId, session.userId)
-}
-
 /** Adds a note to the thread, signed by the caller (the database records who and when). */
 export async function addApplicationNote(
   applicationId: string,
   body: string
 ): Promise<ApplicationNoteEntryResult<ApplicationNoteEntry>> {
   const parsed = addSchema.safeParse({ applicationId, body })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await adminSession()
   if (!session.ok) return session

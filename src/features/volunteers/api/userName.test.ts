@@ -9,7 +9,7 @@ const { mockGetUser, mockGetUserRole, mockFrom, mockUpdate, mockEq, mockMaybeSin
   mockMaybeSingle: vi.fn(),
 }))
 
-vi.mock("@/features/auth", () => ({ getUserRole: mockGetUserRole }))
+vi.mock("@/lib/user-role", () => ({ getUserRole: mockGetUserRole }))
 
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(async () => ({

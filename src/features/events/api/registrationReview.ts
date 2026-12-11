@@ -1,11 +1,9 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
-import { backendError } from "@/lib/server-errors"
-import { getSession } from "@/lib/supabase/session"
+import { backendError, validationFailure } from "@/lib/server-errors"
+import { staffSession } from "@/lib/staff-session"
 
 import type { EventStatus } from "../utils/eventState"
 
@@ -38,15 +36,6 @@ export type ReviewOutcome = {
   /** Reviewed as asked, oldest sign-up first. */
   reviewed: string[]
   failed: { id: string; reason: ReviewFailureReason }[]
-}
-
-async function staffSession() {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
-  return { ok: true as const, supabase }
 }
 
 // The role isn't one of the sign-up's event's roles (registrations_role_fkey), or was just deleted.
@@ -82,9 +71,7 @@ export async function reviewRegistrations(
   decision: ReviewDecision
 ): Promise<RegistrationReviewResult<ReviewOutcome>> {
   const parsed = reviewSchema.safeParse({ eventId, registrationIds, decision })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await staffSession()
   if (!session.ok) return session
@@ -159,9 +146,7 @@ export async function setRegistrationRole(
   roleId: string | null
 ): Promise<RegistrationReviewResult<{ id: string; role_id: string | null }>> {
   const parsed = roleSchema.safeParse({ registrationId, roleId })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await staffSession()
   if (!session.ok) return session

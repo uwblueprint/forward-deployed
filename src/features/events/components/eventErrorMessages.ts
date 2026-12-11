@@ -10,20 +10,18 @@ const SIGNED_OUT = "Your session ended. Sign in again and retry."
 const NOT_STAFF = "Only admins and managers can do this."
 const GONE = "This event no longer exists. Go back to the events list."
 const FAILED = "Something went wrong. Try again."
+// What every staff action says for these.
+const COMMON = { unauthenticated: SIGNED_OUT, forbidden: NOT_STAFF, backend: FAILED } as const
 
 /** A sentence for a failed create or edit that isn't about one field. */
 export function eventSaveErrorMessage(error: EventMutationError): string {
   switch (error.type) {
     case "validation":
       return "Check the highlighted fields."
-    case "unauthenticated":
-      return SIGNED_OUT
-    case "forbidden":
-      return NOT_STAFF
     case "not-found":
       return GONE
-    case "backend":
-      return FAILED
+    default:
+      return COMMON[error.type]
   }
 }
 
@@ -35,14 +33,10 @@ export function eventStatusErrorMessage(error: EventTransitionError): string {
       return "Someone else just changed this event. Close this and check its current status."
     case "validation":
       return FAILED
-    case "unauthenticated":
-      return SIGNED_OUT
-    case "forbidden":
-      return NOT_STAFF
     case "not-found":
       return GONE
-    case "backend":
-      return FAILED
+    default:
+      return COMMON[error.type]
   }
 }
 
@@ -56,14 +50,10 @@ export function attendanceErrorMessage(error: EventRegistrationsError): string {
       return "Hours can only be set for someone marked Attended. Refresh the page to see their attendance."
     case "validation":
       return FAILED
-    case "unauthenticated":
-      return SIGNED_OUT
-    case "forbidden":
-      return NOT_STAFF
     case "not-found":
       return "That sign-up no longer exists. Refresh the page."
-    case "backend":
-      return FAILED
+    default:
+      return COMMON[error.type]
   }
 }
 
@@ -89,14 +79,10 @@ export function addVolunteerErrorMessage(error: AddVolunteerError): string {
         : `This event is ${error.status}, so no one can be added.`
     case "validation":
       return "Check the highlighted answers."
-    case "unauthenticated":
-      return SIGNED_OUT
-    case "forbidden":
-      return NOT_STAFF
     case "not-found":
       return GONE
-    case "backend":
-      return FAILED
+    default:
+      return COMMON[error.type]
   }
 }
 
@@ -109,10 +95,8 @@ export function staffCancellationErrorMessage(error: EventCancellationError): st
       return "That sign-up no longer exists. Refresh the page."
     case "not-eligible":
       return "This sign-up can't be cancelled any more. Refresh the page to see why."
-    case "unauthenticated":
-      return SIGNED_OUT
-    case "backend":
-      return FAILED
+    default:
+      return COMMON[error.type]
   }
 }
 
@@ -129,12 +113,8 @@ export function registrationReviewErrorMessage(error: RegistrationReviewError): 
       return "That sign-up or role no longer exists. Refresh the page."
     case "validation":
       return FAILED
-    case "unauthenticated":
-      return SIGNED_OUT
-    case "forbidden":
-      return NOT_STAFF
-    case "backend":
-      return FAILED
+    default:
+      return COMMON[error.type]
   }
 }
 
@@ -145,13 +125,9 @@ export function blastErrorMessage(error: EventBlastsError): string {
       return "No one in this audience can be emailed yet. Choose another audience."
     case "validation":
       return "Check the subject and the message."
-    case "unauthenticated":
-      return SIGNED_OUT
-    case "forbidden":
-      return NOT_STAFF
     case "not-found":
       return GONE
-    case "backend":
-      return FAILED
+    default:
+      return COMMON[error.type]
   }
 }

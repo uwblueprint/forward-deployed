@@ -3,15 +3,15 @@ import Link from "next/link"
 import { LocationPill } from "@/components/common/data-display"
 import { buttonVariants } from "@/components/ui/button"
 import type { Event } from "@/lib/adapters/types"
-import { publicFileUrl } from "@/lib/storage"
 
 import { formatEventDay } from "../utils/formatEvent"
 import { formatCompactTimeRange } from "../utils/formatStaffEvent"
+import { eventCoverUrl } from "../utils/volunteerEvents"
 import { CapacityChip } from "./CapacityChip"
 import { EventThumbnail } from "./EventThumbnail"
 import { StaffEventStatusChip } from "./StaffEventStatusChip"
 
-export type StaffEventCardProps = {
+type StaffEventCardProps = {
   event: Event
   now: number
 }
@@ -31,7 +31,7 @@ export function StaffEventCard({ event, now }: StaffEventCardProps) {
       className="flex gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground"
     >
       <EventThumbnail
-        src={publicFileUrl("event-covers", event.cover_image_path)}
+        src={eventCoverUrl(event)}
         className="hidden size-31 rounded-sm sm:flex"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-2">

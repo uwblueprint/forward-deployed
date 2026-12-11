@@ -5,17 +5,18 @@ import { useEffect, useState } from "react"
 
 import { LocationPill } from "@/components/common/data-display"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogClose, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "@/components/ui/dialog"
+import { DialogClose, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import type { Event } from "@/lib/adapters/types"
 import { formatFileSize } from "@/lib/format"
-import { publicFileUrl } from "@/lib/storage"
 
 import { getEventResourcesAction } from "../api/actions"
 import type { EventDocumentSummary, EventRoleSummary } from "../api/eventResources"
 import { formatCompactTimeRange, formatEventDate, formatEventDateTime } from "../utils/formatStaffEvent"
 import { eventDocumentHref } from "../utils/staffEventLinks"
+import { eventCoverUrl } from "../utils/volunteerEvents"
 import { CapacityChip } from "./CapacityChip"
 import { EventThumbnail } from "./EventThumbnail"
+import { ModalButton } from "./ModalButton"
 import { StaffEventStatusChip } from "./StaffEventStatusChip"
 
 function Row({ icon: Icon, label, children }: { icon: typeof CalendarIcon; label: string; children: React.ReactNode }) {
@@ -44,12 +45,12 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 /** The roles and documents the preview lists; the manage page may already have them. */
-export type EventPreviewResources = {
+type EventPreviewResources = {
   roles: EventRoleSummary[]
   documents: EventDocumentSummary[]
 }
 
-export type EventPreviewButtonProps = {
+type EventPreviewButtonProps = {
   event: Event
   now: number
   /** The event's roles and documents. Left out, the dialog loads them when it opens. */
@@ -88,7 +89,7 @@ function EventPreviewContent({ event, now, resources }: EventPreviewButtonProps)
     <ModalBody className="flex flex-col gap-6">
       <div className="flex gap-4">
         <EventThumbnail
-          src={publicFileUrl("event-covers", event.cover_image_path)}
+          src={eventCoverUrl(event)}
           className="hidden size-25 rounded-sm sm:flex"
         />
         <div className="flex min-w-0 flex-col gap-2">
@@ -192,28 +193,17 @@ function EventPreviewContent({ event, now, resources }: EventPreviewButtonProps)
  * volunteers are told about the event (cover, host, directions, roles,
  * documents), plus its status and sign-ups.
  */
-export function EventPreviewButton({ event, now, resources }: EventPreviewButtonProps) {
-  const [open, setOpen] = useState(false)
-
+export function EventPreviewButton(props: EventPreviewButtonProps) {
   return (
-    <>
-      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
-        <EyeIcon aria-hidden data-icon="inline-start" />
-        View Event
-      </Button>
-      {open && (
-        <Dialog open onOpenChange={(next) => !next && setOpen(false)}>
-          <ModalContent>
-            <ModalHeader>
-              <ModalTitle>View Event</ModalTitle>
-            </ModalHeader>
-            <EventPreviewContent event={event} now={now} resources={resources} />
-            <ModalFooter>
-              <DialogClose render={<Button type="button" variant="outline" />}>Close</DialogClose>
-            </ModalFooter>
-          </ModalContent>
-        </Dialog>
+    <ModalButton label="View Event" icon={EyeIcon}>
+      {() => (
+        <>
+          <EventPreviewContent {...props} />
+          <ModalFooter>
+            <DialogClose render={<Button type="button" variant="outline" />}>Close</DialogClose>
+          </ModalFooter>
+        </>
       )}
-    </>
+    </ModalButton>
   )
 }

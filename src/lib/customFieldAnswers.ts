@@ -7,7 +7,8 @@ export type CustomFieldAnswersResult =
   | { ok: true; data: Record<string, Json> }
   | { ok: false; fieldErrors: Record<string, string[]> }
 
-function optionStrings(options: Json): string[] {
+/** A select or multiselect question's options, or any other JSON list of text; anything that isn't a string is skipped. */
+export function optionStrings(options: unknown): string[] {
   return Array.isArray(options) ? options.filter((option): option is string => typeof option === "string") : []
 }
 
@@ -49,15 +50,9 @@ function matchesFieldType(field: CustomField, value: unknown): boolean {
 }
 
 /**
- * Validates a submitted `responses`/`custom_responses` payload against an
- * organization's `custom_fields` definitions for one entity type
- * (`application` or `registration` - see supabase/migrations/20261027220355_create_tables.sql).
- * Answers are keyed by `custom_fields.id`, per that table's `responses`
- * column comment.
- *
- * Only configured fields are read from `answers`; unrecognized keys are
- * dropped rather than stored, since they don't correspond to a question the
- * organization actually asked.
+ * Checks a submitted `responses`/`custom_responses` payload (keyed by
+ * `custom_fields.id`) against an organization's questions. Keys that aren't
+ * one of `fields` are dropped, not stored: nobody asked that question.
  */
 export function validateCustomFieldAnswers(fields: CustomField[], answers: unknown): CustomFieldAnswersResult {
   const source: Record<string, unknown> = isPlainObject(answers) ? answers : {}
@@ -83,9 +78,5 @@ export function validateCustomFieldAnswers(fields: CustomField[], answers: unkno
     data[field.id] = value as Json
   }
 
-  if (Object.keys(fieldErrors).length > 0) {
-    return { ok: false, fieldErrors }
-  }
-
-  return { ok: true, data }
+  return Object.keys(fieldErrors).length > 0 ? { ok: false, fieldErrors } : { ok: true, data }
 }

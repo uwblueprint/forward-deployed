@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getUserRole } = vi.hoisted(() => ({ getUserRole: vi.fn() }));
 
-vi.mock("./requireRole", () => ({ getUserRole }));
+vi.mock("@/lib/user-role", () => ({ getUserRole }));
 
 import { resolveRoleRedirect } from "./resolveRoleRedirect";
 

@@ -1,7 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
-export type LoadingStateProps = {
+type LoadingStateProps = {
   // Announced to screen readers; the skeleton itself is decorative.
   label?: string
   // Number of placeholder rows under the heading skeleton.

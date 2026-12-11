@@ -3,17 +3,19 @@
 import { useRef, useState } from "react"
 import { z } from "zod"
 
-import { AvailabilityGrid } from "@/components/common/availability-grid"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 import { updateVolunteerProfileAction } from "../api/actions"
 import { volunteerProfileUpdateSchema, type VolunteerProfileUpdate } from "../schemas/volunteerSchema"
+import { toggleValue } from "../utils/volunteerFilters"
+import { AvailabilityFieldset, errorsFor, type FieldErrors } from "./formFields"
 
 export type VolunteerProfileFormValues = VolunteerProfileUpdate
 
-export type VolunteerProfileFormProps = {
+type VolunteerProfileFormProps = {
   volunteerId: string
   initialValues: VolunteerProfileFormValues
   /** The organization's skill list. Staff can still type others. */
@@ -22,17 +24,7 @@ export type VolunteerProfileFormProps = {
   onCancel: () => void
 }
 
-type FieldErrors = Partial<Record<string, string[]>>
-
-function FieldError({ name, errors }: { name: string; errors: FieldErrors }) {
-  const message = errors[name]?.[0]
-  if (!message) return null
-  return (
-    <p id={`${name}-error`} role="alert" className="text-body-sm text-danger">
-      {message}
-    </p>
-  )
-}
+type TextFieldName = Exclude<keyof VolunteerProfileFormValues, "availability" | "skills">
 
 /** Staff edit a volunteer's phone, location, availability, skills, and emergency contact. */
 export function VolunteerProfileForm({
@@ -47,6 +39,9 @@ export function VolunteerProfileForm({
   const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // A ref, not the saving state: two quick submits both run before a re-render.
+  const inFlight = useRef(false)
+  const { invalid, error } = errorsFor(errors)
 
   // The organization's list first, then anything this volunteer has that isn't on it.
   const allSkills = [...new Set([...skillOptions, ...values.skills])]
@@ -55,27 +50,11 @@ export function VolunteerProfileForm({
     setValues((current) => ({ ...current, ...patch }))
   }
 
-  function toggle<T extends string>(list: T[], item: T): T[] {
-    return list.includes(item) ? list.filter((value) => value !== item) : [...list, item]
-  }
-
   function addSkill() {
     const skill = newSkill.trim()
     if (!skill) return
     if (!values.skills.includes(skill)) update({ skills: [...values.skills, skill] })
     setNewSkill("")
-  }
-
-  function invalid(name: string) {
-    return errors[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {}
-  }
-
-  // A ref, not the saving state: two quick submits both run before a re-render.
-  const inFlight = useRef(false)
-
-  // Ties a group's error to the group, so it's read again on return to it.
-  function fieldsetError(name: string) {
-    return errors[name] ? { "aria-describedby": `${name}-error` } : {}
   }
 
   async function save() {
@@ -113,6 +92,20 @@ export function VolunteerProfileForm({
     }
   }
 
+  const textField = (name: TextFieldName, label: string, type?: "tel") => (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={name}>{label}</Label>
+      <Input
+        id={name}
+        type={type}
+        value={values[name]}
+        onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))}
+        {...invalid(name)}
+      />
+      {error(name)}
+    </div>
+  )
+
   return (
     <form
       aria-label="Edit profile"
@@ -123,36 +116,17 @@ export function VolunteerProfileForm({
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="phone">Phone</Label>
-          <Input
-            id="phone"
-            type="tel"
-            value={values.phone}
-            onChange={(event) => update({ phone: event.target.value })}
-            {...invalid("phone")}
-          />
-          <FieldError name="phone" errors={errors} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="location">Location</Label>
-          <Input
-            id="location"
-            value={values.location}
-            onChange={(event) => update({ location: event.target.value })}
-            {...invalid("location")}
-          />
-          <FieldError name="location" errors={errors} />
-        </div>
+        {textField("phone", "Phone", "tel")}
+        {textField("location", "Location")}
       </div>
 
-      <fieldset className="flex flex-col gap-2" {...fieldsetError("availability")}>
-        <legend className="mb-2 text-body-sm font-medium">Weekly availability</legend>
-        <AvailabilityGrid value={values.availability} onChange={(availability) => update({ availability })} />
-        <FieldError name="availability" errors={errors} />
-      </fieldset>
+      <AvailabilityFieldset
+        value={values.availability}
+        onChange={(availability) => update({ availability })}
+        error={errors.availability?.[0]}
+      />
 
-      <fieldset className="flex flex-col gap-2" {...fieldsetError("skills")}>
+      <fieldset className="flex flex-col gap-2" aria-describedby={errors.skills ? "skills-error" : undefined}>
         <legend className="mb-2 text-body-sm font-medium">Skills</legend>
         <div className="flex flex-wrap gap-3">
           {allSkills.map((skill) => (
@@ -160,7 +134,7 @@ export function VolunteerProfileForm({
               <input
                 type="checkbox"
                 checked={values.skills.includes(skill)}
-                onChange={() => update({ skills: toggle(values.skills, skill) })}
+                onChange={() => update({ skills: toggleValue(values.skills, skill) })}
               />
               {skill}
             </label>
@@ -183,49 +157,17 @@ export function VolunteerProfileForm({
             Add
           </Button>
         </div>
-        <FieldError name="skills" errors={errors} />
+        {error("skills")}
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-3">
         <legend className="mb-2 text-body-sm font-medium">Emergency contact</legend>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="emergencyContactName">Contact name</Label>
-          <Input
-            id="emergencyContactName"
-            value={values.emergencyContactName}
-            onChange={(event) => update({ emergencyContactName: event.target.value })}
-            {...invalid("emergencyContactName")}
-          />
-          <FieldError name="emergencyContactName" errors={errors} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="emergencyContactPhone">Contact phone</Label>
-          <Input
-            id="emergencyContactPhone"
-            type="tel"
-            value={values.emergencyContactPhone}
-            onChange={(event) => update({ emergencyContactPhone: event.target.value })}
-            {...invalid("emergencyContactPhone")}
-          />
-          <FieldError name="emergencyContactPhone" errors={errors} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="emergencyContactRelationship">Relationship</Label>
-          <Input
-            id="emergencyContactRelationship"
-            value={values.emergencyContactRelationship}
-            onChange={(event) => update({ emergencyContactRelationship: event.target.value })}
-            {...invalid("emergencyContactRelationship")}
-          />
-          <FieldError name="emergencyContactRelationship" errors={errors} />
-        </div>
+        {textField("emergencyContactName", "Contact name")}
+        {textField("emergencyContactPhone", "Contact phone", "tel")}
+        {textField("emergencyContactRelationship", "Relationship")}
       </fieldset>
 
-      {formError && (
-        <p role="alert" className="text-body-sm text-danger">
-          {formError}
-        </p>
-      )}
+      <ErrorMessage message={formError} />
 
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>

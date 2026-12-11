@@ -14,7 +14,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }))
 
-import { submitVolunteerOnboarding } from "./volunteers"
+import { submitVolunteerOnboarding } from "./volunteerProfile"
 
 const user = { id: "user-1", email: "person@example.com" }
 const validPayload = {

@@ -13,20 +13,13 @@ import {
   RESUME_MAX_BYTES,
   resumeFileSchema,
   resumeSchema,
-  skillsSchema,
-  stepFourSchema,
   stepOneSchema,
-  stepThreeSchema,
-  stepTwoSchema,
-  volunteerOnboardingSchema,
   volunteerOnboardingStepSchemas,
   volunteerProfileUpdateSchema,
   type Availability,
   type Consent,
-  type EmergencyContact,
   type PersonalDetails,
   type Resume,
-  type Skills,
 } from "./volunteerSchema"
 
 const validPersonalDetails: PersonalDetails = {
@@ -41,11 +34,11 @@ const validAvailability: Availability = {
   ],
 }
 
-const validSkills: Skills = {
+const validSkills = {
   skills: ["First aid", "Event setup"],
 }
 
-const validEmergencyContact: EmergencyContact = {
+const validEmergencyContact = {
   emergencyContactName: "Grace Hopper",
   emergencyContactPhone: "555-987-6543",
   emergencyContactRelationship: "Sister",
@@ -200,18 +193,6 @@ describe("availabilitySchema", () => {
   })
 })
 
-describe("skillsSchema", () => {
-  it("accepts a non-empty skills list", () => {
-    expect(skillsSchema.safeParse(validSkills).success).toBe(true)
-  })
-
-  it("rejects an empty skills list with a descriptive message", () => {
-    const result = skillsSchema.safeParse({ skills: [] })
-    expect(result.success).toBe(false)
-    expect(result.error?.issues[0].message).toBe("Select or enter at least one skill")
-  })
-})
-
 describe("emergencyContactSchema", () => {
   it("accepts a valid emergency contact", () => {
     expect(emergencyContactSchema.safeParse(validEmergencyContact).success).toBe(true)
@@ -282,49 +263,12 @@ describe("composed onboarding step schemas", () => {
     expect(stepOneSchema.safeParse(validPersonalDetails).success).toBe(false)
   })
 
-  it("stepTwoSchema accepts a valid availability grid and rejects an empty one", () => {
-    expect(stepTwoSchema.safeParse(validAvailability).success).toBe(true)
-    expect(stepTwoSchema.safeParse({ availability: [] }).success).toBe(false)
-  })
-
-  it("stepThreeSchema is just the resume - skills/emergency contact aren't collected here", () => {
-    expect(stepThreeSchema.safeParse(validResume).success).toBe(true)
-    expect(stepThreeSchema.safeParse({ resumePath: "" }).success).toBe(false)
-  })
-
-  it("stepFourSchema is the confirm-your-answers consent", () => {
-    expect(stepFourSchema.safeParse(validConsent).success).toBe(true)
-    expect(stepFourSchema.safeParse({ agreedToTerms: false }).success).toBe(false)
-  })
-
   it("exposes the step schemas in order for direct use with useMultiStepWizard", () => {
     expect(volunteerOnboardingStepSchemas).toHaveLength(4)
     expect(volunteerOnboardingStepSchemas[0]).toBe(stepOneSchema)
-    expect(volunteerOnboardingStepSchemas[1]).toBe(stepTwoSchema)
-    expect(volunteerOnboardingStepSchemas[2]).toBe(stepThreeSchema)
-    expect(volunteerOnboardingStepSchemas[3]).toBe(stepFourSchema)
-  })
-})
-
-describe("volunteerOnboardingSchema (full combined payload)", () => {
-  const validPayload = {
-    ...validPersonalDetails,
-    dateOfBirth: "25/12/1990",
-    ...validAvailability,
-    ...validResume,
-    ...validConsent,
-  }
-
-  it("accepts a fully valid combined payload", () => {
-    expect(volunteerOnboardingSchema.safeParse(validPayload).success).toBe(true)
-  })
-
-  it("rejects when any field from any step is invalid", () => {
-    expect(volunteerOnboardingSchema.safeParse({ ...validPayload, location: "" }).success).toBe(false)
-    expect(volunteerOnboardingSchema.safeParse({ ...validPayload, dateOfBirth: "" }).success).toBe(false)
-    expect(volunteerOnboardingSchema.safeParse({ ...validPayload, availability: [] }).success).toBe(false)
-    expect(volunteerOnboardingSchema.safeParse({ ...validPayload, resumePath: "" }).success).toBe(false)
-    expect(volunteerOnboardingSchema.safeParse({ ...validPayload, agreedToTerms: false }).success).toBe(false)
+    expect(volunteerOnboardingStepSchemas[1]).toBe(availabilitySchema)
+    expect(volunteerOnboardingStepSchemas[2]).toBe(resumeSchema)
+    expect(volunteerOnboardingStepSchemas[3]).toBe(consentSchema)
   })
 })
 

@@ -22,7 +22,7 @@ function cornerClass(dayIndex: number, shiftIndex: number): string {
   return ""
 }
 
-export interface AvailabilityGridProps {
+interface AvailabilityGridProps {
   value: VolunteerAvailabilitySlot[]
   /** Omit for a read-only display (e.g. a review or detail screen). */
   onChange?: (value: VolunteerAvailabilitySlot[]) => void
@@ -106,7 +106,7 @@ export function AvailabilityGrid({
       {legend && (
         <div className="flex w-full items-center justify-center gap-4">
           <div className="flex items-center gap-2">
-            <div className="size-6 rounded-md bg-tertiary" />
+            <div className="size-6 rounded-md bg-muted" />
             <span className="text-xs text-tertiary-foreground">Not available</span>
           </div>
           <div className="flex items-center gap-2">

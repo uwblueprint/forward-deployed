@@ -6,10 +6,11 @@ import { CheckIcon, ChevronDownIcon, PlusIcon } from "lucide-react"
 import { useEffect, useId, useState, useTransition } from "react"
 
 import { CustomFieldQuestions, toCustomFieldAnswers, type QuestionValues } from "@/components/common/custom-fields"
+import { ErrorMessage } from "@/components/common/forms"
 import { LoadingState } from "@/components/common/states"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogClose, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "@/components/ui/dialog"
+import { DialogClose, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { inputVariants } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -21,6 +22,7 @@ import { addVolunteerToEventAction, getVolunteersToAddAction } from "../api/acti
 import type { AddVolunteerOptions, VolunteerOption } from "../api/staffRegistrations"
 import { addVolunteerErrorMessage } from "./eventErrorMessages"
 import { isRoleFull, roleFill } from "../utils/roleFill"
+import { ModalButton } from "./ModalButton"
 
 const NO_ROLE = "none"
 
@@ -114,9 +116,7 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
     return (
       <>
         <ModalBody>
-          <Alert variant="destructive">
-            <AlertDescription>{load.message}</AlertDescription>
-          </Alert>
+          <ErrorMessage boxed message={load.message} />
         </ModalBody>
         <ModalFooter>
           <DialogClose render={<Button type="button" variant="outline" />}>Close</DialogClose>
@@ -264,11 +264,7 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
           </section>
         )}
 
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <ErrorMessage boxed message={error} />
       </ModalBody>
       <ModalFooter>
         <DialogClose render={<Button type="button" variant="outline" disabled={saving} />}>Cancel</DialogClose>
@@ -282,7 +278,7 @@ function AddVolunteerForm({ eventId, eventTitle, onDone }: { eventId: string; ev
   )
 }
 
-export type AddVolunteerButtonProps = {
+type AddVolunteerButtonProps = {
   eventId: string
   eventTitle: string
 }
@@ -295,24 +291,9 @@ export type AddVolunteerButtonProps = {
  * question can't take staff sign-ups: only the volunteer can upload.
  */
 export function AddVolunteerButton({ eventId, eventTitle }: AddVolunteerButtonProps) {
-  const [open, setOpen] = useState(false)
-
   return (
-    <>
-      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
-        <PlusIcon aria-hidden data-icon="inline-start" />
-        Add Volunteer
-      </Button>
-      {open && (
-        <Dialog open onOpenChange={(next) => !next && setOpen(false)}>
-          <ModalContent className="sm:max-w-139">
-            <ModalHeader>
-              <ModalTitle>Add Volunteer</ModalTitle>
-            </ModalHeader>
-            <AddVolunteerForm eventId={eventId} eventTitle={eventTitle} onDone={() => setOpen(false)} />
-          </ModalContent>
-        </Dialog>
-      )}
-    </>
+    <ModalButton label="Add Volunteer" icon={PlusIcon} className="sm:max-w-139">
+      {(close) => <AddVolunteerForm eventId={eventId} eventTitle={eventTitle} onDone={close} />}
+    </ModalButton>
   )
 }

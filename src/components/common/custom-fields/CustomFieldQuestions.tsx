@@ -1,20 +1,16 @@
 "use client"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import type { CustomField } from "@/lib/customFieldAnswers"
-import type { Json } from "@/lib/supabase/database.types"
+import { optionStrings, type CustomField } from "@/lib/customFieldAnswers"
 
 /** Raw input state, keyed by custom_fields.id. Numbers stay strings until submit. */
 export type QuestionValues = Record<string, string | boolean | string[]>
-
-function optionStrings(options: Json): string[] {
-  return Array.isArray(options) ? options.filter((option): option is string => typeof option === "string") : []
-}
 
 /**
  * The answers payload validateCustomFieldAnswers expects: keyed by
@@ -99,11 +95,8 @@ export function CustomFieldQuestions({
         const common = {
           id,
           disabled,
-          // Not the native `required` attribute: that triggers the browser's
-          // own constraint validation, which silently blocks a submit click
-          // (and its event) before our own validation and FieldError ever
-          // run. `validateCustomFieldAnswers` is the single source of truth
-          // for whether a question is actually required.
+          // Not the native `required`: the browser's own check would silently block
+          // the submit before validateCustomFieldAnswers (the source of truth) runs.
           "aria-required": question.required,
           "aria-invalid": error ? true : undefined,
           "aria-describedby": describedBy,
@@ -148,7 +141,7 @@ export function CustomFieldQuestions({
                   {label}
                 </Label>
                 {helper}
-                <FieldError id={errorId} message={error} />
+                <ErrorMessage id={errorId} message={error} silent className="text-caption-md" />
               </div>
             )
           case "select":
@@ -188,7 +181,7 @@ export function CustomFieldQuestions({
                   </Label>
                 ))}
                 {helper}
-                <FieldError id={errorId} message={error} />
+                <ErrorMessage id={errorId} message={error} silent className="text-caption-md" />
               </fieldset>
             )
           }
@@ -203,19 +196,10 @@ export function CustomFieldQuestions({
             </Label>
             {control}
             {helper}
-            <FieldError id={errorId} message={error} />
+            <ErrorMessage id={errorId} message={error} silent className="text-caption-md" />
           </div>
         )
       })}
     </div>
-  )
-}
-
-function FieldError({ id, message }: { id?: string; message?: string }) {
-  if (!message) return null
-  return (
-    <p id={id} className="text-caption-md text-danger">
-      {message}
-    </p>
   )
 }

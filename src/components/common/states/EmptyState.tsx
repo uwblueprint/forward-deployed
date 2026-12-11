@@ -2,7 +2,7 @@ import { InboxIcon } from "lucide-react"
 
 import { StateMessage, type StateMessageProps } from "./StateMessage"
 
-export type EmptyStateProps = Omit<StateMessageProps, "icon"> & {
+type EmptyStateProps = Omit<StateMessageProps, "icon"> & {
   // Defaults to an inbox icon on the dashed variant. Pass `null` for no icon.
   icon?: StateMessageProps["icon"] | null
 }
@@ -18,13 +18,6 @@ export type EmptyStateProps = Omit<StateMessageProps, "icon"> & {
  *
  * variant="card" is the Figma state card (solid, left-aligned, no icon).
  */
-export function EmptyState({ icon = InboxIcon, variant, ...props }: EmptyStateProps) {
-  return (
-    <StateMessage
-      data-slot="empty-state"
-      icon={variant === "card" ? undefined : (icon ?? undefined)}
-      variant={variant}
-      {...props}
-    />
-  )
+export function EmptyState({ icon = InboxIcon, ...props }: EmptyStateProps) {
+  return <StateMessage data-slot="empty-state" icon={icon ?? undefined} {...props} />
 }

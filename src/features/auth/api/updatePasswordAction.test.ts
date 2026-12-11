@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/session", () => ({
 vi.mock("./auth", () => ({
   updatePassword: (...args: unknown[]) => updatePassword(...args),
 }));
-vi.mock("./requireRole", () => ({
+vi.mock("@/lib/user-role", () => ({
   getUserRole: (...args: unknown[]) => getUserRole(...args),
 }));
 vi.mock("next/headers", () => ({ headers: vi.fn(), cookies: vi.fn() }));

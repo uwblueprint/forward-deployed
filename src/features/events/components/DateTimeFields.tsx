@@ -3,10 +3,9 @@
 import { Button } from "@/components/ui/button"
 import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
+import { DISPLAY_TIME_ZONE } from "@/lib/format"
 
-import { EVENT_TIME_ZONE } from "../utils/formatEvent"
-
-export type DateTimeFieldsProps = {
+type DateTimeFieldsProps = {
   /** Prefix for the two boxes' ids, e.g. "event-starts_at". */
   id: string
   /** The group's visible label, e.g. "Event Start". */
@@ -73,7 +72,7 @@ export function DateTimeFields({
           value={date}
           min={minDate}
           max={maxDate}
-          timeZone={EVENT_TIME_ZONE}
+          timeZone={DISPLAY_TIME_ZONE}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}

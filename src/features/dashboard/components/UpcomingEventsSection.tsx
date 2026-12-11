@@ -8,7 +8,7 @@ import { UpcomingEventRow } from "./UpcomingEventRow"
 import type { UpcomingEvent } from "../api/upcomingEvents"
 import { formatDayHeading } from "../utils/formatDay"
 
-export type UpcomingEventsSectionProps = {
+type UpcomingEventsSectionProps = {
   events: UpcomingEvent[]
   page: number
   pageSize: number

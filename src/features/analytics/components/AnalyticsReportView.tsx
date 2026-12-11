@@ -7,10 +7,10 @@ import { EmptyState } from "@/components/common/states"
 import { buttonVariants } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatEventDay } from "@/features/events"
+import { formatImpactHours } from "@/lib/hours"
 import { cn } from "@/lib/utils"
 
 import type { AnalyticsReport } from "../api/report"
-import { formatHours } from "../utils/csv"
 
 // Event Management's Past Events tab, where completed events are listed.
 const PAST_EVENTS_HREF = "/admin/events?view=past"
@@ -47,7 +47,7 @@ export function AnalyticsReportView({ report }: { report: AnalyticsReport }) {
       <div className="flex flex-wrap gap-2">
         <MetricCard label="Completed events" value={completedEvents.length} href={PAST_EVENTS_HREF} />
         <MetricCard label="Registered volunteers" value={registeredVolunteers} href="/admin/volunteers" />
-        <MetricCard label="Volunteer hours" value={formatHours(volunteerHours)} href={PAST_EVENTS_HREF} />
+        <MetricCard label="Volunteer hours" value={formatImpactHours(volunteerHours)} href={PAST_EVENTS_HREF} />
       </div>
 
       <section aria-labelledby="completed-events" className="mt-1 flex flex-col">

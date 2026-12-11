@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "@/components/ui/dialog"
@@ -15,7 +16,7 @@ import { reviewErrorMessage } from "./errorMessages"
 import { applicantName } from "./format"
 import { RejectionMessageField, rejectionMessage } from "./RejectionMessageField"
 
-export type BulkDecisionDialogProps = {
+type BulkDecisionDialogProps = {
   decision: ApplicationDecision
   /** The applications to decide, each with the status the reviewer saw. */
   applications: ApplicationSummary[]
@@ -110,11 +111,7 @@ export function BulkDecisionDialog({ decision, applications, defaultMessage, onD
                 disabled={saving}
               />
             )}
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
+            <ErrorMessage boxed message={error} />
             {failures && (
               <Alert variant="destructive">
                 <AlertTitle>

@@ -19,10 +19,10 @@ import { checkUploadedFile, removeUnusedFiles } from "./eventFiles"
 import { insertEventQuestions, syncEventQuestions } from "./eventQuestions"
 import { insertEventRoles, syncEventRoles } from "./eventRoles"
 import { createSeriesEvents } from "./eventSeries"
-import { requireEventStaff } from "./staffContext"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { CHECK_VIOLATION, RLS_VIOLATION } from "@/lib/pg-errors"
+import { requireStaffMembership } from "@/lib/staff-session"
 
 const CONTEXT = "events/manageEvents"
 
@@ -165,7 +165,7 @@ export async function createEvent(input: unknown): Promise<EventMutationResult<S
   const problem = repeat ? repeatProblem(parsed.data, repeat) : null
   if (problem) return { ok: false, error: { type: "validation", fieldErrors: { repeat: [problem] } } }
 
-  const staff = await requireEventStaff(CONTEXT)
+  const staff = await requireStaffMembership(CONTEXT)
   if (!staff.ok) return staff
   const { supabase, organizationId } = staff.data
 
@@ -217,7 +217,7 @@ export async function updateEvent(id: string, input: unknown): Promise<EventMuta
   ) as typeof parsed.data
   const { questions, roles, documents } = extras.data
 
-  const staff = await requireEventStaff(CONTEXT)
+  const staff = await requireStaffMembership(CONTEXT)
   if (!staff.ok) return staff
   const { supabase, organizationId } = staff.data
 

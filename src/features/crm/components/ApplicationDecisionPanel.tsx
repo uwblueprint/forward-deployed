@@ -3,26 +3,10 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
-import type { Enums } from "@/lib/supabase/database.types"
 
-import { ApplicationDecisionDialog, type DecisionMode } from "./ApplicationDecisionDialog"
+import { ApplicationDecisionDialog, type ApplicationDecisionDialogProps, type DecisionMode } from "./ApplicationDecisionDialog"
 
-type Status = Enums<"volunteer_status">
-
-export type ApplicationDecisionPanelProps = {
-  applicationId: string
-  applicantName: string
-  volunteerId: string
-  status: Status
-  applicantMessage: string | null
-  /** The organization's default rejection message, shown in the reject dialog. */
-  defaultMessage?: string | null
-  /** Admins can write an internal note with the decision. */
-  canWriteNote: boolean
-  hasNote: boolean
-  /** Another application still waiting. After a first decision the reviewer is taken there. */
-  nextApplicationId?: string | null
-}
+export type ApplicationDecisionPanelProps = Omit<ApplicationDecisionDialogProps, "mode" | "onClose">
 
 /**
  * Accept, reject, change a decision, or fix a rejection's message. Each
@@ -30,17 +14,8 @@ export type ApplicationDecisionPanelProps = {
  * still has the status shown here, so two reviewers can't overwrite each
  * other without seeing it.
  */
-export function ApplicationDecisionPanel({
-  applicationId,
-  applicantName,
-  volunteerId,
-  status,
-  applicantMessage,
-  defaultMessage = null,
-  canWriteNote,
-  hasNote,
-  nextApplicationId = null,
-}: ApplicationDecisionPanelProps) {
+export function ApplicationDecisionPanel(props: ApplicationDecisionPanelProps) {
+  const { status, canWriteNote } = props
   const [mode, setMode] = useState<DecisionMode | null>(null)
 
   return (
@@ -75,16 +50,9 @@ export function ApplicationDecisionPanel({
       {mode && (
         <ApplicationDecisionDialog
           key={mode}
+          {...props}
           mode={mode}
-          applicationId={applicationId}
-          applicantName={applicantName}
-          volunteerId={volunteerId}
-          status={status}
-          applicantMessage={applicantMessage}
-          defaultMessage={defaultMessage}
           canWriteNote={canWriteNote && mode !== "message"}
-          hasNote={hasNote}
-          nextApplicationId={nextApplicationId}
           onClose={() => setMode(null)}
         />
       )}

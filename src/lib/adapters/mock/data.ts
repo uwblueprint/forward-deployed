@@ -1,5 +1,5 @@
 import type { Tables } from "@/lib/supabase/database.types"
-import type { Event, Volunteer } from "../types"
+import type { Event, Shift, Volunteer, Weekday } from "../types"
 
 // Hand-written so the mocks need no database or extra packages. Dates are
 // relative to when the module loads, so upcoming events stay upcoming. The
@@ -52,11 +52,9 @@ export const MOCK_ORGANIZATIONS: Tables<"organizations">[] = [
 
 const [FOOD_BANK, LITERACY] = MOCK_ORGANIZATIONS.map((org) => org.id)
 
-function volunteer(n: number, fields: Partial<Volunteer> & Pick<Volunteer, "organization_id" | "status">): Volunteer {
-  const id = n.toString().padStart(12, "0")
+/** The optional columns of a new volunteer row, all empty (MockVolunteerRepository.create starts here too). */
+export function blankVolunteer() {
   return {
-    id: `00000000-0000-4000-8001-${id}`,
-    user_id: `00000000-0000-4000-8002-${id}`,
     date_of_birth: null,
     phone: null,
     location: null,
@@ -64,10 +62,19 @@ function volunteer(n: number, fields: Partial<Volunteer> & Pick<Volunteer, "orga
     emergency_contact_name: null,
     emergency_contact_phone: null,
     emergency_contact_relationship: null,
-    consent_accepted_at: CREATED_AT,
     avatar_path: null,
     bio: null,
     notification_preferences: {},
+  } satisfies Partial<Volunteer>
+}
+
+function volunteer(n: number, fields: Partial<Volunteer> & Pick<Volunteer, "organization_id" | "status">): Volunteer {
+  const id = n.toString().padStart(12, "0")
+  return {
+    id: `00000000-0000-4000-8001-${id}`,
+    user_id: `00000000-0000-4000-8002-${id}`,
+    ...blankVolunteer(),
+    consent_accepted_at: CREATED_AT,
     created_at: CREATED_AT,
     updated_at: CREATED_AT,
     ...fields,
@@ -89,10 +96,8 @@ export const MOCK_VOLUNTEERS: Volunteer[] = [
   volunteer(12, { organization_id: LITERACY, status: "rejected", phone: "519-555-0112", location: "St. Jacobs, ON" }),
 ]
 
-// Availability grid slots (FOR-105), by index into MOCK_VOLUNTEERS above -
-// a day x shift pair per selected cell, replacing the old single
-// availability_days + shift_preference each volunteer used to carry.
-const MOCK_AVAILABILITY_BY_INDEX: readonly (readonly [Tables<"volunteer_availability">["weekday"], Tables<"volunteer_availability">["shift"]])[][] = [
+// Availability grid slots (FOR-105) by index into MOCK_VOLUNTEERS: a day x shift pair per selected cell.
+const MOCK_AVAILABILITY_BY_INDEX: (readonly [Weekday, Shift])[][] = [
   [["monday", "morning"], ["wednesday", "morning"]],
   [["saturday", "afternoon"]],
   [["tuesday", "evening"], ["thursday", "evening"]],
@@ -130,24 +135,29 @@ export const MOCK_USERS: Tables<"users">[] = MOCK_VOLUNTEERS.map((v, i) => {
   }
 })
 
+/** The optional columns of a new event row, all empty (MockEventRepository.create starts here too). */
+export const BLANK_EVENT = {
+  cover_image_path: null,
+  host_name: null,
+  additional_directions: null,
+  requires_approval: false,
+  waitlist_enabled: false,
+  pending_count: 0,
+  description: null,
+  category: null,
+  location: null,
+  requirements: null,
+  capacity: null,
+  registration_deadline: null,
+  series_id: null,
+  waiver_path: null,
+  registration_count: 0,
+} satisfies Partial<Event>
+
 function event(n: number, fields: Pick<Event, "organization_id" | "status" | "title" | "starts_at" | "ends_at"> & Partial<Event>): Event {
   return {
     id: `00000000-0000-4000-8003-${n.toString().padStart(12, "0")}`,
-    cover_image_path: null,
-    host_name: null,
-    additional_directions: null,
-    requires_approval: false,
-    waitlist_enabled: false,
-    pending_count: 0,
-    description: null,
-    category: null,
-    location: null,
-    requirements: null,
-    capacity: null,
-    registration_deadline: null,
-    series_id: null,
-    waiver_path: null,
-    registration_count: 0,
+    ...BLANK_EVENT,
     created_at: CREATED_AT,
     updated_at: CREATED_AT,
     ...fields,

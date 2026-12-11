@@ -1,11 +1,13 @@
 import { z } from "zod"
 
 import type { Result } from "@/lib/result"
-import { BACKEND_ERROR_MESSAGE, backendError } from "@/lib/server-errors"
+import { BACKEND_ERROR_MESSAGE, backendError, validationFailure } from "@/lib/server-errors"
 import { getSession } from "@/lib/supabase/session"
 import { prepareSignedUpload } from "@/lib/uploads"
 
-import { REGISTRATION_FILE_MAX_BYTES, REGISTRATION_FILE_TYPES, type RegistrationFileType } from "../utils/registrationQuestions"
+import { REGISTRATION_FILE_MAX_BYTES, REGISTRATION_FILE_TYPES, REGISTRATION_UPLOAD_BUCKETS } from "../utils/registrationQuestions"
+import type { RegistrationFileType } from "../utils/registrationQuestions"
+import { eventDocumentLink, signedLink } from "./eventFileLinks"
 
 export type VolunteerEventFileError =
   | { type: "unauthenticated" }
@@ -20,17 +22,12 @@ export type VolunteerEventFileResult<T> = Result<T, VolunteerEventFileError>
 /** What a volunteer uploads while signing up: an answer to a file question, or their signed waiver. */
 export type RegistrationUploadKind = "answer" | "waiver"
 
-const UPLOAD_BUCKETS = { answer: "registration-files", waiver: "signed-waivers" } as const
-
 /** A signed upload: the bucket, the path chosen here, and the one-time token that lets the browser put the file there. */
 export interface RegistrationUpload {
-  bucket: (typeof UPLOAD_BUCKETS)[RegistrationUploadKind]
+  bucket: (typeof REGISTRATION_UPLOAD_BUCKETS)[RegistrationUploadKind]
   path: string
   token: string
 }
-
-// Long enough to follow the redirect, short enough that a copied link is soon useless.
-const LINK_SECONDS = 60
 
 const FILE_TYPES = Object.keys(REGISTRATION_FILE_TYPES) as [RegistrationFileType, ...RegistrationFileType[]]
 
@@ -53,9 +50,7 @@ const uploadSchema = z.object({
  */
 export async function prepareRegistrationUpload(input: unknown): Promise<VolunteerEventFileResult<RegistrationUpload>> {
   const parsed = uploadSchema.safeParse(input)
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
@@ -64,7 +59,7 @@ export async function prepareRegistrationUpload(input: unknown): Promise<Volunte
   if (error) return { ok: false, error: backendError("events/volunteerEventFiles", error) }
   if (!volunteer) return { ok: false, error: { type: "no-profile" } }
 
-  const bucket = UPLOAD_BUCKETS[parsed.data.kind]
+  const bucket = REGISTRATION_UPLOAD_BUCKETS[parsed.data.kind]
   const slot = await prepareSignedUpload(supabase, bucket, volunteer.id, parsed.data.type)
   if (!slot) return { ok: false, error: { type: "backend", message: BACKEND_ERROR_MESSAGE } }
   return { ok: true, data: { bucket, ...slot } }
@@ -102,10 +97,7 @@ export async function getVolunteerWaiverUrl(eventId: string): Promise<VolunteerE
     path = organization?.waiver_path ?? null
   }
   if (!path) return { ok: false, error: { type: "not-found" } }
-
-  const { data: link } = await supabase.storage.from("waivers").createSignedUrl(path, LINK_SECONDS, { download: "Waiver.pdf" })
-  if (!link?.signedUrl) return { ok: false, error: { type: "not-found" } }
-  return { ok: true, data: link.signedUrl }
+  return signedLink(supabase, "waivers", path, "Waiver.pdf")
 }
 
 /**
@@ -124,17 +116,5 @@ export async function getVolunteerEventDocumentUrl(
 
   const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const { data: document, error } = await supabase
-    .from("event_documents")
-    .select("storage_path")
-    .eq("id", documentId)
-    .eq("event_id", eventId)
-    .maybeSingle()
-  if (error) return { ok: false, error: backendError("events/volunteerEventFiles", error) }
-  if (!document) return { ok: false, error: { type: "not-found" } }
-
-  const { data: link } = await supabase.storage.from("event-documents").createSignedUrl(document.storage_path, LINK_SECONDS)
-  if (!link?.signedUrl) return { ok: false, error: { type: "not-found" } }
-  return { ok: true, data: link.signedUrl }
+  return eventDocumentLink(supabase, eventId, documentId, "events/volunteerEventFiles")
 }

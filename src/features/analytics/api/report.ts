@@ -1,14 +1,13 @@
-import { getUserRole } from "@/features/auth"
 import { creditedHours } from "@/lib/hours"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import type { Result } from "@/lib/result"
 import { backendError } from "@/lib/server-errors"
+import { staffSession } from "@/lib/staff-session"
+import { allRows } from "@/lib/supabase/all-rows"
 
 export type AnalyticsReportError =
   | { type: "unauthenticated" }
   | { type: "forbidden" }
   | { type: "backend"; message: string }
-
-export type AnalyticsReportResult<T> = { ok: true; data: T } | { ok: false; error: AnalyticsReportError }
 
 export interface CompletedEventRow {
   id: string
@@ -33,9 +32,6 @@ export interface AnalyticsReport {
   volunteerHours: number
 }
 
-// max_rows in supabase/config.toml.
-const PAGE_SIZE = 1000
-
 /**
  * Plain server-side function - not a Server Action. Call it from a Server
  * Component or Route Handler; do not add "use server" here.
@@ -43,15 +39,10 @@ const PAGE_SIZE = 1000
  * Staff-only (admin and manager). RLS scopes every table to the caller's
  * organization.
  */
-export async function getAnalyticsReport(): Promise<AnalyticsReportResult<AnalyticsReport>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (role !== "admin" && role !== "manager") return { ok: false, error: { type: "forbidden" } }
+export async function getAnalyticsReport(): Promise<Result<AnalyticsReport, AnalyticsReportError>> {
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   const [events, volunteers, attendance] = await Promise.all([
     allRows((from, to) =>
@@ -96,23 +87,4 @@ export async function getAnalyticsReport(): Promise<AnalyticsReportResult<Analyt
   const volunteerHours = completedEvents.reduce((total, event) => total + event.volunteerHours, 0)
 
   return { ok: true, data: { completedEvents, registeredVolunteers: volunteers.count ?? 0, volunteerHours } }
-}
-
-type PageError = { code: string; message: string }
-
-/**
- * Reads every row of a query, a page at a time. The API returns at most
- * PAGE_SIZE rows per request and cuts the rest off without an error, which
- * would quietly lower the totals.
- */
-async function allRows<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: PageError | null }>
-): Promise<{ data: T[]; error: PageError | null }> {
-  const rows: T[] = []
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await page(from, from + PAGE_SIZE - 1)
-    if (error) return { data: [], error }
-    rows.push(...(data ?? []))
-    if (!data || data.length < PAGE_SIZE) return { data: rows, error: null }
-  }
 }

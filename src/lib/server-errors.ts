@@ -1,3 +1,5 @@
+import { z } from "zod"
+
 /**
  * What a server function sends to the browser when the database or another
  * backend fails. The real error (which can name tables, columns and rules)
@@ -17,4 +19,9 @@ export type BackendError = { type: "backend"; message: string }
 export function backendError(context: string, error: unknown): BackendError {
   console.error(`[${context}]`, error)
   return { type: "backend", message: BACKEND_ERROR_MESSAGE }
+}
+
+/** A failed parse as the `validation` error server functions return: the messages by field. */
+export function validationFailure<T>(error: z.ZodError<T>) {
+  return { ok: false as const, error: { type: "validation" as const, fieldErrors: z.flattenError(error).fieldErrors } }
 }

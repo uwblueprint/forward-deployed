@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils"
 
-export type CountBadgeProps = {
+type CountBadgeProps = {
   count: number
   /** Selected colours, e.g. on the active tab. The tab itself says it is selected. */
   selected?: boolean

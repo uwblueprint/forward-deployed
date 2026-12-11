@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/format"
 
 import type { VolunteerLatestApplication as LatestApplication } from "../api/volunteerDetails"
 
-export type VolunteerLatestApplicationProps = {
+type VolunteerLatestApplicationProps = {
   /** Undefined while it loads; null when they haven't applied. */
   application: LatestApplication | null | undefined
   /** Set when it couldn't be loaded. */

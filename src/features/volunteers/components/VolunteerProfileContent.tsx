@@ -20,10 +20,12 @@ import { formatCalendarDate, formatDate, fullName } from "@/lib/format"
 import type { Tables } from "@/lib/supabase/database.types"
 import { cn } from "@/lib/utils"
 
-import type { VolunteerLatestApplication as LatestApplication } from "../api/volunteerDetails"
+import { addVolunteerApplicationNoteAction, deleteVolunteerApplicationNoteAction } from "../api/actions"
+import type { VolunteerDetails, VolunteerLatestApplication as LatestApplication } from "../api/volunteerDetails"
+import { hoursText } from "./VolunteerEventHistory"
 import { VolunteerLatestApplication } from "./VolunteerLatestApplication"
 
-export type VolunteerProfileContentProps = {
+type VolunteerProfileContentProps = {
   volunteer: Pick<Tables<"volunteers">, "id" | "phone" | "location" | "status" | "skills" | "date_of_birth"> & {
     availability: VolunteerAvailabilitySlot[]
   }
@@ -54,11 +56,15 @@ export type VolunteerProfileContentProps = {
   profileOverride?: ReactNode
 }
 
-const hoursFormat = new Intl.NumberFormat("en-CA", { maximumFractionDigits: 1 })
-
-function hoursText(hours: number): string {
-  const text = hoursFormat.format(hours)
-  return `${text} ${text === "1" ? "hour" : "hours"}`
+/** The latest application's note thread, for staff who may manage notes. */
+export function notesOf(details: VolunteerDetails | undefined): VolunteerProfileContentProps["notes"] {
+  const application = details?.latestApplication
+  if (!details?.canManageNotes || !application) return undefined
+  return {
+    entries: details.notes,
+    onAdd: (body) => addVolunteerApplicationNoteAction(application.id, body),
+    onDelete: deleteVolunteerApplicationNoteAction,
+  }
 }
 
 /** Shown in a row while its value loads. */

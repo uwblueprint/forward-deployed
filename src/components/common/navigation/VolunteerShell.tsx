@@ -20,9 +20,6 @@ export const VOLUNTEER_NAV: { groupLabel: string; items: NavItem[]; utility: Nav
   utility: [{ label: "Settings", href: "/profile", icon: SettingsIcon }],
 }
 
-export const DEFAULT_VOLUNTEER_NAV_ITEMS = VOLUNTEER_NAV.items
-export const DEFAULT_VOLUNTEER_UTILITY_NAV_ITEMS = VOLUNTEER_NAV.utility
-
 type VolunteerShellProps = {
   children: ReactNode
   navItems?: NavItem[]

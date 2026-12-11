@@ -2,17 +2,25 @@ import Link from "next/link"
 
 import { ApplicantDocuments, ApplicationAnswers, NoteThread } from "@/components/common/applicant"
 import { AvailabilityGrid } from "@/components/common/availability-grid"
-import { DetailList, DetailRow, DetailSection, DetailSections, PageHeader, TagList } from "@/components/common/data-display"
+import {
+  APPLICATION_STATUS_LABEL,
+  ApplicationStatusChip,
+  DetailList,
+  DetailRow,
+  DetailSection,
+  DetailSections,
+  PageHeader,
+  TagList,
+} from "@/components/common/data-display"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { formatDate, fullName } from "@/lib/format"
+import { emergencyContactLine, formatDate, fullName } from "@/lib/format"
 
 import { addApplicationNoteAction, deleteApplicationNoteAction } from "../api/actions"
 import type { ApplicationReview, ApplicationSummary } from "../api/applicationReview"
 import { ApplicantsList } from "./ApplicantsList"
 import { ApplicationDecisionPanel } from "./ApplicationDecisionPanel"
-import { APPLICATION_STATUS_LABEL, ApplicationStatusBadge } from "./ApplicationStatusBadge"
 
-export type ApplicationDetailProps = {
+type ApplicationDetailProps = {
   application: ApplicationReview
   /** Another application still waiting, to move to after this one is decided. */
   nextApplicationId?: string | null
@@ -52,7 +60,7 @@ export function ApplicationDetail({
           ]}
           breadcrumbsPlacement="top-bar"
           title={name}
-          badge={<ApplicationStatusBadge status={application.status} />}
+          badge={<ApplicationStatusChip status={application.status} />}
           description={
             <>
               Submitted {formatDate(application.submittedAt)}
@@ -116,15 +124,7 @@ export function ApplicationDetail({
                 <DetailRow label="Email">{volunteer.user?.email}</DetailRow>
                 <DetailRow label="Phone">{volunteer.phone}</DetailRow>
                 <DetailRow label="Location">{volunteer.location}</DetailRow>
-                <DetailRow label="Emergency contact">
-                  {[
-                    volunteer.emergency_contact_name,
-                    volunteer.emergency_contact_relationship && `(${volunteer.emergency_contact_relationship})`,
-                    volunteer.emergency_contact_phone,
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                </DetailRow>
+                <DetailRow label="Emergency contact">{emergencyContactLine(volunteer)}</DetailRow>
               </DetailList>
             </DetailSection>
 
@@ -181,7 +181,7 @@ export function ApplicationDetail({
                       >
                         Submitted {formatDate(other.submittedAt)}
                       </Link>
-                      <ApplicationStatusBadge status={other.status} />
+                      <ApplicationStatusChip status={other.status} />
                     </div>
                     {other.applicantMessage && (
                       <p className="text-caption-md wrap-anywhere text-muted-foreground">“{other.applicantMessage}”</p>

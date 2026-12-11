@@ -3,24 +3,16 @@
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { ConfirmDialog } from "@/components/common/dialogs"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import type { Event } from "@/lib/adapters/types"
 
 import { changeEventStatusAction } from "../api/actions"
 import { EVENT_TRANSITIONS, transitionBlocker, type EventStatus } from "../utils/eventState"
 import { eventStatusErrorMessage } from "./eventErrorMessages"
 
-export type EventStatusActionsProps = {
+type EventStatusActionsProps = {
   event: Event
   /** The time the page was rendered, so the server and the browser offer the same actions. */
   now: number
@@ -110,34 +102,21 @@ export function EventStatusActions({ event, now }: EventStatusActionsProps) {
       ))}
 
       {target && copy && (
-        <Dialog open onOpenChange={(open) => !open && !saving && close()}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>{copy.title}</DialogTitle>
-              <DialogDescription>{copy.description}</DialogDescription>
-            </DialogHeader>
-
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <DialogFooter>
-              <DialogClose render={<Button variant="outline" type="button" disabled={saving} />}>
-                {error ? "Close" : "Keep as is"}
-              </DialogClose>
-              <Button
-                type="button"
-                variant={copy.destructive ? "destructive" : "default"}
-                disabled={saving}
-                onClick={() => confirm(target)}
-              >
-                {saving ? "Saving…" : copy.confirm}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => !open && !saving && close()}
+          className="sm:max-w-md"
+          title={copy.title}
+          description={copy.description}
+          cancelLabel={error ? "Close" : "Keep as is"}
+          cancelDisabled={saving}
+          confirmLabel={saving ? "Saving…" : copy.confirm}
+          confirmVariant={copy.destructive ? "destructive" : "default"}
+          pending={saving}
+          onConfirm={() => confirm(target)}
+        >
+          <ErrorMessage boxed message={error} />
+        </ConfirmDialog>
       )}
     </>
   )

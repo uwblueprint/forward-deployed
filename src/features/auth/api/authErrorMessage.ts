@@ -42,6 +42,11 @@ const RATE_LIMIT_CODES = new Set([
   "over_sms_send_rate_limit",
 ]);
 
+/** Supabase refused because of too many requests: by code, or a bare 429. */
+export function isRateLimitError(error: { code?: string; status?: number }): boolean {
+  return (error.code !== undefined && RATE_LIMIT_CODES.has(error.code)) || error.status === 429;
+}
+
 /**
  * Maps a Supabase auth failure to copy that's safe to show. Never returns the
  * raw Supabase message: it can leak internals or read as jargon. Unknown
@@ -55,7 +60,7 @@ export function authErrorMessage(
 ): FriendlyAuthError {
   const { code, status } = error;
 
-  if ((code && RATE_LIMIT_CODES.has(code)) || status === 429) {
+  if (isRateLimitError(error)) {
     return { message: AUTH_MESSAGES.rateLimited };
   }
 

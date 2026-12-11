@@ -1,9 +1,9 @@
-import { EVENT_TIME_ZONE } from "@/features/events"
+import { DISPLAY_TIME_ZONE } from "@/lib/format"
 
 const dayFormat = new Intl.DateTimeFormat("en-US", {
   month: "long",
   day: "numeric",
-  timeZone: EVENT_TIME_ZONE,
+  timeZone: DISPLAY_TIME_ZONE,
 })
 
 function ordinal(day: number): string {

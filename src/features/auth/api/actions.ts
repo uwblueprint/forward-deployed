@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { isAllowedOrigin } from "@/lib/allowed-origin";
+import { isAllowedOrigin, isLocalHostname } from "@/lib/allowed-origin";
 import { getSafeRedirectPath } from "@/lib/safe-redirect";
 import { getSession } from "@/lib/supabase/session";
 import {
@@ -20,37 +20,38 @@ import {
   authErrorMessage,
   type AuthErrorContext,
 } from "./authErrorMessage";
-import { checkEmailPath, setPendingEmail } from "./pendingEmail";
+import { CHECK_EMAIL_PATH, setPendingEmail } from "./pendingEmail";
 import { resolveRoleRedirect } from "./resolveRoleRedirect";
+import { withNext } from "../utils/withNext";
 
 /** Server Action wrapper so Client Components (e.g. the account menu) can sign out. */
 export async function signOutAction(): Promise<AuthResult<null>> {
   return signOut();
 }
 
-export type ResetFlowActionState = {
-  status: "idle" | "error" | "success";
+type Feedback = {
   message?: string;
   fieldErrors?: Record<string, string[]>;
 };
 
-export type SignInActionState = {
+export type ResetFlowActionState = Feedback & {
+  status: "idle" | "error" | "success";
+};
+
+export type SignUpActionState = Feedback & {
   status: "idle" | "error" | "redirect";
-  message?: string;
-  fieldErrors?: Record<string, string[]>;
+  /** With status "redirect": where the form loads next, as a full page load. */
+  to?: string;
+};
+
+export type SignInActionState = SignUpActionState & {
   /** The account exists but its email isn't confirmed yet; offer a resend. */
   unconfirmed?: boolean;
-  /** With status "redirect": where the form loads next, as a full page load. */
-  to?: string;
 };
 
-export type SignUpActionState = {
-  status: "idle" | "error" | "success" | "redirect";
-  message?: string;
-  fieldErrors?: Record<string, string[]>;
-  /** With status "redirect": where the form loads next, as a full page load. */
-  to?: string;
-};
+function field(formData: FormData, name: string): string {
+  return String(formData.get(name) ?? "");
+}
 
 /**
  * Redirects after signing in or up. An invite link (/auth/invite) is a route
@@ -69,21 +70,12 @@ function redirectAfterAuth(path: string): { status: "redirect"; to: string } {
 function toErrorState(
   error: AuthError,
   context: AuthErrorContext,
-): {
-  status: "error";
-  message?: string;
-  fieldErrors?: Record<string, string[]>;
-} {
+): Feedback & { status: "error" } {
   if (error.type === "validation") {
     return { status: "error", fieldErrors: error.fieldErrors };
   }
 
   return { status: "error", ...authErrorMessage(error, context) };
-}
-
-function isLocalhost(host: string): boolean {
-  const hostname = host.split(":")[0];
-  return hostname === "localhost" || hostname === "127.0.0.1";
 }
 
 /**
@@ -112,19 +104,30 @@ function resolveOrigin(
 
   const protocol =
     headersList.get("x-forwarded-proto") ??
-    (isLocalhost(host) ? "http" : "https");
+    (isLocalHostname(host.split(":")[0]) ? "http" : "https");
 
   const fallbackOrigin = `${protocol}://${host}`;
   return isAllowedOrigin(fallbackOrigin) ? fallbackOrigin : undefined;
+}
+
+/**
+ * Where a confirmation email's link leads: /auth/callback on this site, then
+ * `next`. Left out when the request's origin isn't trusted (see resolveOrigin).
+ */
+async function confirmationRedirect(
+  next: string,
+): Promise<{ emailRedirectTo: string } | undefined> {
+  const origin = resolveOrigin(await headers());
+  return origin
+    ? { emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}` }
+    : undefined;
 }
 
 export async function requestPasswordResetAction(
   _prevState: ResetFlowActionState,
   formData: FormData,
 ): Promise<ResetFlowActionState> {
-  const result = await requestPasswordReset({
-    email: String(formData.get("email") ?? ""),
-  });
+  const result = await requestPasswordReset({ email: field(formData, "email") });
 
   if (!result.ok) {
     return toErrorState(result.error, "resetRequest");
@@ -140,20 +143,10 @@ export async function resendVerificationEmailAction(
   _prevState: ResetFlowActionState,
   formData: FormData,
 ): Promise<ResetFlowActionState> {
-  const headersList = await headers();
-  const origin = resolveOrigin(headersList);
-  const safeNext = getSafeRedirectPath(
-    String(formData.get("next") ?? ""),
-    "/dashboard",
-  );
-
+  const safeNext = getSafeRedirectPath(field(formData, "next"), "/dashboard");
   const result = await resendVerificationEmail(
-    { email: String(formData.get("email") ?? "") },
-    origin
-      ? {
-          emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
-        }
-      : undefined,
+    { email: field(formData, "email") },
+    await confirmationRedirect(safeNext),
   );
 
   if (!result.ok) {
@@ -172,8 +165,8 @@ export async function verifyResetCodeAction(
   formData: FormData,
 ): Promise<ResetFlowActionState> {
   const result = await verifyResetCode({
-    email: String(formData.get("email") ?? ""),
-    code: String(formData.get("code") ?? ""),
+    email: field(formData, "email"),
+    code: field(formData, "code"),
   });
 
   if (!result.ok) {
@@ -190,15 +183,12 @@ export async function updatePasswordAction(
   const { user } = await getSession();
 
   if (!user) {
-    return {
-      status: "error",
-      message: "Your reset session has expired. Start over.",
-    };
+    return { status: "error", message: AUTH_MESSAGES.sessionExpired };
   }
 
   const result = await updatePassword({
-    password: String(formData.get("password") ?? ""),
-    confirmPassword: String(formData.get("confirmPassword") ?? ""),
+    password: field(formData, "password"),
+    confirmPassword: field(formData, "confirmPassword"),
   });
 
   if (!result.ok) {
@@ -213,10 +203,10 @@ export async function signInAction(
   _prevState: SignInActionState,
   formData: FormData,
 ): Promise<SignInActionState> {
-  const email = String(formData.get("email") ?? "");
+  const email = field(formData, "email");
   const result = await signInWithEmail({
     email,
-    password: String(formData.get("password") ?? ""),
+    password: field(formData, "password"),
   });
 
   if (!result.ok) {
@@ -237,39 +227,29 @@ export async function signInAction(
 
   const user = result.data.user;
   const fallback = user ? await resolveRoleRedirect(user) : "/dashboard";
-  const redirectPath = getSafeRedirectPath(
-    String(formData.get("next") ?? ""),
-    fallback,
-  );
-
-  return redirectAfterAuth(redirectPath);
+  return redirectAfterAuth(getSafeRedirectPath(field(formData, "next"), fallback));
 }
 
 export async function signUpAction(
   _prevState: SignUpActionState,
   formData: FormData,
 ): Promise<SignUpActionState> {
-  const headersList = await headers();
-  const origin = resolveOrigin(headersList);
-  const rawNext = String(formData.get("next") ?? "");
+  const rawNext = field(formData, "next");
   const safeNext = getSafeRedirectPath(rawNext, "/dashboard");
-  // Only carried to /check-email when the user was headed somewhere specific.
-  const pendingPath = checkEmailPath(rawNext ? safeNext : undefined);
-
-  const email = String(formData.get("email") ?? "");
+  // Only carried to /check-email when the user was headed somewhere specific,
+  // so a resent confirmation email still leads there. `next` is a path, not
+  // personal data, so unlike the email it can go in the URL.
+  const pendingPath = withNext(CHECK_EMAIL_PATH, rawNext ? safeNext : undefined);
+  const email = field(formData, "email");
 
   const result = await signUpWithEmail(
     {
-      firstName: String(formData.get("firstName") ?? ""),
-      lastName: String(formData.get("lastName") ?? ""),
+      firstName: field(formData, "firstName"),
+      lastName: field(formData, "lastName"),
       email,
-      password: String(formData.get("password") ?? ""),
+      password: field(formData, "password"),
     },
-    origin
-      ? {
-          emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
-        }
-      : undefined,
+    await confirmationRedirect(safeNext),
   );
 
   if (!result.ok) {

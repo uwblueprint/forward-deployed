@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { formatDate, formatFileSize } from "@/lib/format"
 
 /** A resume as the applicant picked it. Null name: only the stored (renamed) file is known. */
-export type ApplicantResume = {
+type ApplicantResume = {
   /** Where staff open it: a route that makes a short-lived signed link. */
   href: string
   file: { name: string; size: number | null } | null
@@ -20,7 +20,7 @@ export type ApplicantSignedWaiver = {
   isImage: boolean
 }
 
-export type ApplicantDocumentsProps = {
+type ApplicantDocumentsProps = {
   /** Null when no resume was submitted; undefined while it loads. */
   resume: ApplicantResume | null | undefined
   /** Newest first; undefined while they load. */

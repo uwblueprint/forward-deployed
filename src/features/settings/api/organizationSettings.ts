@@ -1,13 +1,12 @@
-import { z } from "zod"
-
 import type { Json } from "@/lib/supabase/database.types"
 import { publicFileUrl } from "@/lib/storage"
+import { optionStrings } from "@/lib/customFieldAnswers"
+import { validationFailure } from "@/lib/server-errors"
 
 import { organizationSettingsSchema, type OrganizationSettings } from "../schemas/settingsSchema"
 import {
   fromDatabaseError,
   getAdminContext,
-  textList,
   toCustomQuestion,
   type CustomQuestion,
   type SettingsResult,
@@ -74,8 +73,8 @@ export async function getSettings(): Promise<SettingsResult<SettingsPageData>> {
       organization: {
         name: organization.name,
         defaultRejectionMessage: organization.default_rejection_message,
-        eventCategories: textList(settings.event_categories),
-        skills: textList(settings.skills),
+        eventCategories: optionStrings(settings.event_categories),
+        skills: optionStrings(settings.skills),
         contactEmail: organization.contact_email,
         estimatedReviewTime: organization.estimated_review_time,
         onboardingTagline: organization.onboarding_tagline,
@@ -99,9 +98,7 @@ export async function getSettings(): Promise<SettingsResult<SettingsPageData>> {
  */
 export async function updateOrganizationSettings(input: unknown): Promise<SettingsResult<OrganizationSettings>> {
   const parsed = organizationSettingsSchema.safeParse(input)
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const context = await getAdminContext()
   if (!context.ok) return context

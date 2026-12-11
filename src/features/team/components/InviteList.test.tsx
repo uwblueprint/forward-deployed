@@ -32,6 +32,13 @@ describe("InviteList", () => {
     expect(screen.getByText("Manager")).toBeInTheDocument()
   })
 
+  it("dates each invite on Toronto's calendar", () => {
+    render(<InviteList invites={invites} />)
+
+    // Midnight UTC on Jan 1 is still Dec 31 in Toronto.
+    expect(screen.getByText("Dec 31, 2025")).toBeInTheDocument()
+  })
+
   it("requires confirmation before revoking, and only calls the action on confirm", async () => {
     const user = userEvent.setup()
     revokeInvitationAction.mockResolvedValue({ ok: true })

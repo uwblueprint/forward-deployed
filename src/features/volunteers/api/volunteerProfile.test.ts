@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }))
 
-import { updateMyOnboardingDetails, updateMyVolunteerProfile, updateVolunteerProfile } from "./volunteerProfile"
+import { updateMyOnboardingDetails, updateVolunteerProfile } from "./volunteerProfile"
 
 const user = { id: "user-1", email: "person@example.com" }
 const volunteerId = "30000000-0000-4000-8000-0000000000a1"
@@ -144,42 +144,6 @@ describe("updateVolunteerProfile", () => {
     const result = await updateVolunteerProfile(volunteerId, validPayload)
 
     expect(result).toEqual({ ok: false, error: { type: "backend", message: "Something went wrong. Please try again." } })
-  })
-})
-
-describe("updateMyVolunteerProfile", () => {
-  it("returns unauthenticated when there is no session", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } })
-
-    await expect(updateMyVolunteerProfile(validPayload)).resolves.toEqual({
-      ok: false,
-      error: { type: "unauthenticated" },
-    })
-  })
-
-  it("returns no-profile when the caller has no volunteer profile yet", async () => {
-    mockGetUser.mockResolvedValue({ data: { user } })
-    mockVolunteerMaybeSingle.mockResolvedValue({ data: null, error: null })
-
-    await expect(updateMyVolunteerProfile(validPayload)).resolves.toEqual({
-      ok: false,
-      error: { type: "no-profile" },
-    })
-    expect(mockRpc).not.toHaveBeenCalled()
-  })
-
-  it("resolves the caller's own volunteer_id and saves their profile with it", async () => {
-    mockGetUser.mockResolvedValue({ data: { user } })
-    mockVolunteerMaybeSingle.mockResolvedValue({ data: { id: volunteerId }, error: null })
-    mockRpc.mockResolvedValue({ data: volunteerId, error: null })
-
-    const result = await updateMyVolunteerProfile({ ...validPayload, phone: "555-000-0000" })
-
-    expect(result).toEqual({ ok: true, data: { id: volunteerId } })
-    expect(mockRpc).toHaveBeenCalledWith(
-      "update_volunteer_profile",
-      expect.objectContaining({ target_volunteer_id: volunteerId, new_phone: "555-000-0000" })
-    )
   })
 })
 

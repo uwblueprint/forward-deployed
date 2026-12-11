@@ -8,7 +8,7 @@ import { deriveEventState } from "./eventState"
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** How far back Discover shows events that are over, when no date range is chosen. */
-export const RECENT_PAST_DAYS = 30
+const RECENT_PAST_DAYS = 30
 
 /** True once an event is over for a volunteer: completed by staff, or published and already ended. */
 export function isEventOver(event: Event, now: number): boolean {
@@ -52,14 +52,4 @@ export function calendarEvents(events: Event[], now: number, registeredEventIds:
 /** The event's cover image (public bucket event-covers), or null for the placeholder tile. */
 export function eventCoverUrl(event: Pick<Event, "cover_image_path">): string | null {
   return publicFileUrl("event-covers", event.cover_image_path)
-}
-
-/**
- * True when signing up is still possible for a volunteer: registration is
- * open, or the event is full but keeps a waitlist (the sign-up then waits for
- * staff; the database decides, see route_registration).
- */
-export function canSignUp(event: Event, now: number): boolean {
-  const { registration } = deriveEventState(event, now)
-  return registration === "open" || (registration === "full" && event.waitlist_enabled)
 }

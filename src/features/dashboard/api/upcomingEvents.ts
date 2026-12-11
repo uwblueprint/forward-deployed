@@ -1,7 +1,6 @@
-import { getUserRole } from "@/features/auth"
 import type { Event } from "@/lib/adapters/types"
 import { backendError } from "@/lib/server-errors"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { staffSession } from "@/lib/staff-session"
 
 import type { DashboardCountsResult } from "./dashboardCounts"
 
@@ -20,14 +19,11 @@ export interface DashboardUpcomingEvents {
 export const DASHBOARD_UPCOMING_EVENTS_PAGE_SIZE = 5
 
 /**
- * Plain server-side function - not a Server Action, same reasoning as
- * dashboardCounts.ts. Staff-only (admin and manager); RLS scopes every
- * table to the caller's organization, same as the rest of the query layer.
+ * Plain server-side function, staff-only, like dashboardCounts.ts.
  *
- * `page` must already be a validated positive integer - the caller (the
- * dashboard page) owns parsing/falling back the URL search param. A page
- * past the last one returns an empty `events` array with `totalCount`
- * still reflecting the real total.
+ * `page` must already be a validated positive integer (the dashboard page
+ * parses the URL's). A page past the last one returns no `events`, with
+ * `totalCount` still the real total.
  */
 export async function getDashboardUpcomingEvents({
   page,
@@ -36,14 +32,9 @@ export async function getDashboardUpcomingEvents({
   page: number
   pageSize?: number
 }): Promise<DashboardCountsResult<DashboardUpcomingEvents>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (role !== "admin" && role !== "manager") return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   const nowIso = new Date().toISOString()
   const offset = (page - 1) * pageSize

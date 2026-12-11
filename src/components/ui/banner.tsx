@@ -62,4 +62,3 @@ function Banner({
 }
 
 export { Banner }
-export type { BannerProps }

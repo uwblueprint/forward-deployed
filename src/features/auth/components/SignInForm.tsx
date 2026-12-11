@@ -1,22 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowRightIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/common/forms";
 import { fieldError } from "../api/fieldError";
 import { signInAction, type SignInActionState } from "../api/actions";
-import { INVALID_EMAIL_MESSAGE, looksLikeEmail } from "../utils/looksLikeEmail";
-import { EmailStepField } from "./EmailStepField";
-import { GoogleAuthButton } from "./GoogleAuthButton";
+import { useAuthFormAction } from "../hooks/useAuthFormAction";
+import { withNext } from "../utils/withNext";
 import {
-  AuthDivider,
-  AuthLinks,
+  AuthFormLinks,
   AuthScreen,
+  ContinueButton,
   authInvalidFieldClassName,
   authLinkClassName,
 } from "./AuthShell";
+import { EmailFirstStep } from "./EmailFirstStep";
 
 const initialState: SignInActionState = { status: "idle" };
 
@@ -32,80 +30,29 @@ export function SignInForm({ next }: { next?: string }) {
   // The address the last attempt used: the resend link is only for that one.
   const [submittedEmail, setSubmittedEmail] = useState("");
   const [step, setStep] = useState<"email" | "password">("email");
-  // Step 1 never reaches the server, so the address is checked here before moving on.
-  const [emailStepError, setEmailStepError] = useState<string>();
-  const [state, formAction, actionPending] = useActionState(
+  const [state, formAction, pending] = useAuthFormAction(
     signInAction,
     initialState,
   );
-  // An invite link comes back to be loaded in full (see redirectAfterAuth);
-  // the button stays busy until the browser leaves.
-  const redirectTo = state.status === "redirect" ? state.to : undefined;
-  const pending = actionPending || Boolean(redirectTo);
-  useEffect(() => {
-    if (redirectTo) window.location.assign(redirectTo);
-  }, [redirectTo]);
-
-  const emailError = fieldError(state.fieldErrors, "email");
-  const passwordError = fieldError(state.fieldErrors, "password");
 
   const links = (
-    <AuthLinks>
-      <p className="text-muted-foreground">
-        Don’t have an account?{" "}
-        <Link
-          href={
-            next ? `/register?next=${encodeURIComponent(next)}` : "/register"
-          }
-          className={authLinkClassName}
-        >
-          Register
-        </Link>
-      </p>
-      <Link href="/forgot-password" className={authLinkClassName}>
-        Forgot Password
-      </Link>
-    </AuthLinks>
+    <AuthFormLinks
+      prompt="Don’t have an account?"
+      label="Register"
+      href={withNext("/register", next)}
+    />
   );
 
   if (step === "email") {
     return (
-      <AuthScreen title="Welcome Back!">
-        <div className="flex flex-col gap-4">
-          <GoogleAuthButton next={next} />
-          <AuthDivider />
-          <form
-            noValidate
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!looksLikeEmail(email)) {
-                setEmailStepError(INVALID_EMAIL_MESSAGE);
-                return;
-              }
-              setStep("password");
-            }}
-          >
-            <EmailStepField
-              autoComplete="email"
-              placeholder="Enter email address"
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setEmailStepError(undefined);
-              }}
-              error={emailStepError}
-            />
-            <div className="flex flex-col gap-2">
-              <Button type="submit" size="lg" className="w-full">
-                Continue
-                <ArrowRightIcon />
-              </Button>
-              {links}
-            </div>
-          </form>
-        </div>
-      </AuthScreen>
+      <EmailFirstStep
+        title="Welcome Back!"
+        next={next}
+        email={email}
+        onEmailChange={setEmail}
+        onContinue={() => setStep("password")}
+        links={links}
+      />
     );
   }
 
@@ -129,7 +76,7 @@ export function SignInForm({ next }: { next?: string }) {
           requiredMark
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          error={emailError}
+          error={fieldError(state.fieldErrors, "email")}
           className={authInvalidFieldClassName}
         />
         <FormField
@@ -140,7 +87,7 @@ export function SignInForm({ next }: { next?: string }) {
           placeholder="Password"
           requiredMark
           autoFocus
-          error={passwordError}
+          error={fieldError(state.fieldErrors, "password")}
           className={authInvalidFieldClassName}
         />
         <div className="flex flex-col gap-2">
@@ -151,11 +98,7 @@ export function SignInForm({ next }: { next?: string }) {
                 <>
                   {" "}
                   <Link
-                    href={
-                      next
-                        ? `/check-email?next=${encodeURIComponent(next)}`
-                        : "/check-email"
-                    }
+                    href={withNext("/check-email", next)}
                     className={authLinkClassName}
                   >
                     Resend confirmation email
@@ -164,15 +107,7 @@ export function SignInForm({ next }: { next?: string }) {
               )}
             </p>
           )}
-          <Button
-            type="submit"
-            size="lg"
-            disabled={pending}
-            className="w-full"
-          >
-            {pending ? "Signing in..." : "Continue"}
-            {!pending && <ArrowRightIcon />}
-          </Button>
+          <ContinueButton pending={pending} pendingLabel="Signing in..." />
           {links}
         </div>
       </form>

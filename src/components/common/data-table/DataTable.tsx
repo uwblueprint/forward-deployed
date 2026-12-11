@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/table"
 
 // Module scope so the feature set (and row models) stay stable across renders.
-export const dataTableFeatures = tableFeatures({
+const dataTableFeatures = tableFeatures({
   // Provides `columnVisibility` state, `row.getVisibleCells()` and `table.getVisibleLeafColumns()`.
   columnVisibilityFeature,
   // The filtered row model is owned by column filtering; global search runs through it.
@@ -57,7 +57,7 @@ export const dataTableFeatures = tableFeatures({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DataTableColumnDef<TData extends RowData> = ColumnDef<typeof dataTableFeatures, TData, any>
 
-export type DataTableRowSelection<TData extends RowData> = {
+type DataTableRowSelection<TData extends RowData> = {
   // A stable id (not the row index), so the selection survives sorting, paging and new data.
   getRowId: (row: TData) => string
   // Names the row for its checkbox: "Select <label>".
@@ -110,6 +110,9 @@ type DataTableProps<TData extends RowData> = {
   pageSizeOptions?: number[]
   apiRef?: React.Ref<DataTableApi<TData>>
 }
+
+/** The "Rows per page" choices the staff lists offer. */
+export const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
 // Figma "Data table / Row" selection cell: 48px wide, checkbox centred.
 const SELECT_CELL = "w-12 px-0"
@@ -246,6 +249,7 @@ export function DataTable<TData extends RowData>({
                     headerGroup.headers.map((header) => {
                       const sorted = header.column.getIsSorted()
                       const label = header.isPlaceholder ? null : <table.FlexRender header={header} />
+                      const SortIcon = sorted === "asc" ? ArrowUpIcon : sorted === "desc" ? ArrowDownIcon : ArrowUpDownIcon
 
                       return (
                         <TableHead
@@ -262,13 +266,7 @@ export function DataTable<TData extends RowData>({
                               className="-mx-1 inline-flex items-center gap-2 rounded-lg px-1 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                             >
                               {label}
-                              {sorted === "asc" ? (
-                                <ArrowUpIcon aria-hidden="true" className="size-4" />
-                              ) : sorted === "desc" ? (
-                                <ArrowDownIcon aria-hidden="true" className="size-4" />
-                              ) : (
-                                <ArrowUpDownIcon aria-hidden="true" className="size-4" />
-                              )}
+                              <SortIcon aria-hidden="true" className="size-4" />
                             </button>
                           ) : (
                             label
@@ -295,8 +293,6 @@ export function DataTable<TData extends RowData>({
               ))
             ) : rows.length === 0 ? (
               <TableRow>
-                {/* Fixed text for now; an `emptyMessage` prop could let each page say e.g.
-                    "No volunteers yet." once a page needs it. */}
                 <TableCell colSpan={colSpan} className="h-36 text-center font-medium">
                   No records found
                 </TableCell>

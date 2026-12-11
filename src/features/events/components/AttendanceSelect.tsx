@@ -1,8 +1,6 @@
 "use client"
 
-import { useRouter } from "next/navigation"
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react"
-import { useState, useTransition } from "react"
 
 import { StatusChip } from "@/components/common/data-display"
 import {
@@ -15,9 +13,10 @@ import {
 
 import { setAttendanceAction } from "../api/actions"
 import type { AttendanceStatus } from "../api/eventRegistrations"
+import { useSavedChoice } from "../hooks/useSavedChoice"
 import { attendanceErrorMessage } from "./eventErrorMessages"
 
-export const ATTENDANCE_OPTIONS = {
+const ATTENDANCE_OPTIONS = {
   attended: { label: "Attended", tone: "success", icon: CheckIcon },
   no_show: { label: "No Show", tone: "danger", icon: XIcon },
 } as const
@@ -29,7 +28,7 @@ function isAttendance(value: string | null): value is AttendanceStatus {
 }
 
 /** Figma `Event-status-chip`: "Attended" (check), "No Show" (x), or grey "Select" while unset. */
-export function AttendanceChip({ status }: { status: AttendanceStatus | null }) {
+function AttendanceChip({ status }: { status: AttendanceStatus | null }) {
   if (!status) return <StatusChip tone="neutral">Select</StatusChip>
   const { label, tone, icon } = ATTENDANCE_OPTIONS[status]
   return (
@@ -39,7 +38,7 @@ export function AttendanceChip({ status }: { status: AttendanceStatus | null }) 
   )
 }
 
-export type AttendanceSelectProps = {
+type AttendanceSelectProps = {
   registrationId: string
   /** Names the control: "Attendance for Morgan Chen". */
   volunteerName: string
@@ -55,32 +54,10 @@ export type AttendanceSelectProps = {
  * not cleared (the database refuses), so "Select" is never offered as a choice.
  */
 export function AttendanceSelect({ registrationId, volunteerName, attendance, disabled, onError }: AttendanceSelectProps) {
-  const router = useRouter()
-  const [saving, startSaving] = useTransition()
-  const current = isAttendance(attendance) ? attendance : null
-
-  // Shows the choice at once; follows the server again once the refreshed row arrives.
-  const [shown, setShown] = useState(current)
-  const [synced, setSynced] = useState(current)
-  if (current !== synced) {
-    setSynced(current)
-    setShown(current)
-  }
-
-  function record(next: AttendanceStatus) {
-    if (next === shown) return
-    onError(null)
-    setShown(next)
-    startSaving(async () => {
-      const result = await setAttendanceAction(registrationId, next)
-      if (!result.ok) {
-        setShown(current)
-        onError(attendanceErrorMessage(result.error))
-      }
-      // Also after a failure: the row may have changed under us.
-      router.refresh()
-    })
-  }
+  const { shown, saving, choose } = useSavedChoice(isAttendance(attendance) ? attendance : null, onError, async (next) => {
+    const result = await setAttendanceAction(registrationId, next)
+    return result.ok ? null : attendanceErrorMessage(result.error)
+  })
 
   return (
     <DropdownMenu>
@@ -93,7 +70,7 @@ export function AttendanceSelect({ registrationId, volunteerName, attendance, di
         <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-44">
-        <DropdownMenuRadioGroup value={shown ?? ""} onValueChange={(value: string) => isAttendance(value) && record(value)}>
+        <DropdownMenuRadioGroup value={shown ?? ""} onValueChange={(value: string) => isAttendance(value) && choose(value)}>
           {CHOICES.map((choice) => (
             <DropdownMenuRadioItem key={choice} value={choice} closeOnClick aria-label={ATTENDANCE_OPTIONS[choice].label}>
               <AttendanceChip status={choice} />

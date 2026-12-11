@@ -66,7 +66,7 @@ function EventTiles({ events, now }: { events: Event[]; now: number }) {
   )
 }
 
-export type StaffEventBrowserProps = {
+type StaffEventBrowserProps = {
   events: Event[]
   /** The time the page was rendered, so the server and the browser agree on which events are past. */
   now: number

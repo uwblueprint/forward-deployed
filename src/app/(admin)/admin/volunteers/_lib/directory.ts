@@ -1,13 +1,14 @@
-import { getUserRole, requireRole } from "@/features/auth"
+import { requireRole } from "@/features/auth"
 import {
   getVolunteersLastActive,
   listVolunteerAnswers,
   type LastActiveByVolunteer,
   type VolunteerAnswers,
 } from "@/features/volunteers"
+import { getUserRole } from "@/lib/user-role"
 import { volunteerRepo, type VolunteerWithUser } from "@/lib/adapters"
 
-export type DirectoryData =
+type DirectoryData =
   | {
       ok: true
       volunteers: VolunteerWithUser[]

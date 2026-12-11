@@ -5,40 +5,32 @@ import { useId, useRef, useState, useTransition } from "react"
 import { UploadIcon } from "lucide-react"
 
 import { DocumentLink } from "@/components/common/data-display"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
-import { createBrowserSupabaseClient } from "@/lib/supabase/client"
+import { uploadToSlot } from "@/lib/browser-upload"
 
 import {
   prepareOrganizationFileUploadAction,
   removeOrganizationFileAction,
   saveOrganizationFileAction,
 } from "../api/actions"
-import type { OrganizationFileKind } from "../api/organizationFiles"
-import { errorMessage } from "./formHelpers"
+import type { SettingsError } from "../api/adminContext"
+import {
+  ORGANIZATION_FILE_RULES,
+  organizationFileProblem,
+  type OrganizationFileKind,
+} from "../schemas/organizationFileRules"
+import { errorMessage, fieldErrorsOf } from "./formHelpers"
 
-const MAX_BYTES = 5 * 1024 * 1024
+const NOUN = { "onboarding-image": "image", waiver: "waiver" } as const
 
-const KINDS = {
-  "onboarding-image": {
-    bucket: "org-assets",
-    accept: "image/jpeg,image/png,image/webp",
-    types: ["image/jpeg", "image/png", "image/webp"],
-    typeMessage: "Choose a JPG, PNG or WebP image",
-    sizeMessage: "Choose an image of 5 MB or less",
-    noun: "image",
-  },
-  waiver: {
-    bucket: "waivers",
-    accept: "application/pdf",
-    types: ["application/pdf"],
-    typeMessage: "Choose a PDF",
-    sizeMessage: "Choose a PDF of 5 MB or less",
-    noun: "waiver",
-  },
-} as const
+/** A refused upload says what's wrong with the file when that's the reason. */
+function uploadErrorMessage(error: SettingsError): string {
+  return fieldErrorsOf(error).file?.[0] ?? errorMessage(error)
+}
 
-export type OrganizationFileFieldProps = {
+type OrganizationFileFieldProps = {
   kind: OrganizationFileKind
   /** The field's name, e.g. "Onboarding image". */
   label: string
@@ -62,26 +54,23 @@ export function OrganizationFileField({ kind, label, description, imageUrl = nul
   const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
-  const rules = KINDS[kind]
+  const rules = ORGANIZATION_FILE_RULES[kind]
+  const noun = NOUN[kind]
   const hasFile = kind === "onboarding-image" ? Boolean(imageUrl) : Boolean(fileHref)
 
   function upload(file: File) {
-    if (!(rules.types as readonly string[]).includes(file.type)) return setError(rules.typeMessage)
-    if (file.size === 0) return setError("That file is empty")
-    if (file.size > MAX_BYTES) return setError(rules.sizeMessage)
+    const problem = organizationFileProblem(kind, file.type, file.size)
+    if (problem) return setError(problem)
 
     setError(null)
     startTransition(async () => {
       const slot = await prepareOrganizationFileUploadAction({ kind, contentType: file.type, size: file.size })
-      if (!slot.ok) return setError(slot.error.type === "validation" ? (slot.error.fieldErrors.file?.[0] ?? errorMessage(slot.error)) : errorMessage(slot.error))
+      if (!slot.ok) return setError(uploadErrorMessage(slot.error))
 
-      const { error: uploadError } = await createBrowserSupabaseClient()
-        .storage.from(rules.bucket)
-        .uploadToSignedUrl(slot.data.path, slot.data.token, file, { contentType: file.type })
-      if (uploadError) return setError(`Couldn't upload the ${rules.noun}. Try again.`)
+      if (!(await uploadToSlot(rules.bucket, slot.data, file))) return setError(`Couldn't upload the ${noun}. Try again.`)
 
       const saved = await saveOrganizationFileAction(kind, slot.data.path)
-      if (!saved.ok) return setError(saved.error.type === "validation" ? (saved.error.fieldErrors.file?.[0] ?? errorMessage(saved.error)) : errorMessage(saved.error))
+      if (!saved.ok) return setError(uploadErrorMessage(saved.error))
 
       toast.success(`${label} saved`)
       startTransition(() => router.refresh())
@@ -121,11 +110,11 @@ export function OrganizationFileField({ kind, label, description, imageUrl = nul
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" disabled={pending} onClick={() => inputRef.current?.click()}>
           <UploadIcon aria-hidden />
-          {pending ? "Saving…" : hasFile ? `Replace ${rules.noun}` : `Upload ${rules.noun}`}
+          {pending ? "Saving…" : hasFile ? `Replace ${noun}` : `Upload ${noun}`}
         </Button>
         {hasFile && (
           <Button type="button" variant="ghost" disabled={pending} onClick={remove}>
-            Remove {rules.noun}
+            Remove {noun}
           </Button>
         )}
       </div>
@@ -133,7 +122,7 @@ export function OrganizationFileField({ kind, label, description, imageUrl = nul
       <input
         ref={inputRef}
         type="file"
-        accept={rules.accept}
+        accept={rules.types.join(",")}
         className="sr-only"
         tabIndex={-1}
         aria-label={`${label} file`}
@@ -144,11 +133,7 @@ export function OrganizationFileField({ kind, label, description, imageUrl = nul
         }}
       />
 
-      {error && (
-        <p role="alert" className="text-body-sm text-danger">
-          {error}
-        </p>
-      )}
+      <ErrorMessage message={error} />
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { Suspense } from "react"
 import { CalendarDaysIcon, LayoutGridIcon } from "lucide-react"
 
 import { EmptyState, ErrorState } from "@/components/common/states"
+import { addMonths, monthOf } from "@/lib/calendar"
 import { cn } from "@/lib/utils"
 import {
   CalendarMonthNav,
@@ -13,7 +14,6 @@ import {
   EventListLoading,
   EventsTabs,
   RegisteredEvents,
-  addMonths,
   calendarEvents,
   discoverEvents,
   eventsPageHref,
@@ -25,7 +25,6 @@ import {
   hasEventFilters,
   isEventOver,
   monthBounds,
-  monthOf,
   parseEventFilters,
   parseEventsPageState,
   toOpportunityFilters,

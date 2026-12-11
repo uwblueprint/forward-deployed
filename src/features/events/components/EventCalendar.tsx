@@ -3,9 +3,10 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
 import type { Event } from "@/lib/adapters/types"
+import { formatMonth, monthOf, monthWeeks } from "@/lib/calendar"
 import { cn } from "@/lib/utils"
 
-import { eventsByDay, formatMonth, monthOf, monthWeeks, zonedDay } from "../utils/calendar"
+import { eventsByDay, zonedDay } from "../utils/calendar"
 import { CalendarDayMore } from "./CalendarDayMore"
 import { CalendarEventTile } from "./CalendarEventTile"
 

@@ -1,10 +1,10 @@
+import type { SupabaseClient } from "@supabase/supabase-js"
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
-import { backendError } from "@/lib/server-errors"
-import { getSession } from "@/lib/supabase/session"
+import { backendError, type BackendError } from "@/lib/server-errors"
+import { staffSession } from "@/lib/staff-session"
+import type { Database } from "@/lib/supabase/database.types"
 
 export type EventFileLinkError =
   | { type: "unauthenticated" }
@@ -18,30 +18,41 @@ export type EventFileLinkResult<T> = Result<T, EventFileLinkError>
 /** Long enough to follow the redirect, short enough that a copied link is soon useless. */
 const FILE_LINK_SECONDS = 60
 
-async function staffSession() {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
-  return { ok: true as const, supabase }
-}
-
-type Supabase = Extract<Awaited<ReturnType<typeof staffSession>>, { ok: true }>["supabase"]
-
-// Storage refuses a file the caller may not read (its policies mirror the tables'), and a
-// missing file has no link either: both read as not found.
-async function signedLink(
-  supabase: Supabase,
+/**
+ * A short-lived link to a stored file; `download` makes it a download, under
+ * that name when it is one. Storage refuses a file the caller may not read
+ * (its policies mirror the tables'), and a missing file has no link either:
+ * both read as not found.
+ */
+export async function signedLink(
+  supabase: SupabaseClient<Database>,
   bucket: "event-documents" | "waivers" | "registration-files",
   path: string,
-  download?: boolean
-): Promise<EventFileLinkResult<string>> {
+  download?: true | string
+): Promise<Result<string, { type: "not-found" }>> {
   const { data } = await supabase.storage
     .from(bucket)
-    .createSignedUrl(path, FILE_LINK_SECONDS, download ? { download: true } : undefined)
+    .createSignedUrl(path, FILE_LINK_SECONDS, download ? { download } : undefined)
   if (!data?.signedUrl) return { ok: false, error: { type: "not-found" } }
   return { ok: true, data: data.signedUrl }
+}
+
+/** One of an event's attached documents. RLS on event_documents decides who reads the row. */
+export async function eventDocumentLink(
+  supabase: SupabaseClient<Database>,
+  eventId: string,
+  documentId: string,
+  context: string
+): Promise<Result<string, { type: "not-found" } | BackendError>> {
+  const { data, error } = await supabase
+    .from("event_documents")
+    .select("storage_path")
+    .eq("id", documentId)
+    .eq("event_id", eventId)
+    .maybeSingle()
+  if (error) return { ok: false, error: backendError(context, error) }
+  if (!data) return { ok: false, error: { type: "not-found" } }
+  return signedLink(supabase, "event-documents", data.storage_path)
 }
 
 /**
@@ -61,16 +72,7 @@ export async function getEventDocumentUrl(eventId: string, documentId: string): 
   if (!z.guid().safeParse(eventId).success || !z.guid().safeParse(documentId).success) {
     return { ok: false, error: { type: "not-found" } }
   }
-
-  const { data, error } = await supabase
-    .from("event_documents")
-    .select("storage_path")
-    .eq("id", documentId)
-    .eq("event_id", eventId)
-    .maybeSingle()
-  if (error) return { ok: false, error: backendError("events/eventFiles", error) }
-  if (!data) return { ok: false, error: { type: "not-found" } }
-  return signedLink(supabase, "event-documents", data.storage_path)
+  return eventDocumentLink(supabase, eventId, documentId, "events/eventFiles")
 }
 
 /** The blank waiver for this event (private bucket waivers). */

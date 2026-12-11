@@ -20,6 +20,9 @@ export const REGISTRATION_FILE_MAX_BYTES = 5 * 1024 * 1024
 /** What the file picker offers. */
 export const REGISTRATION_FILE_ACCEPT = Object.keys(REGISTRATION_FILE_TYPES).join(",")
 
+/** Where a sign-up's files go: answers to file questions, and the signed waiver. */
+export const REGISTRATION_UPLOAD_BUCKETS = { answer: "registration-files", waiver: "signed-waivers" } as const
+
 export function isRegistrationFileType(type: string): type is RegistrationFileType {
   return Object.hasOwn(REGISTRATION_FILE_TYPES, type)
 }

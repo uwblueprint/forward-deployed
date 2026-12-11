@@ -4,8 +4,6 @@ import {
   formatCompactTimeRange,
   formatEventDate,
   formatEventDateTime,
-  formatEventHours,
-  formatFileSize,
   formatHours,
   formatLongDate,
 } from "./formatStaffEvent"
@@ -55,26 +53,10 @@ describe("formatEventDateTime", () => {
   })
 })
 
-describe("formatEventHours", () => {
-  it("gives the event's length in hours, to two places at most", () => {
-    expect(formatEventHours({ starts_at: "2026-11-21T15:00:00Z", ends_at: "2026-11-21T17:00:00Z" })).toBe("2")
-    expect(formatEventHours({ starts_at: "2026-11-21T15:00:00Z", ends_at: "2026-11-21T16:30:00Z" })).toBe("1.5")
-    expect(formatEventHours({ starts_at: "2026-11-21T15:00:00Z", ends_at: "2026-11-21T16:20:00Z" })).toBe("1.33")
-  })
-})
-
 describe("formatHours", () => {
   it("rounds to two places and drops trailing zeros", () => {
     expect(formatHours(2)).toBe("2")
     expect(formatHours(1.25)).toBe("1.25")
     expect(formatHours(4 / 3)).toBe("1.33")
-  })
-})
-
-describe("formatFileSize", () => {
-  it("reads in MB, or KB for small files", () => {
-    expect(formatFileSize(2.4 * 1024 * 1024)).toBe("2.4 MB")
-    expect(formatFileSize(20 * 1024)).toBe("20 KB")
-    expect(formatFileSize(10)).toBe("1 KB")
   })
 })

@@ -1,13 +1,12 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import { validateCustomFieldAnswers, type CustomField } from "@/lib/customFieldAnswers"
 import { fullName } from "@/lib/format"
 import { CHECK_VIOLATION, RLS_VIOLATION, UNIQUE_VIOLATION } from "@/lib/pg-errors"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
-import { backendError } from "@/lib/server-errors"
-import { getSession } from "@/lib/supabase/session"
+import { backendError, validationFailure } from "@/lib/server-errors"
+import { staffSession } from "@/lib/staff-session"
+import { allRows } from "@/lib/supabase/all-rows"
 
 import type { EventStatus } from "../utils/eventState"
 
@@ -56,9 +55,6 @@ export type AddVolunteerOptions = {
   roles: RoleOption[]
 }
 
-// The API returns at most this many rows per request (max_rows in supabase/config.toml).
-const PAGE_SIZE = 1000
-
 // - 22023 invalid_parameter_value: the database's answer check refused an
 //   answer (only if the questions changed after validateCustomFieldAnswers ran).
 const INVALID_ANSWERS = "22023"
@@ -74,15 +70,6 @@ function mapWriteError(error: { code?: string; message: string }): AddVolunteerE
   if (error.code === RLS_VIOLATION) return { type: "forbidden" }
   if (error.code === INVALID_ANSWERS) return { type: "validation", fieldErrors: { answers: [error.message] } }
   return backendError("events/staffRegistrations", error)
-}
-
-async function staffSession() {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
-  return { ok: true as const, supabase }
 }
 
 type Supabase = Extract<Awaited<ReturnType<typeof staffSession>>, { ok: true }>["supabase"]
@@ -103,7 +90,7 @@ async function registrationQuestionsFor(supabase: Supabase, eventId: string) {
 }
 
 /** The first required question only the volunteer can answer (a file upload), if any. */
-export function requiredFileQuestion(questions: Pick<CustomField, "field_type" | "required" | "field_name">[]) {
+function requiredFileQuestion(questions: Pick<CustomField, "field_type" | "required" | "field_name">[]) {
   return questions.find((question) => question.field_type === "file" && question.required) ?? null
 }
 
@@ -149,21 +136,21 @@ export async function getVolunteersToAdd(eventId: string): Promise<AddVolunteerR
   const failed = registered.error ?? (questions.ok ? null : questions.error) ?? roles.error
   if (failed || !questions.ok) return { ok: false, error: backendError("events/staffRegistrations", failed) }
 
-  // Read every page: stopping at the first would quietly leave people out of the picker.
-  const volunteers: VolunteerOption[] = []
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data: rows, error } = await supabase
+  // Every page: stopping at the first would quietly leave people out of the picker.
+  const { data: rows, error } = await allRows((from, to) =>
+    supabase
       .from("volunteers")
       .select("id, user:users(first_name, last_name, email)")
       .eq("status", "approved")
       .order("id")
-      .range(from, from + PAGE_SIZE - 1)
-    if (error) return { ok: false, error: backendError("events/staffRegistrations", error) }
-    for (const row of rows) {
-      volunteers.push({ id: row.id, name: fullName(row.user) || row.user?.email || "Unnamed volunteer", email: row.user?.email ?? null })
-    }
-    if (rows.length < PAGE_SIZE) break
-  }
+      .range(from, to)
+  )
+  if (error) return { ok: false, error: backendError("events/staffRegistrations", error) }
+  const volunteers: VolunteerOption[] = rows.map((row) => ({
+    id: row.id,
+    name: fullName(row.user) || row.user?.email || "Unnamed volunteer",
+    email: row.user?.email ?? null,
+  }))
 
   const taken = new Set((registered.data ?? []).map((row) => row.volunteer_id))
   return {
@@ -202,9 +189,7 @@ export async function addVolunteerToEvent(
   roleId: string | null = null
 ): Promise<AddVolunteerResult<{ id: string }>> {
   const parsed = addSchema.safeParse({ eventId, volunteerId, roleId })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const session = await staffSession()
   if (!session.ok) return session

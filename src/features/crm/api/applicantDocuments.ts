@@ -1,12 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { Database } from "@/lib/supabase/database.types"
-import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
+import { staffSession } from "@/lib/staff-session"
 
 /** A resume as the applicant picked it: its own name and size (the stored file is renamed). */
 export interface ResumeFile {
@@ -84,9 +82,9 @@ export async function getSignedWaiverUrl(
   volunteerId: string,
   waiverId: string
 ): Promise<Result<string, ApplicantDocumentsError>> {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-  if (!isStaffRole(await getUserRole(user))) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   if (!z.guid().safeParse(volunteerId).success || !z.guid().safeParse(waiverId).success) {
     return { ok: false, error: { type: "not-found" } }

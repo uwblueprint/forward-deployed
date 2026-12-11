@@ -2,6 +2,7 @@
 
 import { useId, useState, useTransition, type FormEvent } from "react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -98,11 +99,7 @@ export function InviteForm() {
         </Button>
       </div>
 
-      {status?.kind === "error" && (
-        <p role="alert" className="text-body-sm text-danger">
-          {status.message}
-        </p>
-      )}
+      {status?.kind === "error" && <ErrorMessage message={status.message} />}
       {status?.kind === "success" && <CopyableLink link={status.link} label="Invite link" />}
     </form>
   )

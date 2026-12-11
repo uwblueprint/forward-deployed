@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { ChevronRightIcon, RepeatIcon, SaveIcon } from "lucide-react"
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -41,7 +42,7 @@ import {
 import { EventWaiverField } from "./EventWaiverField"
 import { NO_REPEAT, RepeatEnds, repeatDraftError, repeatInput, RepeatSelect, type RepeatDraft } from "./RepeatFields"
 
-export type EventFormProps = {
+type EventFormProps = {
   /** The event being edited; leave out to create one. */
   event?: Event
   /** The organization's categories, offered as suggestions. */
@@ -282,7 +283,7 @@ function TextField({
  * saved and then published in one go; a repeating one becomes a series with
  * one event per date. If the publish step is refused, the draft stays saved
  * and the form says why and offers to try again. Times are entered on the
- * organization's clock (EVENT_TIME_ZONE), whatever zone the browser is in. Files upload as soon
+ * organization's clock (DISPLAY_TIME_ZONE), whatever zone the browser is in. Files upload as soon
  * as they are picked; the event points at them once it is saved. The server
  * checks everything again; its field errors show under the fields.
  */
@@ -323,11 +324,16 @@ export function EventForm({ event, categories, questions: registrationQuestions,
   function set(field: keyof Values, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
     // The message was about the old value.
-    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current))
+    clearError(field)
   }
 
   function clearError(field: keyof FieldErrors) {
     setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current))
+  }
+
+  function changeRepeat(next: RepeatDraft) {
+    setRepeat(next)
+    clearError("repeat")
   }
 
   /** The parts that go with the event's own fields; on an edit, only the lists that changed. */
@@ -593,10 +599,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
                 <RepeatSelect
                   value={repeat}
                   disabled={locked}
-                  onChange={(next) => {
-                    setRepeat(next)
-                    clearError("repeat")
-                  }}
+                  onChange={changeRepeat}
                 />
               )}
             </div>
@@ -619,10 +622,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
                 minDate={dayOf(values.starts_at)}
                 error={fieldErrors.repeat}
                 disabled={locked}
-                onChange={(next) => {
-                  setRepeat(next)
-                  clearError("repeat")
-                }}
+                onChange={changeRepeat}
               />
             )}
 
@@ -729,11 +729,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
           </section>
         </div>
 
-        {formError && (
-          <Alert variant="destructive">
-            <AlertDescription>{formError}</AlertDescription>
-          </Alert>
-        )}
+        <ErrorMessage boxed message={formError} />
         {unpublished && (
           // The button pressed is gone; focus lands here so the reason is in view, just above the next step.
           <Alert ref={noticeRef} tabIndex={-1} variant="warning" className="outline-none focus-visible:ring-3 focus-visible:ring-ring/50">

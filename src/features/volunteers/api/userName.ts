@@ -1,11 +1,12 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import { getSession } from "@/lib/supabase/session"
 
-import { userNameSchema, type UserName } from "../schemas/volunteerSchema"
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
+import { getUserRole } from "@/lib/user-role"
+
+import { userNameSchema, type UserName } from "../schemas/volunteerSchema"
 
 export type UserNameError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -29,9 +30,7 @@ export type UserNameResult<T> = Result<T, UserNameError>
  */
 export async function updateUserName(userId: string, input: unknown): Promise<UserNameResult<UserName>> {
   const parsed = userNameSchema.safeParse(input)
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
   const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }

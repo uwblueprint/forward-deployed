@@ -1,6 +1,6 @@
-import { getUserRole } from "@/features/auth"
 import { getSession } from "@/lib/supabase/session"
 import type { Result } from "@/lib/result"
+import { getUserRole } from "@/lib/user-role"
 
 export type TeamError =
   | { type: "unauthenticated" }

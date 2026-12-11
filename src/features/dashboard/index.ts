@@ -4,5 +4,5 @@
  * DO NOT export internal sub-components or route-specific logic.
  */
 
-export * from "./api"
-export * from "./components"
+export { DashboardOverview } from "./components/DashboardOverview"
+export { DashboardSkeleton } from "./components/DashboardSkeleton"

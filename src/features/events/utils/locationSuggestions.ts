@@ -43,7 +43,7 @@ export function addRecentLocation(recent: readonly string[], location: string): 
   return distinctLocations([location, ...recent], MAX_RECENT_LOCATIONS)
 }
 
-export interface LocationSuggestions {
+interface LocationSuggestions {
   /** "Recently used": the profile location first (designer note on 862:25665), then recent picks. */
   recent: string[]
   /** Places that have events coming up, apart from those already under "Recently used". */

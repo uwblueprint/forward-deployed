@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils"
 
-export type DetailSectionProps = {
+type DetailSectionProps = {
   title: string
   description?: React.ReactNode
   /** A button or link on the right of the heading. */

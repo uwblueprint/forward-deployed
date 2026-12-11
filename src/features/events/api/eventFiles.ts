@@ -3,7 +3,8 @@ import { z } from "zod"
 
 import { backendError } from "@/lib/server-errors"
 import type { Database } from "@/lib/supabase/database.types"
-import { generatedFileName } from "@/lib/storage"
+import { requireStaffMembership } from "@/lib/staff-session"
+import { uploadPath } from "@/lib/uploads"
 
 import {
   EVENT_FILE_KINDS,
@@ -13,7 +14,6 @@ import {
   type EventFileKind,
 } from "../schemas/eventFiles"
 import type { EventMutationResult } from "./manageEvents"
-import { requireEventStaff } from "./staffContext"
 
 const CONTEXT = "events/eventFiles"
 
@@ -23,16 +23,6 @@ export type EventFileUpload = {
   bucket: string
   path: string
   token: string
-}
-
-// The stored name comes from the file's type, never from what the uploader named it.
-const EXTENSIONS: Record<string, string> = {
-  "application/pdf": "pdf",
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "application/msword": "doc",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
 }
 
 // What generatedFileName produces: a random UUID and the extension.
@@ -66,12 +56,12 @@ export async function prepareEventFileUpload(kind: unknown, file: unknown): Prom
   const problem = eventFileProblem(parsedKind.data, parsedFile.data)
   if (problem) return validation("file", problem)
 
-  const staff = await requireEventStaff(CONTEXT)
+  const staff = await requireStaffMembership(CONTEXT)
   if (!staff.ok) return staff
   const { supabase, organizationId } = staff.data
 
   const { bucket } = EVENT_FILE_RULES[parsedKind.data]
-  const path = `${organizationId}/${generatedFileName(`upload.${EXTENSIONS[parsedFile.data.type] ?? "bin"}`)}`
+  const path = uploadPath(organizationId, parsedFile.data.type)
   const { data, error } = await supabase.storage.from(bucket).createSignedUploadUrl(path)
   if (error || !data) return { ok: false, error: backendError(CONTEXT, error) }
   return { ok: true, data: { kind: parsedKind.data, bucket, path: data.path, token: data.token } }
@@ -157,7 +147,7 @@ export async function discardEventFile(kind: unknown, path: unknown): Promise<Ev
   const parsedKind = z.enum(EVENT_FILE_KINDS).safeParse(kind)
   if (!parsedKind.success || typeof path !== "string") return validation("file", "Choose a file to remove.")
 
-  const staff = await requireEventStaff(CONTEXT)
+  const staff = await requireStaffMembership(CONTEXT)
   if (!staff.ok) return staff
   const { supabase, organizationId } = staff.data
   if (!isOwnUploadPath(organizationId, path)) return { ok: false, error: { type: "not-found" } }

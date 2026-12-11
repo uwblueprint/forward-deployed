@@ -8,6 +8,7 @@ import { UNIQUE_VIOLATION } from "@/lib/pg-errors"
 import { isUploadPath, prepareSignedUpload, storedFile, type UploadSlot } from "@/lib/uploads"
 
 import { signedWaiverProblem, signedWaiverSubmissionSchema, signedWaiverUploadSchema } from "../utils/signedWaiver"
+import { myVolunteerId } from "./common"
 
 export type SignedWaiverUploadError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -38,11 +39,10 @@ export async function prepareSignedWaiverUpload(input: unknown): Promise<Result<
   const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
-  const { data: volunteer, error } = await supabase.from("volunteers").select("id").eq("user_id", user.id).maybeSingle()
-  if (error) return { ok: false, error: backendError("volunteers/onboardingWaiver", error) }
-  if (!volunteer) return { ok: false, error: { type: "no-profile" } }
+  const volunteer = await myVolunteerId(supabase, user.id, "volunteers/onboardingWaiver")
+  if (!volunteer.ok) return volunteer
 
-  const slot = await prepareSignedUpload(supabase, BUCKET, volunteer.id, parsed.data.contentType)
+  const slot = await prepareSignedUpload(supabase, BUCKET, volunteer.data, parsed.data.contentType)
   if (!slot) return { ok: false, error: backendError("volunteers/onboardingWaiver", "no upload slot") }
   return { ok: true, data: slot }
 }

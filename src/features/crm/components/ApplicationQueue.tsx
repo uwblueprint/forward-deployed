@@ -1,27 +1,32 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useMemo, useRef, useState } from "react"
 import { ArrowRightIcon, ChevronRightIcon, DownloadIcon, XIcon } from "lucide-react"
 
-import { CountBadge, PageHeader } from "@/components/common/data-display"
-import { DataTable, type DataTableApi, type DataTableColumnDef } from "@/components/common/data-table"
+import {
+  APPLICATION_STATUS_LABEL,
+  ApplicationStatusChip,
+  CountBadge,
+  PageHeader,
+} from "@/components/common/data-display"
+import { DataTable, PAGE_SIZE_OPTIONS, type DataTableApi, type DataTableColumnDef } from "@/components/common/data-table"
 import { Banner } from "@/components/ui/banner"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { downloadCsv } from "@/lib/download"
 import { formatTableDate } from "@/lib/format"
 import type { Enums } from "@/lib/supabase/database.types"
+import { useSearchParamState } from "@/lib/useSearchParamState"
 
 import type { ApplicationDecision } from "../api/applicationDecisions"
 import type { ApplicationSummary } from "../api/applicationReview"
 import { applicationsCsv } from "./applicationsCsv"
-import { APPLICATION_STATUS_LABEL, ApplicationStatusBadge } from "./ApplicationStatusBadge"
 import { BulkDecisionDialog } from "./BulkDecisionDialog"
 import { applicantName, daysSince, formatDays, isOverdue, OVERDUE_AFTER_DAYS } from "./format"
 
-export type ApplicationQueueProps = {
+type ApplicationQueueProps = {
   applications: ApplicationSummary[]
   /** The request's time, read on the server so both renders agree on "days waiting". */
   now: number
@@ -48,8 +53,6 @@ function paramFor(view: View): string | null {
   return view.tab === "rejected" ? "rejected" : view.status
 }
 
-const PAGE_SIZES = [10, 20, 50]
-
 function buildColumns(now: number): DataTableColumnDef<ApplicationSummary>[] {
   return [
     {
@@ -75,7 +78,7 @@ function buildColumns(now: number): DataTableColumnDef<ApplicationSummary>[] {
       enableSorting: false,
       // The label, so searching "new" finds new applications.
       accessorFn: (a) => APPLICATION_STATUS_LABEL[a.status],
-      cell: ({ row }) => <ApplicationStatusBadge status={row.original.status} />,
+      cell: ({ row }) => <ApplicationStatusChip status={row.original.status} />,
     },
     {
       // Figma "Date": how long a new application has waited, or when a decided one was decided.
@@ -118,15 +121,7 @@ type BulkState = { decision: ApplicationDecision; applications: ApplicationSumma
 export function ApplicationQueue({ applications, now, defaultMessage = null }: ApplicationQueueProps) {
   const router = useRouter()
   const pathname = usePathname()
-  const searchParams = useSearchParams()
-  const param = searchParams.get("status")
-  const [view, setView] = useState(() => viewFor(param))
-  // Follow a link to this page with a different ?status= while it's open.
-  const [seenParam, setSeenParam] = useState(param)
-  if (param !== seenParam) {
-    setSeenParam(param)
-    setView(viewFor(param))
-  }
+  const [view, setView] = useSearchParamState("status", viewFor)
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const [bulk, setBulk] = useState<BulkState | null>(null)
   const tableApi = useRef<DataTableApi<ApplicationSummary>>(null)
@@ -205,7 +200,7 @@ export function ApplicationQueue({ applications, now, defaultMessage = null }: A
           columns={columns}
           searchPlaceholder="Search volunteers..."
           itemNoun="applications"
-          pageSizeOptions={PAGE_SIZES}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
           onRowClick={(application) => router.push(`/admin/applications/${application.id}`)}
           filters={
             view.status && (

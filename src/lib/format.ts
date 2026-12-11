@@ -19,6 +19,17 @@ export function fullName(
   return [person?.first_name, person?.last_name].filter(Boolean).join(" ")
 }
 
+/** "Jamie Lee (Sibling) · 555-987-6543", leaving out whatever isn't set. */
+export function emergencyContactLine(volunteer: {
+  emergency_contact_name: string | null
+  emergency_contact_relationship: string | null
+  emergency_contact_phone: string | null
+}): string {
+  const relationship = volunteer.emergency_contact_relationship && `(${volunteer.emergency_contact_relationship})`
+  const who = [volunteer.emergency_contact_name, relationship].filter(Boolean).join(" ")
+  return [who, volunteer.emergency_contact_phone].filter(Boolean).join(" · ")
+}
+
 export function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }

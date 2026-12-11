@@ -1,4 +1,6 @@
-import type { CreateInvitationReason, RevokeInvitationReason, SetUserRoleReason } from "../api"
+import type { CreateInvitationReason } from "../api/createInvitation"
+import type { RevokeInvitationReason } from "../api/revokeInvitation"
+import type { SetUserRoleReason } from "../api/setUserRole"
 
 type CommonReason = "forbidden" | "unauthenticated" | "backend"
 

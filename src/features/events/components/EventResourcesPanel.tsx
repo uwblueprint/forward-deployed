@@ -2,11 +2,13 @@ import Link from "next/link"
 import { ChevronLeftIcon, ChevronRightIcon, RepeatIcon } from "lucide-react"
 
 import { DocumentLink, StatusChip } from "@/components/common/data-display"
+import { ErrorMessage } from "@/components/common/forms"
 import type { Event } from "@/lib/adapters/types"
+import { formatFileSize } from "@/lib/format"
 
 import type { EventResources, EventRoleSummary, EventSeriesSummary, SeriesFrequency } from "../api/eventResources"
 import { formatEventDay } from "../utils/formatEvent"
-import { formatFileSize, formatLongDate } from "../utils/formatStaffEvent"
+import { formatLongDate } from "../utils/formatStaffEvent"
 import { eventDocumentHref, eventWaiverHref, staffEventHref } from "../utils/staffEventLinks"
 import { isRoleFull, roleFill } from "../utils/roleFill"
 
@@ -93,7 +95,7 @@ function RolesSection({ roles }: { roles: EventRoleSummary[] }) {
   )
 }
 
-export type EventResourcesPanelProps = {
+type EventResourcesPanelProps = {
   event: Pick<Event, "id" | "waiver_path" | "additional_directions">
   /** Null when they couldn't be loaded: the panel says so instead of looking empty. */
   resources: EventResources | null
@@ -112,9 +114,7 @@ export function EventResourcesPanel({ event, resources }: EventResourcesPanelPro
   return (
     <>
       {!resources && (
-        <p role="alert" className="text-body-sm text-danger">
-          Couldn&apos;t load this event&apos;s roles and documents. Refresh the page to try again.
-        </p>
+        <ErrorMessage message="Couldn't load this event's roles and documents. Refresh the page to try again." />
       )}
 
       {resources && resources.roles.length > 0 && <RolesSection roles={resources.roles} />}

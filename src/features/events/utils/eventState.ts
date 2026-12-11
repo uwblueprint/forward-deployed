@@ -11,7 +11,7 @@ export type EventStatus = Enums<"event_status">
  * is whether a volunteer could sign up right now. A published event whose end
  * has passed is "ended" until staff mark it completed.
  */
-export interface DerivedEventState {
+interface DerivedEventState {
   phase: "upcoming" | "in-progress" | "ended"
   registration: "open" | "closed" | "full" | "unavailable"
 }

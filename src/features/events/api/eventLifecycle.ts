@@ -1,14 +1,12 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { Event } from "@/lib/adapters/types"
-import { getSession } from "@/lib/supabase/session"
-
-import { EVENT_TRANSITIONS, transitionBlocker, type EventStatus } from "../utils/eventState"
-import { backendError } from "@/lib/server-errors"
+import { backendError, validationFailure } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { RLS_VIOLATION } from "@/lib/pg-errors"
-import { isStaffRole } from "@/lib/roles"
+import { staffSession } from "@/lib/staff-session"
+
+import { EVENT_TRANSITIONS, transitionBlocker, type EventStatus } from "../utils/eventState"
 
 export type EventTransitionError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -45,15 +43,11 @@ export async function changeEventStatus(
   status: EventStatus
 ): Promise<EventTransitionResult<Event>> {
   const parsed = inputSchema.safeParse({ eventId, status })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationFailure(parsed.error)
 
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   const { data: event, error: readError } = await supabase
     .from("events")

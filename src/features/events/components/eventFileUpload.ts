@@ -1,12 +1,12 @@
 // Browser side of an event file upload: check the file, ask the server where
 // it goes, send the bytes straight to Storage. Call from event handlers only.
-import { createBrowserSupabaseClient } from "@/lib/supabase/client"
+import { uploadToSlot } from "@/lib/browser-upload"
 
 import { discardEventFileAction, prepareEventFileUploadAction } from "../api/actions"
 import { eventFileProblem, type EventFileKind } from "../schemas/eventFiles"
 import { eventSaveErrorMessage } from "./eventErrorMessages"
 
-export type EventFileUploadResult = { ok: true; path: string } | { ok: false; message: string }
+type EventFileUploadResult = { ok: true; path: string } | { ok: false; message: string }
 
 /** Uploads one file for the event form and returns where it was stored. */
 export async function uploadEventFile(kind: EventFileKind, file: File): Promise<EventFileUploadResult> {
@@ -22,12 +22,10 @@ export async function uploadEventFile(kind: EventFileKind, file: File): Promise<
         prepared.error.type === "validation" ? prepared.error.fieldErrors.file?.[0] : eventSaveErrorMessage(prepared.error)
       return { ok: false, message: message ?? "Couldn't upload the file. Try again." }
     }
-    const { bucket, path, token } = prepared.data
-    const { error } = await createBrowserSupabaseClient()
-      .storage.from(bucket)
-      .uploadToSignedUrl(path, token, file, { contentType: file.type })
-    if (error) return { ok: false, message: "Couldn't upload the file. Try again." }
-    return { ok: true, path }
+    if (!(await uploadToSlot(prepared.data.bucket, prepared.data, file))) {
+      return { ok: false, message: "Couldn't upload the file. Try again." }
+    }
+    return { ok: true, path: prepared.data.path }
   } catch {
     return { ok: false, message: "Couldn't upload the file. Check your connection and try again." }
   }

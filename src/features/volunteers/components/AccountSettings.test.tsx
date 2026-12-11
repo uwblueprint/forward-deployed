@@ -13,7 +13,10 @@ const { mockDelete, mockReplace, mockRefresh, mockToastSuccess, mockClearDrafts 
 vi.mock("../api/actions", () => ({ deleteMyAccountAction: (...args: unknown[]) => mockDelete(...args) }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: mockReplace, refresh: mockRefresh }) }))
 vi.mock("@/components/ui/toast", () => ({ toast: { success: (...args: unknown[]) => mockToastSuccess(...args) } }))
-vi.mock("@/components/common/forms", () => ({ clearAllDrafts: () => mockClearDrafts() }))
+vi.mock("@/components/common/forms", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/common/forms")>()),
+  clearAllDrafts: () => mockClearDrafts(),
+}))
 
 import { AccountSettings } from "./AccountSettings"
 

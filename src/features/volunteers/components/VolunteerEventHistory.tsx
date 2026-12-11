@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/format"
 
 import type { VolunteerEventHistoryItem } from "../api/volunteerDetails"
 
-export type VolunteerEventHistoryProps = {
+type VolunteerEventHistoryProps = {
   /** Every signup, latest event first. */
   events: VolunteerEventHistoryItem[]
   eventsAttended: number
@@ -15,6 +15,12 @@ export type VolunteerEventHistoryProps = {
 }
 
 const hoursFormat = new Intl.NumberFormat("en-CA", { maximumFractionDigits: 1 })
+
+export function hoursText(hours: number): string {
+  const text = hoursFormat.format(hours)
+  return `${text} ${text === "1" ? "hour" : "hours"}`
+}
+
 const REGISTRATION_LABEL = {
   registered: "Registered",
   cancelled: "Cancelled",
@@ -59,15 +65,12 @@ const columns: DataTableColumnDef<VolunteerEventHistoryItem>[] = [
 
 /** A volunteer's signups and what came of them, with the totals staff ask about. */
 export function VolunteerEventHistory({ events, eventsAttended, hours }: VolunteerEventHistoryProps) {
-  const hoursText = hoursFormat.format(hours)
-
   return (
     <DetailSection
       title="Event history"
       description={
         <>
-          {eventsAttended} {eventsAttended === 1 ? "event" : "events"} attended · {hoursText}{" "}
-          {hoursText === "1" ? "hour" : "hours"}
+          {eventsAttended} {eventsAttended === 1 ? "event" : "events"} attended · {hoursText(hours)}
         </>
       }
     >

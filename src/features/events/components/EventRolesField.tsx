@@ -5,6 +5,7 @@ import { useId } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { moveItem } from "@/lib/utils"
 
 /** One role row in the form. `spots` is the box's text; blank means no limit of its own. */
 export type RoleDraft = {
@@ -43,7 +44,7 @@ export function rolesInput(roles: RoleDraft[]) {
   }))
 }
 
-export type EventRolesFieldProps = {
+type EventRolesFieldProps = {
   roles: RoleDraft[]
   onChange: (roles: RoleDraft[]) => void
   /** Per-row messages from roleErrors. */
@@ -71,12 +72,7 @@ export function EventRolesField({ roles, onChange, errors = {}, disabled }: Even
     onChange(roles.map((role, at) => (at === index ? { ...role, ...change } : role)))
   }
 
-  function move(index: number, offset: -1 | 1) {
-    const next = [...roles]
-    const [moved] = next.splice(index, 1)
-    next.splice(index + offset, 0, moved)
-    onChange(next)
-  }
+  const move = (index: number, offset: -1 | 1) => onChange(moveItem(roles, index, offset))
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-1.5">

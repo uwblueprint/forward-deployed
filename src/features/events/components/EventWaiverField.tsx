@@ -1,15 +1,15 @@
 "use client"
 
-import { ArrowUpRightIcon, FileTextIcon, Trash2Icon, UploadIcon } from "lucide-react"
-import { useId, useRef, useState } from "react"
+import { Trash2Icon, UploadIcon } from "lucide-react"
+import { useId } from "react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 
-import { EVENT_FILE_RULES } from "../schemas/eventFiles"
 import { eventWaiverHref } from "../utils/staffEventLinks"
-import { discardUpload, uploadEventFile } from "./eventFileUpload"
+import { FileTile, HiddenFileInput, OpenFileLink, useSingleFileField } from "./eventFileField"
 
-export type EventWaiverFieldProps = {
+type EventWaiverFieldProps = {
   /** The saved event, so its waiver can be opened; absent while creating. */
   eventId?: string
   /** The waiver's storage path in the waivers bucket, or null for none. */
@@ -39,29 +39,10 @@ export function EventWaiverField({
   disabled,
 }: EventWaiverFieldProps) {
   const id = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
+  const { inputRef, uploading, uploadError, pick, upload, remove } = useSingleFileField("waiver", { value, savedValue, onChange, onUploadingChange })
   const message = uploadError ?? error
   const descriptionId = `${id}-description`
   const busy = disabled || uploading
-
-  function dropUnsaved() {
-    if (value && value !== savedValue) discardUpload("waiver", value)
-  }
-
-  async function upload(file: File) {
-    setUploadError(null)
-    setUploading(true)
-    onUploadingChange?.(true)
-    const result = await uploadEventFile("waiver", file)
-    setUploading(false)
-    onUploadingChange?.(false)
-    if (inputRef.current) inputRef.current.value = ""
-    if (!result.ok) return setUploadError(result.message)
-    dropUnsaved()
-    onChange(result.path)
-  }
 
   return (
     <div className="flex flex-col gap-2 px-3 py-2">
@@ -80,7 +61,7 @@ export function EventWaiverField({
             variant="outline"
             disabled={busy}
             aria-describedby={descriptionId}
-            onClick={() => inputRef.current?.click()}
+            onClick={pick}
           >
             <UploadIcon aria-hidden data-icon="inline-start" />
             {uploading ? "Uploading…" : "Upload waiver"}
@@ -89,10 +70,7 @@ export function EventWaiverField({
       </div>
 
       {value && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-border-default bg-background p-2">
-          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
-            <FileTextIcon className="size-4" />
-          </span>
+        <FileTile>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-caption-md font-medium">Waiver</span>
             <span className="text-caption-sm text-muted-foreground">
@@ -100,15 +78,7 @@ export function EventWaiverField({
             </span>
           </span>
           {eventId && value === savedValue && (
-            <a
-              href={eventWaiverHref(eventId)}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Open the waiver (opens in a new tab)"
-              className="flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <ArrowUpRightIcon aria-hidden className="size-4" />
-            </a>
+            <OpenFileLink href={eventWaiverHref(eventId)} label="Open the waiver (opens in a new tab)" />
           )}
           <Button
             type="button"
@@ -116,7 +86,7 @@ export function EventWaiverField({
             size="icon"
             aria-label="Replace the waiver"
             disabled={busy}
-            onClick={() => inputRef.current?.click()}
+            onClick={pick}
           >
             <UploadIcon />
           </Button>
@@ -127,35 +97,21 @@ export function EventWaiverField({
             aria-label="Remove the waiver"
             disabled={busy}
             className="text-danger"
-            onClick={() => {
-              setUploadError(null)
-              dropUnsaved()
-              onChange(null)
-            }}
+            onClick={remove}
           >
             <Trash2Icon />
           </Button>
-        </div>
+        </FileTile>
       )}
 
-      {message && (
-        <p role="alert" className="text-body-sm text-danger">
-          {message}
-        </p>
-      )}
+      <ErrorMessage message={message} />
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept={EVENT_FILE_RULES.waiver.accept}
-        aria-label="Waiver file"
-        tabIndex={-1}
-        className="sr-only"
+      <HiddenFileInput
+        inputRef={inputRef}
+        kind="waiver"
+        label="Waiver file"
         disabled={busy}
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          if (file) void upload(file)
-        }}
+        onFiles={([file]) => void upload(file)}
       />
     </div>
   )

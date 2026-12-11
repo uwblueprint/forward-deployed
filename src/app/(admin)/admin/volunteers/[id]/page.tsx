@@ -2,14 +2,15 @@ import { ErrorState, LoadingState } from "@/components/common/states"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 
-import { getUserRole, requireRole } from "@/features/auth"
-import { getVolunteerDetailsAction, VolunteerProfile } from "@/features/volunteers"
+import { requireRole } from "@/features/auth"
+import { getVolunteerDetails, VolunteerProfile } from "@/features/volunteers"
+import { getUserRole } from "@/lib/user-role"
 
 async function Volunteer({ id }: { id: string }) {
   // Pages render alongside the layout, so the layout's check doesn't gate this fetch.
   const user = await requireRole(["admin", "manager"])
 
-  const [role, result] = await Promise.all([getUserRole(user), getVolunteerDetailsAction(id)])
+  const [role, result] = await Promise.all([getUserRole(user), getVolunteerDetails(id)])
   if (!result.ok) {
     // requireRole already handled signed-out and non-staff callers.
     if (result.error.type !== "backend") notFound()

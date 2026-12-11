@@ -2,7 +2,7 @@ import { ArrowUpRightIcon, FileTextIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-export type DocumentLinkProps = {
+type DocumentLinkProps = {
   href: string
   /** The file's name, or what it is when the name isn't known. */
   name: string

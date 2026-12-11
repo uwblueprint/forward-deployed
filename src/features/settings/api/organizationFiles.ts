@@ -6,33 +6,18 @@ import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 import { isUploadPath, prepareSignedUpload, storedFile, type UploadSlot } from "@/lib/uploads"
 
+import {
+  ORGANIZATION_FILE_KINDS,
+  ORGANIZATION_FILE_RULES as RULES,
+  organizationFileProblem,
+  type OrganizationFileKind,
+} from "../schemas/organizationFileRules"
 import { fromDatabaseError, getAdminContext, type SettingsResult } from "./adminContext"
 
-/** The organization's two files: the onboarding side panel's photo and the waiver applicants sign. */
-export const ORGANIZATION_FILE_KINDS = ["onboarding-image", "waiver"] as const
-export type OrganizationFileKind = (typeof ORGANIZATION_FILE_KINDS)[number]
-
-const MAX_BYTES = 5 * 1024 * 1024
-
-// The buckets' own limits (supabase/migrations/20261210050000_… and 20261210020000_waivers.sql).
-const RULES = {
-  "onboarding-image": {
-    bucket: "org-assets",
-    column: "onboarding_image_path",
-    types: ["image/jpeg", "image/png", "image/webp"],
-    typeMessage: "Choose a JPG, PNG or WebP image",
-    sizeMessage: "Choose an image of 5 MB or less",
-  },
-  waiver: {
-    bucket: "waivers",
-    column: "waiver_path",
-    types: ["application/pdf"],
-    typeMessage: "Choose a PDF",
-    sizeMessage: "Choose a PDF of 5 MB or less",
-  },
-} as const
-
 const kindSchema = z.enum(ORGANIZATION_FILE_KINDS)
+
+/** The organizations column that points at each kind of file. */
+const COLUMN = { "onboarding-image": "onboarding_image_path", waiver: "waiver_path" } as const
 
 const uploadRequestSchema = z.object({
   kind: kindSchema,
@@ -42,14 +27,6 @@ const uploadRequestSchema = z.object({
 
 /** What a saved file looks like to the settings page. */
 export type OrganizationFile = { kind: OrganizationFileKind; path: string; url: string | null }
-
-function sizeOrTypeProblem(kind: OrganizationFileKind, contentType: string, size: number): string | null {
-  const rules = RULES[kind]
-  if (!(rules.types as readonly string[]).includes(contentType)) return rules.typeMessage
-  if (size === 0) return "That file is empty"
-  if (size > MAX_BYTES) return rules.sizeMessage
-  return null
-}
 
 function fileError(message: string) {
   return { ok: false as const, error: { type: "validation" as const, fieldErrors: { file: [message] } } }
@@ -71,7 +48,7 @@ export async function prepareOrganizationFileUpload(input: unknown): Promise<Set
   const parsed = uploadRequestSchema.safeParse(input)
   if (!parsed.success) return fileError("Choose a file")
   const { kind, contentType, size } = parsed.data
-  const problem = sizeOrTypeProblem(kind, contentType, size)
+  const problem = organizationFileProblem(kind, contentType, size)
   if (problem) return fileError(problem)
 
   const context = await getAdminContext()
@@ -92,6 +69,7 @@ export async function saveOrganizationFile(kind: unknown, path: unknown): Promis
   const parsedKind = kindSchema.safeParse(kind)
   if (!parsedKind.success) return fileError("Choose a file")
   const rules = RULES[parsedKind.data]
+  const column = COLUMN[parsedKind.data]
 
   const context = await getAdminContext()
   if (!context.ok) return context
@@ -101,7 +79,7 @@ export async function saveOrganizationFile(kind: unknown, path: unknown): Promis
 
   const file = await storedFile(supabase, rules.bucket, path)
   if (!file) return fileError("The upload didn't finish. Try again.")
-  const problem = sizeOrTypeProblem(parsedKind.data, file.contentType, file.size)
+  const problem = organizationFileProblem(parsedKind.data, file.contentType, file.size)
   if (problem) {
     await supabase.storage.from(rules.bucket).remove([path])
     return fileError(problem)
@@ -117,14 +95,14 @@ export async function saveOrganizationFile(kind: unknown, path: unknown): Promis
 
   const { data, error } = await supabase
     .from("organizations")
-    .update(rules.column === "waiver_path" ? { waiver_path: path } : { onboarding_image_path: path })
+    .update(column === "waiver_path" ? { waiver_path: path } : { onboarding_image_path: path })
     .eq("id", organizationId)
     .select("id")
     .maybeSingle()
   if (error) return { ok: false, error: fromDatabaseError(error) }
   if (!data) return { ok: false, error: { type: "not-found" } }
 
-  const previous = current[rules.column]
+  const previous = current[column]
   // Best effort: an orphaned file is only clutter, and nothing points at it now.
   if (previous && previous !== path) await supabase.storage.from(rules.bucket).remove([previous])
 
@@ -136,6 +114,7 @@ export async function removeOrganizationFile(kind: unknown): Promise<SettingsRes
   const parsedKind = kindSchema.safeParse(kind)
   if (!parsedKind.success) return { ok: false, error: { type: "not-found" } }
   const rules = RULES[parsedKind.data]
+  const column = COLUMN[parsedKind.data]
 
   const context = await getAdminContext()
   if (!context.ok) return context
@@ -151,11 +130,11 @@ export async function removeOrganizationFile(kind: unknown): Promise<SettingsRes
 
   const { error } = await supabase
     .from("organizations")
-    .update(rules.column === "waiver_path" ? { waiver_path: null } : { onboarding_image_path: null })
+    .update(column === "waiver_path" ? { waiver_path: null } : { onboarding_image_path: null })
     .eq("id", organizationId)
   if (error) return { ok: false, error: fromDatabaseError(error) }
 
-  const previous = current[rules.column]
+  const previous = current[column]
   if (previous) await supabase.storage.from(rules.bucket).remove([previous])
 
   return { ok: true, data: { kind: parsedKind.data } }

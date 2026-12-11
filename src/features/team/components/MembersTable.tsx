@@ -3,27 +3,19 @@
 import { useState, useTransition } from "react"
 
 import { StatusChip } from "@/components/common/data-display"
+import { ConfirmDialog } from "@/components/common/dialogs"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { AppRole } from "@/lib/adapters/types"
 
 import { setUserRoleAction } from "../api/actions"
-import type { SetUserRoleResult } from "../api/setUserRole"
 import type { TeamMember } from "../types"
 import { setUserRoleErrorMessage } from "./errorMessages"
 import { ROLE_LABELS, ROLES } from "./roles"
 
-export type MembersTableProps = {
+type MembersTableProps = {
   members: TeamMember[]
 }
 
@@ -74,27 +66,23 @@ function MemberRow({ member }: { member: TeamMember }) {
     setValue(member.role)
   }
 
-  function applyResult(result: SetUserRoleResult, newRole: AppRole) {
-    if (result.ok) {
-      setCommittedRole(newRole)
-      setValue(newRole)
-      setStatus({ kind: "success", message: "Role updated." })
-      setPendingChange(null)
-      return
-    }
-    setValue(committedRole)
-    setStatus({
-      kind: "error",
-      message: result.reason === "validation" ? "Check the selected role." : setUserRoleErrorMessage(result.reason),
-    })
-  }
-
-  function applyImmediately(newRole: AppRole) {
+  function save(newRole: AppRole) {
     setStatus(null)
     setValue(newRole)
     startTransition(async () => {
       const result = await setUserRoleAction(member.id, newRole)
-      applyResult(result, newRole)
+      if (result.ok) {
+        setCommittedRole(newRole)
+        setValue(newRole)
+        setStatus({ kind: "success", message: "Role updated." })
+        setPendingChange(null)
+        return
+      }
+      setValue(committedRole)
+      setStatus({
+        kind: "error",
+        message: result.reason === "validation" ? "Check the selected role." : setUserRoleErrorMessage(result.reason),
+      })
     })
   }
 
@@ -106,18 +94,8 @@ function MemberRow({ member }: { member: TeamMember }) {
       setValue(newRole)
       setPendingChange(newRole)
     } else {
-      applyImmediately(newRole)
+      save(newRole)
     }
-  }
-
-  function confirm() {
-    if (!pendingChange) return
-    const newRole = pendingChange
-    setStatus(null)
-    startTransition(async () => {
-      const result = await setUserRoleAction(member.id, newRole)
-      applyResult(result, newRole)
-    })
   }
 
   function cancelPendingChange() {
@@ -159,34 +137,24 @@ function MemberRow({ member }: { member: TeamMember }) {
           )}
         </div>
 
-        <Dialog
+        <ConfirmDialog
           open={pendingChange !== null}
           onOpenChange={(open) => {
             if (!open) cancelPendingChange()
           }}
+          title={pendingChange === "admin" ? `Make ${name} an admin?` : `Remove ${name} as admin?`}
+          description={
+            pendingChange === "admin"
+              ? `${name} will be able to manage the organization's settings and team.`
+              : `${name} will become a ${pendingChange ? ROLE_LABELS[pendingChange] : ""}.`
+          }
+          cancelLabel="Cancel"
+          confirmLabel={pending ? "Saving…" : "Confirm"}
+          pending={pending}
+          onConfirm={() => pendingChange && save(pendingChange)}
         >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{pendingChange === "admin" ? `Make ${name} an admin?` : `Remove ${name} as admin?`}</DialogTitle>
-              <DialogDescription>
-                {pendingChange === "admin"
-                  ? `${name} will be able to manage the organization's settings and team.`
-                  : `${name} will become a ${pendingChange ? ROLE_LABELS[pendingChange] : ""}.`}
-              </DialogDescription>
-            </DialogHeader>
-            {status?.kind === "error" && (
-              <p role="alert" className="text-body-sm text-danger">
-                {status.message}
-              </p>
-            )}
-            <DialogFooter>
-              <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-              <Button type="button" onClick={confirm} disabled={pending}>
-                {pending ? "Saving…" : "Confirm"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          {status?.kind === "error" && <ErrorMessage message={status.message} />}
+        </ConfirmDialog>
       </TableCell>
     </TableRow>
   )

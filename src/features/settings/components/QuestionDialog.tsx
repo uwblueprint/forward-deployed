@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useId, useState, useTransition, type FormEvent, type ReactElement } from "react"
 
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -28,7 +29,7 @@ import {
   type CustomFieldEntityType,
   type CustomFieldType,
 } from "../schemas/settingsSchema"
-import { FieldError, errorMessage, fieldErrorsOf } from "./formHelpers"
+import { errorMessage, fieldErrorsOf } from "./formHelpers"
 import { TextListEditor } from "./TextListEditor"
 
 export const QUESTION_TYPE_LABELS: Record<CustomFieldType, string> = {
@@ -44,19 +45,15 @@ export const QUESTION_TYPE_LABELS: Record<CustomFieldType, string> = {
 
 const HELPER_TEXT_MAX = 500
 
-export type QuestionDialogProps = {
+type QuestionDialogProps = {
   entityType: CustomFieldEntityType
   /** The question to edit; leave out to add a new one. */
   question?: CustomQuestion
   trigger: ReactElement
-  /** Ask it at this event only (a registration question); staff of the event may edit these. */
-  eventId?: string
-  /** Offer "File upload" as an answer type. Only registration questions can take a file. */
-  allowFileType?: boolean
 }
 
 /** Adds or edits one custom question. */
-export function QuestionDialog({ entityType, question, trigger, eventId, allowFileType = false }: QuestionDialogProps) {
+export function QuestionDialog({ trigger, ...formProps }: QuestionDialogProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -64,33 +61,13 @@ export function QuestionDialog({ entityType, question, trigger, eventId, allowFi
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-lg">
         {/* Mounted only while open, so each opening starts from the saved question. */}
-        {open && (
-          <QuestionForm
-            entityType={entityType}
-            question={question}
-            eventId={eventId}
-            allowFileType={allowFileType}
-            onDone={() => setOpen(false)}
-          />
-        )}
+        {open && <QuestionForm {...formProps} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function QuestionForm({
-  entityType,
-  question,
-  eventId,
-  allowFileType,
-  onDone,
-}: {
-  entityType: CustomFieldEntityType
-  question?: CustomQuestion
-  eventId?: string
-  allowFileType: boolean
-  onDone: () => void
-}) {
+function QuestionForm({ entityType, question, onDone }: Omit<QuestionDialogProps, "trigger"> & { onDone: () => void }) {
   const router = useRouter()
   const idPrefix = useId()
   const [fieldName, setFieldName] = useState(question?.fieldName ?? "")
@@ -103,10 +80,8 @@ function QuestionForm({
   const [pending, startTransition] = useTransition()
 
   const hasOptions = TYPES_WITH_OPTIONS.includes(fieldType)
-  // A question that already asks for a file keeps the choice, even where new ones can't.
-  const types = CUSTOM_FIELD_TYPES.filter(
-    (type) => type !== FILE_FIELD_TYPE || allowFileType || question?.fieldType === FILE_FIELD_TYPE
-  )
+  // The organization's questions can't ask for a file; one that already does keeps the choice.
+  const types = CUSTOM_FIELD_TYPES.filter((type) => type !== FILE_FIELD_TYPE || question?.fieldType === FILE_FIELD_TYPE)
   const fieldId = (field: string) => `${idPrefix}-${field}`
   const error = (field: string) => fieldErrors[field]?.[0]
   const describedBy = (field: string) => (error(field) ? fieldId(`${field}-error`) : undefined)
@@ -118,7 +93,7 @@ function QuestionForm({
       const input = { fieldName, fieldType, required, options: hasOptions ? options : [], description }
       const result = question
         ? await updateCustomFieldAction(question.id, input)
-        : await createCustomFieldAction({ ...input, entityType, ...(eventId ? { eventId } : {}) })
+        : await createCustomFieldAction({ ...input, entityType })
       if (result.ok) {
         onDone()
         router.refresh()
@@ -136,9 +111,7 @@ function QuestionForm({
         <DialogDescription>
           {entityType === "application"
             ? "Asked when someone applies to volunteer."
-            : eventId
-              ? "Asked when a volunteer signs up for this event."
-              : "Asked when a volunteer signs up for an event."}
+            : "Asked when a volunteer signs up for an event."}
         </DialogDescription>
       </DialogHeader>
 
@@ -152,7 +125,7 @@ function QuestionForm({
           aria-invalid={error("fieldName") ? true : undefined}
           aria-describedby={describedBy("fieldName")}
         />
-        <FieldError id={fieldId("fieldName-error")} message={error("fieldName")} />
+        <ErrorMessage id={fieldId("fieldName-error")} message={error("fieldName")} silent />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -172,7 +145,7 @@ function QuestionForm({
         <p id={fieldId("description-hint")} className="text-body-sm text-muted-foreground">
           Shown under the question.
         </p>
-        <FieldError id={fieldId("description-error")} message={error("description")} />
+        <ErrorMessage id={fieldId("description-error")} message={error("description")} silent />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -199,7 +172,7 @@ function QuestionForm({
             ))}
           </SelectContent>
         </Select>
-        <FieldError id={fieldId("fieldType-error")} message={error("fieldType")} />
+        <ErrorMessage id={fieldId("fieldType-error")} message={error("fieldType")} silent />
       </div>
 
       {hasOptions && (
@@ -215,7 +188,7 @@ function QuestionForm({
             invalid={Boolean(error("options"))}
             describedBy={describedBy("options")}
           />
-          <FieldError id={fieldId("options-error")} message={error("options")} />
+          <ErrorMessage id={fieldId("options-error")} message={error("options")} silent />
         </div>
       )}
 
@@ -224,11 +197,7 @@ function QuestionForm({
         Required
       </Label>
 
-      {formError && (
-        <p role="alert" className="text-body-sm text-danger">
-          {formError}
-        </p>
-      )}
+      <ErrorMessage message={formError} />
 
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>

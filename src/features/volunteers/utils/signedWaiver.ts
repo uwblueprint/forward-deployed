@@ -7,7 +7,7 @@ import { z } from "zod"
  * PDF or a photo of the signed paper, 5 MB or less.
  */
 export const SIGNED_WAIVER_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"] as const
-export const SIGNED_WAIVER_MAX_BYTES = 5 * 1024 * 1024
+const SIGNED_WAIVER_MAX_BYTES = 5 * 1024 * 1024
 
 /** Kept in the application draft beside the resume, so a reload keeps the attached waiver. */
 export const WAIVER_DRAFT_KEY = "__waiverPath"

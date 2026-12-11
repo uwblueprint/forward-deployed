@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { formatFileSize, splitOnboardingDraft } from "./onboardingDraft"
+import { splitOnboardingDraft } from "./onboardingDraft"
 
 describe("splitOnboardingDraft", () => {
   it("separates the answers from the resume path, name and size", () => {
@@ -49,16 +49,5 @@ describe("splitOnboardingDraft", () => {
       resumeFile: null,
       waiver: null,
     })
-  })
-})
-
-describe("formatFileSize", () => {
-  it("shows megabytes to one decimal", () => {
-    expect(formatFileSize(2.4 * 1024 * 1024)).toBe("2.4 MB")
-  })
-
-  it("shows small files in KB, never as 0.0 MB", () => {
-    expect(formatFileSize(40 * 1024)).toBe("40 KB")
-    expect(formatFileSize(10)).toBe("1 KB")
   })
 })

@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
+import { POPUP_ZOOM } from "./shared-classes"
+
 /*
  * Two layouts share the Dialog root, trigger, close, title and description:
  *
@@ -80,8 +82,7 @@ function DialogCloseIconButton({
   )
 }
 
-const POPUP_ANIMATION =
-  "duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+const POPUP_ANIMATION = `duration-100 outline-none ${POPUP_ZOOM}`
 
 // Figma `dialog` is unthemed (raw white, slate border, radius 6, padding 24). It follows
 // the Spacing page rule for dialogs and smaller modals instead: radius 8, padding 16,
@@ -127,14 +128,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 
 // Figma `dialog` / `alter dialog`: the buttons sit right-aligned at the end of the
 // content, 8px apart, with no band behind them (the band is ModalFooter).
-function DialogFooter({
-  className,
-  showCloseButton = false,
-  children,
-  ...props
-}: React.ComponentProps<"div"> & {
-  showCloseButton?: boolean
-}) {
+function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-footer"
@@ -143,14 +137,7 @@ function DialogFooter({
         className
       )}
       {...props}
-    >
-      {children}
-      {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
-        </DialogPrimitive.Close>
-      )}
-    </div>
+    />
   )
 }
 
@@ -301,7 +288,6 @@ export {
   DialogFooter,
   DialogHeader,
   DialogOverlay,
-  DialogPortal,
   DialogTitle,
   DialogTrigger,
   ModalBody,

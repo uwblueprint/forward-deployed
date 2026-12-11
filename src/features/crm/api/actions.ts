@@ -3,8 +3,6 @@
 import { approveOrRejectApplication, decideApplications, editApplicantMessage } from "./applicationDecisions"
 import { addApplicationNote, deleteApplicationNote } from "./applicationNoteEntries"
 import type { ApplicationNoteEntry, ApplicationNoteEntryResult } from "./applicationNoteEntries"
-import { saveApplicationNote } from "./applicationNotes"
-import type { ApplicationNoteResult } from "./applicationNotes"
 import type {
   ApplicantMessageResult,
   ApplicationDecision,
@@ -38,10 +36,6 @@ export async function editApplicantMessageAction(
   applicantMessage: string
 ): Promise<ApplicantMessageResult> {
   return editApplicantMessage(applicationId, applicantMessage)
-}
-
-export async function saveApplicationNoteAction(applicationId: string, note: string): Promise<ApplicationNoteResult> {
-  return saveApplicationNote(applicationId, note)
 }
 
 /** Adds a note to an application's internal notes thread (admins). */

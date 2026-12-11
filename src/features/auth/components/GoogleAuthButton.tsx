@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { ErrorMessage } from "@/components/common/forms";
 import { Button } from "@/components/ui/button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isGoogleSignInAvailable } from "../utils/googleAvailability";
+import { withNext } from "../utils/withNext";
 
 const GOOGLE_ERROR = "Couldn't start Google sign-in. Try again.";
 const GOOGLE_OFF = "Google sign-in isn't set up here. Use your email instead.";
@@ -12,36 +14,33 @@ export function GoogleAuthButton({ next }: { next?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  function fail(message: string) {
+    setError(message);
+    setPending(false);
+  }
+
   async function handleClick() {
     setPending(true);
     setError(null);
 
     try {
       if (!(await isGoogleSignInAvailable())) {
-        setError(GOOGLE_OFF);
-        setPending(false);
+        fail(GOOGLE_OFF);
         return;
       }
 
-      const supabase = createBrowserSupabaseClient();
-      const callbackUrl = `${window.location.origin}/auth/callback`;
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: next
-            ? `${callbackUrl}?next=${encodeURIComponent(next)}`
-            : callbackUrl,
-        },
-      });
+      const { error: oauthError } =
+        await createBrowserSupabaseClient().auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: withNext(`${window.location.origin}/auth/callback`, next),
+          },
+        });
 
-      if (oauthError) {
-        // Never show Supabase's raw text.
-        setError(GOOGLE_ERROR);
-        setPending(false);
-      }
+      // Never show Supabase's raw text.
+      if (oauthError) fail(GOOGLE_ERROR);
     } catch {
-      setError(GOOGLE_ERROR);
-      setPending(false);
+      fail(GOOGLE_ERROR);
     }
   }
 
@@ -75,11 +74,7 @@ export function GoogleAuthButton({ next }: { next?: string }) {
         </svg>
         Sign in with Google
       </Button>
-      {error && (
-        <p role="alert" className="text-body-sm leading-6 text-danger">
-          {error}
-        </p>
-      )}
+      <ErrorMessage message={error} className="leading-6" />
     </div>
   );
 }

@@ -1,12 +1,9 @@
 const STORAGE_PREFIX = "wizard-draft:"
 
 /**
- * How long a draft is trusted before loadDraft treats it as expired and
- * discards it. Onboarding drafts can hold personal data (phone, location,
- * emergency contact details) - letting them live in localStorage forever on
- * a shared or public machine is a real exposure for a volunteer who
- * abandons the form partway through. Recovering an in-progress draft is
- * still the point of this module; it just shouldn't outlive a day.
+ * Drafts expire after a day: onboarding drafts hold personal data (phone,
+ * location, emergency contact), which shouldn't sit in localStorage on a
+ * shared computer after someone abandons the form.
  */
 const DEFAULT_DRAFT_TTL_MS = 24 * 60 * 60 * 1000
 
@@ -30,15 +27,9 @@ function isStoredDraft(value: unknown): value is StoredDraft<unknown> {
 }
 
 /**
- * Loads a previously saved draft for the given formId.
- *
- * Returns `undefined` when there is no draft, the stored value is not valid
- * JSON, the draft is older than `ttlMs` (default 24h - see
- * DEFAULT_DRAFT_TTL_MS), or localStorage is unavailable (server rendering,
- * private browsing with storage disabled, etc.) — callers should treat all
- * of these the same as "no draft" rather than special-casing them. An
- * expired draft is also actively cleared, so it doesn't linger even if this
- * formId is never loaded again.
+ * The saved draft for `formId`, or undefined when there is none, it is
+ * unreadable or older than `ttlMs`, or storage is unavailable. An expired
+ * draft is also removed.
  */
 export function loadDraft<T>(formId: string, ttlMs: number = DEFAULT_DRAFT_TTL_MS): T | undefined {
   if (typeof window === "undefined") return undefined
@@ -61,12 +52,7 @@ export function loadDraft<T>(formId: string, ttlMs: number = DEFAULT_DRAFT_TTL_M
   }
 }
 
-/**
- * Persists a draft for the given formId, stamped with the current time so
- * loadDraft can expire it later. Silently no-ops during server rendering or
- * when storage is unavailable (quota exceeded, disabled, private browsing)
- * rather than throwing and breaking the form.
- */
+/** Saves a draft, stamped so loadDraft can expire it. Does nothing when storage is unavailable. */
 export function saveDraft<T>(formId: string, values: T): void {
   if (typeof window === "undefined") return
 

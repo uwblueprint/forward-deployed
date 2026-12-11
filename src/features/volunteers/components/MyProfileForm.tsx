@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation"
 import { LockIcon, MailIcon, UserIcon } from "lucide-react"
 import { z } from "zod"
 
-import { AvailabilityGrid } from "@/components/common/availability-grid"
+import { ErrorMessage } from "@/components/common/forms"
 import { Button } from "@/components/ui/button"
 import { DialogClose, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
-import { createBrowserSupabaseClient } from "@/lib/supabase/client"
+import { discardUpload, uploadToSlot } from "@/lib/browser-upload"
 import { cn } from "@/lib/utils"
 
 import {
@@ -26,7 +26,7 @@ import {
   updateUserNameAction,
 } from "../api/actions"
 import type { MyProfile } from "../api/myProfile"
-import { availabilitySchema, personalDetailsSchema, userNameSchema } from "../schemas/volunteerSchema"
+import { onboardingDetailsSchema, userNameSchema } from "../schemas/volunteerSchema"
 import {
   BIO_MAX_LENGTH,
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -35,11 +35,8 @@ import {
 } from "../schemas/volunteerSettingsSchema"
 import { AccountSettings } from "./AccountSettings"
 import { AvatarUpload } from "./AvatarUpload"
+import { AvailabilityFieldset, errorsFor, type FieldErrors } from "./formFields"
 import { NotificationSettings } from "./NotificationSettings"
-
-type FieldErrors = Partial<Record<string, string[]>>
-
-const detailsSchema = personalDetailsSchema.extend(availabilitySchema.shape)
 
 type Name = { firstName: string; lastName: string }
 type Details = NonNullable<MyProfile["details"]>
@@ -89,7 +86,7 @@ export interface MyProfileSettings {
   notifications: NotificationPreferences
 }
 
-export interface MyProfileFormProps {
+interface MyProfileFormProps {
   profile: MyProfile
   /**
    * "modal" fills the Settings modal's body and footer (inside SettingsModal);
@@ -150,6 +147,7 @@ export function MyProfileForm({
   const changed = nameChanged || detailsChanged || bioChanged || notificationsChanged || avatarChanged
   const shownAvatar = avatarDraft === "remove" ? null : (avatarDraft?.preview ?? avatarSrc)
   const Heading = variant === "modal" ? "h3" : "h2"
+  const { invalid, error: fieldError } = errorsFor(errors)
 
   function editName(patch: Partial<typeof name>) {
     setName((current) => ({ ...current, ...patch }))
@@ -193,19 +191,6 @@ export function MyProfileForm({
     setStatus("")
   }
 
-  function invalid(field: string) {
-    return errors[field] ? { "aria-invalid": true, "aria-describedby": `${field}-error` } : {}
-  }
-
-  function fieldError(field: string) {
-    const message = errors[field]?.[0]
-    return message ? (
-      <p id={`${field}-error`} role="alert" className="text-body-sm text-danger">
-        {message}
-      </p>
-    ) : null
-  }
-
   async function save() {
     if (inFlight.current) return
     setStatus("")
@@ -220,7 +205,7 @@ export function MyProfileForm({
     }
 
     const parsedName = nameChanged ? userNameSchema.safeParse(name) : null
-    const parsedDetails = detailsChanged ? detailsSchema.safeParse(details) : null
+    const parsedDetails = detailsChanged ? onboardingDetailsSchema.safeParse(details) : null
     const parsedBio = bioChanged ? bioSchema.safeParse(bio) : null
     if (parsedName?.success === false || parsedDetails?.success === false || parsedBio?.success === false) {
       showErrors({
@@ -321,15 +306,11 @@ export function MyProfileForm({
     const { file, preview } = draft
     const slot = await prepareAvatarUploadAction({ type: file.type, size: file.size }).catch(() => null)
     if (!slot?.ok) return slot?.error ?? fallback
-    const storage = createBrowserSupabaseClient().storage.from("avatars")
-    const upload = await storage
-      .uploadToSignedUrl(slot.data.path, slot.data.token, file, { contentType: file.type })
-      .catch(() => ({ error: true }))
-    if (upload.error) return fallback
+    if (!(await uploadToSlot("avatars", slot.data, file).catch(() => false))) return fallback
     const result = await setMyAvatarAction(slot.data.path).catch(() => null)
     if (!result?.ok) {
       // Nothing points at it: best effort, so it doesn't linger.
-      await storage.remove([slot.data.path]).catch(() => null)
+      await discardUpload("avatars", slot.data.path)
       return result?.error ?? fallback
     }
     setAvatarSrc(preview)
@@ -515,14 +496,11 @@ export function MyProfileForm({
         {/* Not in Figma's Settings; ours since onboarding, kept below a rule like Figma's avatar row. */}
         {details && (
           <div className="border-t border-border pt-5">
-            <fieldset
-              className="flex flex-col gap-2"
-              aria-describedby={errors.availability ? "availability-error" : undefined}
-            >
-              <legend className="mb-2 text-body-sm font-medium">Weekly availability</legend>
-              <AvailabilityGrid value={details.availability} onChange={(availability) => editDetails({ availability })} />
-              {fieldError("availability")}
-            </fieldset>
+            <AvailabilityFieldset
+              value={details.availability}
+              onChange={(availability) => editDetails({ availability })}
+              error={errors.availability?.[0]}
+            />
           </div>
         )}
       </TabsContent>
@@ -544,11 +522,7 @@ export function MyProfileForm({
   const actions = (
     <>
       <div className="flex min-w-0 flex-col gap-1 sm:mr-auto">
-        {formError && (
-          <p role="alert" className="text-body-sm text-danger">
-            {formError}
-          </p>
-        )}
+        <ErrorMessage message={formError} />
         <p role="status" className="text-body-sm text-muted-foreground">
           {status}
         </p>

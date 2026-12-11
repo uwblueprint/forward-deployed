@@ -125,7 +125,7 @@ describe("getVolunteerEventDocumentUrl", () => {
       ["event_id", EVENT_ID],
     ])
     expect(storage.from).toHaveBeenCalledWith("event-documents")
-    expect(storage.createSignedUrl).toHaveBeenCalledWith("org-1/doc.pdf", 60)
+    expect(storage.createSignedUrl).toHaveBeenCalledWith("org-1/doc.pdf", 60, undefined)
   })
 
   it("is not-found when the policy hides the document", async () => {

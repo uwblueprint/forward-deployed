@@ -7,7 +7,7 @@ function mapsHref(location: string) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
 }
 
-export type LocationPillProps = {
+type LocationPillProps = {
   /** Null when the place isn't set yet. */
   location: string | null
   className?: string
