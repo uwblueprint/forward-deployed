@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
+import { POPUP_ZOOM } from "./shared-classes"
+
 /*
  * Two layouts share the Dialog root, trigger, close, title and description:
  *
@@ -80,8 +82,7 @@ function DialogCloseIconButton({
   )
 }
 
-const POPUP_ANIMATION =
-  "duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+const POPUP_ANIMATION = `duration-100 outline-none ${POPUP_ZOOM}`
 
 // Figma `dialog` is unthemed (raw white, slate border, radius 6, padding 24). It follows
 // the Spacing page rule for dialogs and smaller modals instead: radius 8, padding 16,
@@ -301,7 +302,6 @@ export {
   DialogFooter,
   DialogHeader,
   DialogOverlay,
-  DialogPortal,
   DialogTitle,
   DialogTrigger,
   ModalBody,

@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { AppRole } from "@/lib/adapters/types"
-import { setUserRoleSchema } from "../schemas"
+import { setUserRoleSchema } from "../schemas/teamSchema"
 import { adminSession } from "./session"
 
 export type SetUserRoleReason = "self" | "not-found" | "forbidden" | "backend"
@@ -24,9 +24,7 @@ export async function setUserRole(targetUserId: string, newRole: AppRole): Promi
   }
 
   const session = await adminSession()
-  if (!session.ok) {
-    return { ok: false, reason: session.error.type === "unauthenticated" ? "unauthenticated" : "forbidden" }
-  }
+  if (!session.ok) return { ok: false, reason: session.error.type }
 
   const { error } = await session.supabase.rpc("set_user_role", {
     target_user_id: parsed.data.targetUserId,

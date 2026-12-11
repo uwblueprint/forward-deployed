@@ -1,14 +1,14 @@
 "use client"
 
-import { ArrowUpRightIcon, FileTextIcon, Trash2Icon, UploadIcon } from "lucide-react"
-import { useId, useRef, useState } from "react"
+import { Trash2Icon, UploadIcon } from "lucide-react"
+import { useId } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatFileSize } from "@/lib/format"
 
-import { EVENT_FILE_RULES } from "../schemas/eventFiles"
 import { eventDocumentHref } from "../utils/staffEventLinks"
+import { FileTile, HiddenFileInput, OpenFileLink, useUploadField } from "./eventFileField"
 import { discardUpload, uploadEventFile } from "./eventFileUpload"
 import { newRowKey } from "./EventRolesField"
 
@@ -82,36 +82,30 @@ export function EventDocumentsField({
   disabled,
 }: EventDocumentsFieldProps) {
   const id = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
+  const { inputRef, uploading, uploadError, setUploadError, track, pick } = useUploadField(onUploadingChange)
   const message = uploadError ?? error
   const hintId = `${id}-hint`
 
   async function upload(files: File[]) {
-    setUploadError(null)
-    setUploading(true)
-    onUploadingChange?.(true)
     const room = MAX_DOCUMENTS - documents.length
     const added: DocumentDraft[] = []
     let problem: string | null = files.length > room ? `Attach up to ${MAX_DOCUMENTS} documents.` : null
-    for (const file of files.slice(0, Math.max(0, room))) {
-      const result = await uploadEventFile("document", file)
-      if (!result.ok) {
-        problem = `${file.name}: ${result.message}`
-        continue
+    await track(async () => {
+      for (const file of files.slice(0, Math.max(0, room))) {
+        const result = await uploadEventFile("document", file)
+        if (!result.ok) {
+          problem = `${file.name}: ${result.message}`
+          continue
+        }
+        added.push({
+          key: newRowKey("document"),
+          path: result.path,
+          title: titleFrom(file.name),
+          size: file.size,
+          extension: /\.([a-z0-9]+)$/i.exec(result.path)?.[1]?.toLowerCase() ?? null,
+        })
       }
-      added.push({
-        key: newRowKey("document"),
-        path: result.path,
-        title: titleFrom(file.name),
-        size: file.size,
-        extension: /\.([a-z0-9]+)$/i.exec(result.path)?.[1]?.toLowerCase() ?? null,
-      })
-    }
-    setUploading(false)
-    onUploadingChange?.(false)
-    if (inputRef.current) inputRef.current.value = ""
+    })
     setUploadError(problem)
     if (added.length > 0) onChange([...documents, ...added])
   }
@@ -135,10 +129,7 @@ export function EventDocumentsField({
               .join(" · ")
             return (
               <li key={document.key} className="flex flex-col gap-1">
-                <div className="flex items-center gap-2.5 rounded-xl border border-border-default bg-background p-2">
-                  <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
-                    <FileTextIcon className="size-4" />
-                  </span>
+                <FileTile>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <Input
                       aria-label={`Document ${index + 1} title`}
@@ -156,15 +147,10 @@ export function EventDocumentsField({
                     <span className="text-caption-sm text-muted-foreground">{detail}</span>
                   </div>
                   {eventId && document.id && (
-                    <a
+                    <OpenFileLink
                       href={eventDocumentHref(eventId, document.id)}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`Open ${document.title || `document ${index + 1}`} (opens in a new tab)`}
-                      className="flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <ArrowUpRightIcon aria-hidden className="size-4" />
-                    </a>
+                      label={`Open ${document.title || `document ${index + 1}`} (opens in a new tab)`}
+                    />
                   )}
                   <Button
                     type="button"
@@ -177,7 +163,7 @@ export function EventDocumentsField({
                   >
                     <Trash2Icon />
                   </Button>
-                </div>
+                </FileTile>
                 {rowError && (
                   <p id={errorId} className="text-body-sm text-danger">
                     {rowError}
@@ -196,7 +182,7 @@ export function EventDocumentsField({
           size="lg"
           disabled={disabled || uploading || documents.length >= MAX_DOCUMENTS}
           aria-describedby={hintId}
-          onClick={() => inputRef.current?.click()}
+          onClick={pick}
         >
           <UploadIcon aria-hidden data-icon="inline-start" />
           {uploading ? "Uploading…" : "Attach Documents"}
@@ -211,19 +197,13 @@ export function EventDocumentsField({
         </p>
       )}
 
-      <input
-        ref={inputRef}
-        type="file"
+      <HiddenFileInput
+        inputRef={inputRef}
+        kind="document"
+        label="Document files"
         multiple
-        accept={EVENT_FILE_RULES.document.accept}
-        aria-label="Document files"
-        tabIndex={-1}
-        className="sr-only"
         disabled={disabled || uploading}
-        onChange={(event) => {
-          const files = Array.from(event.target.files ?? [])
-          if (files.length > 0) void upload(files)
-        }}
+        onFiles={(files) => void upload(files)}
       />
     </div>
   )

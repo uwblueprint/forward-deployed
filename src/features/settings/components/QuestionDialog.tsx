@@ -28,7 +28,7 @@ import {
   type CustomFieldEntityType,
   type CustomFieldType,
 } from "../schemas/settingsSchema"
-import { FieldError, errorMessage, fieldErrorsOf } from "./formHelpers"
+import { FieldError, FormAlert, errorMessage, fieldErrorsOf } from "./formHelpers"
 import { TextListEditor } from "./TextListEditor"
 
 export const QUESTION_TYPE_LABELS: Record<CustomFieldType, string> = {
@@ -56,7 +56,7 @@ export type QuestionDialogProps = {
 }
 
 /** Adds or edits one custom question. */
-export function QuestionDialog({ entityType, question, trigger, eventId, allowFileType = false }: QuestionDialogProps) {
+export function QuestionDialog({ trigger, ...formProps }: QuestionDialogProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -64,15 +64,7 @@ export function QuestionDialog({ entityType, question, trigger, eventId, allowFi
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-lg">
         {/* Mounted only while open, so each opening starts from the saved question. */}
-        {open && (
-          <QuestionForm
-            entityType={entityType}
-            question={question}
-            eventId={eventId}
-            allowFileType={allowFileType}
-            onDone={() => setOpen(false)}
-          />
-        )}
+        {open && <QuestionForm {...formProps} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   )
@@ -82,15 +74,9 @@ function QuestionForm({
   entityType,
   question,
   eventId,
-  allowFileType,
+  allowFileType = false,
   onDone,
-}: {
-  entityType: CustomFieldEntityType
-  question?: CustomQuestion
-  eventId?: string
-  allowFileType: boolean
-  onDone: () => void
-}) {
+}: Omit<QuestionDialogProps, "trigger"> & { onDone: () => void }) {
   const router = useRouter()
   const idPrefix = useId()
   const [fieldName, setFieldName] = useState(question?.fieldName ?? "")
@@ -224,11 +210,7 @@ function QuestionForm({
         Required
       </Label>
 
-      {formError && (
-        <p role="alert" className="text-body-sm text-danger">
-          {formError}
-        </p>
-      )}
+      <FormAlert message={formError} />
 
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>

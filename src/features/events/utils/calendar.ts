@@ -22,7 +22,7 @@ export function zonedDay(instant: string | number | Date): string {
 }
 
 /** The day an event starts on. A multi-day event sits on its first day. */
-export function eventDay(event: Pick<Event, "starts_at">): string {
+function eventDay(event: Pick<Event, "starts_at">): string {
   return zonedDay(event.starts_at)
 }
 

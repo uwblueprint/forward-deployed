@@ -2,6 +2,7 @@
 
 import type { UploadSlot } from "@/lib/uploads"
 
+import type { OrganizationFileKind } from "../schemas/organizationFileRules"
 import type { OrganizationSettings } from "../schemas/settingsSchema"
 import type { CustomQuestion, SettingsResult } from "./adminContext"
 import { createCustomField, deleteCustomField, reorderCustomFields, updateCustomField } from "./customFields"
@@ -10,7 +11,6 @@ import {
   removeOrganizationFile,
   saveOrganizationFile,
   type OrganizationFile,
-  type OrganizationFileKind,
 } from "./organizationFiles"
 import { updateOrganizationSettings } from "./organizationSettings"
 

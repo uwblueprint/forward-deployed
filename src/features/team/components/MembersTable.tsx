@@ -18,7 +18,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { AppRole } from "@/lib/adapters/types"
 
 import { setUserRoleAction } from "../api/actions"
-import type { SetUserRoleResult } from "../api/setUserRole"
 import type { TeamMember } from "../types"
 import { setUserRoleErrorMessage } from "./errorMessages"
 import { ROLE_LABELS, ROLES } from "./roles"
@@ -74,27 +73,23 @@ function MemberRow({ member }: { member: TeamMember }) {
     setValue(member.role)
   }
 
-  function applyResult(result: SetUserRoleResult, newRole: AppRole) {
-    if (result.ok) {
-      setCommittedRole(newRole)
-      setValue(newRole)
-      setStatus({ kind: "success", message: "Role updated." })
-      setPendingChange(null)
-      return
-    }
-    setValue(committedRole)
-    setStatus({
-      kind: "error",
-      message: result.reason === "validation" ? "Check the selected role." : setUserRoleErrorMessage(result.reason),
-    })
-  }
-
-  function applyImmediately(newRole: AppRole) {
+  function save(newRole: AppRole) {
     setStatus(null)
     setValue(newRole)
     startTransition(async () => {
       const result = await setUserRoleAction(member.id, newRole)
-      applyResult(result, newRole)
+      if (result.ok) {
+        setCommittedRole(newRole)
+        setValue(newRole)
+        setStatus({ kind: "success", message: "Role updated." })
+        setPendingChange(null)
+        return
+      }
+      setValue(committedRole)
+      setStatus({
+        kind: "error",
+        message: result.reason === "validation" ? "Check the selected role." : setUserRoleErrorMessage(result.reason),
+      })
     })
   }
 
@@ -106,18 +101,8 @@ function MemberRow({ member }: { member: TeamMember }) {
       setValue(newRole)
       setPendingChange(newRole)
     } else {
-      applyImmediately(newRole)
+      save(newRole)
     }
-  }
-
-  function confirm() {
-    if (!pendingChange) return
-    const newRole = pendingChange
-    setStatus(null)
-    startTransition(async () => {
-      const result = await setUserRoleAction(member.id, newRole)
-      applyResult(result, newRole)
-    })
   }
 
   function cancelPendingChange() {
@@ -181,7 +166,7 @@ function MemberRow({ member }: { member: TeamMember }) {
             )}
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-              <Button type="button" onClick={confirm} disabled={pending}>
+              <Button type="button" onClick={() => pendingChange && save(pendingChange)} disabled={pending}>
                 {pending ? "Saving…" : "Confirm"}
               </Button>
             </DialogFooter>

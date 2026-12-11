@@ -33,6 +33,17 @@ export type ApplicantDocumentsError =
   | { type: "not-found" }
   | { type: "backend"; message: string }
 
+/** The caller's session, for admins and managers only. */
+export async function staffSession() {
+  const { supabase, user } = await getSession()
+  if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
+
+  const role = await getUserRole(user)
+  if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
+
+  return { ok: true as const, supabase, role, userId: user.id }
+}
+
 /** The resume columns of an application, as a ResumeFile, or null when only the stored file is known. */
 export function resumeFileOf(row: { resume_file_name: string | null; resume_file_size: number | null }): ResumeFile | null {
   return row.resume_file_name ? { name: row.resume_file_name, size: row.resume_file_size } : null
@@ -84,9 +95,9 @@ export async function getSignedWaiverUrl(
   volunteerId: string,
   waiverId: string
 ): Promise<Result<string, ApplicantDocumentsError>> {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-  if (!isStaffRole(await getUserRole(user))) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   if (!z.guid().safeParse(volunteerId).success || !z.guid().safeParse(waiverId).success) {
     return { ok: false, error: { type: "not-found" } }

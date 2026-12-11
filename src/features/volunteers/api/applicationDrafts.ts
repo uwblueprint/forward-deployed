@@ -4,6 +4,8 @@ import { isPlainObject } from "@/lib/isPlainObject"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
 
+import { myVolunteerId } from "./common"
+
 export type ApplicationDraftError =
   | { type: "validation"; message: string }
   | { type: "unauthenticated" }
@@ -21,31 +23,17 @@ export interface ApplicationDraft {
  * Plain server-side functions - not Server Actions. Call them from inside a
  * Server Action or Route Handler; do not add "use server" to this file.
  *
- * In-progress application answers, before submission - entirely separate
- * from `public.applications`, which is immutable once a row exists (see
- * docs/role-model.md, "Applications and volunteer status": no RLS policy or
- * column grant ever lets a volunteer edit a submitted application).
- * `application_drafts` has exactly one row per volunteer (volunteer_id is
- * its primary key), owner-only (not even staff can read it - nobody
- * reviews a draft), replaced wholesale on every save.
+ * In-progress application answers, separate from `public.applications`,
+ * which a volunteer can never edit once submitted. `application_drafts` has
+ * one owner-only row per volunteer (volunteer_id is its primary key),
+ * replaced wholesale on every save.
  *
- * loadDraft/deleteDraft don't look up the caller's volunteer_id themselves:
- * the table's RLS policy already restricts every row to
- * `volunteer_id = current_volunteer_id()`, and since that's the primary
- * key there's at most one row either way - an explicit app-side filter
- * would just be re-deriving what RLS already guarantees. saveDraft is
- * different: an insert/upsert needs an actual volunteer_id *value* to
- * write, which RLS can validate but can't supply.
+ * loadDraft/deleteDraft don't filter by volunteer: RLS already limits every
+ * row to `volunteer_id = current_volunteer_id()`, so there is at most one.
+ * saveDraft looks the id up because an upsert needs the value to write.
  *
- * Deliberately permissive about shape: unlike submitVolunteerApplication,
- * which requires a fully valid payload, a draft by definition can be
- * incomplete while someone is still filling it out. The only check here is
- * that it's a plain JSON object, since that's what the `responses` jsonb
- * column needs - not the full onboarding schema.
- *
- * This is independent of, and doesn't change, the wizard's existing
- * localStorage draft (see src/components/common/forms/wizardDraft.ts) -
- * wiring the two together is a later, frontend ticket.
+ * Deliberately permissive about shape: a draft can be incomplete, so the only
+ * check is that it's a plain JSON object, as the `responses` jsonb column needs.
  */
 export async function saveDraft(
   responses: unknown
@@ -60,18 +48,8 @@ export async function saveDraft(
     return { ok: false, error: { type: "unauthenticated" } }
   }
 
-  const { data: volunteer, error: volunteerError } = await supabase
-    .from("volunteers")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle()
-
-  if (volunteerError) {
-    return { ok: false, error: backendError("volunteers/applicationDrafts", volunteerError) }
-  }
-  if (!volunteer) {
-    return { ok: false, error: { type: "no-profile" } }
-  }
+  const volunteer = await myVolunteerId(supabase, user.id, "volunteers/applicationDrafts")
+  if (!volunteer.ok) return volunteer
 
   // PostgREST's generated upsert always puts every submitted column,
   // including the conflict target (volunteer_id), in the UPDATE's SET list
@@ -84,7 +62,7 @@ export async function saveDraft(
     // JSON-safe (isPlainObject doesn't check that deeply) - same trust
     // boundary as any other "store whatever JSON-looking value was sent"
     // jsonb write.
-    .upsert({ volunteer_id: volunteer.id, responses: responses as Record<string, Json> }, { onConflict: "volunteer_id" })
+    .upsert({ volunteer_id: volunteer.data, responses: responses as Record<string, Json> }, { onConflict: "volunteer_id" })
 
   if (error) {
     return { ok: false, error: backendError("volunteers/applicationDrafts", error) }
@@ -116,11 +94,7 @@ export async function loadDraft(): Promise<ApplicationDraftResult<ApplicationDra
   }
 }
 
-/**
- * Deletes the caller's own draft. Idempotent - succeeds whether or not one
- * existed, so a later ticket's post-submission cleanup can call this
- * unconditionally.
- */
+/** Deletes the caller's own draft. Succeeds whether or not one existed. */
 export async function deleteDraft(): Promise<ApplicationDraftResult<null>> {
   const { supabase, user } = await getSession()
 
@@ -128,9 +102,7 @@ export async function deleteDraft(): Promise<ApplicationDraftResult<null>> {
     return { ok: false, error: { type: "unauthenticated" } }
   }
 
-  // No filter needed: RLS's using clause already restricts this DELETE to
-  // the caller's own row (volunteer_id = current_volunteer_id()), and since
-  // that's the primary key there's at most one.
+  // No filter needed: RLS limits this DELETE to the caller's one row.
   const { error } = await supabase.from("application_drafts").delete()
 
   if (error) {

@@ -8,14 +8,18 @@ export { PageHeader } from "./PageHeader"
 export type { PageHeaderProps } from "./PageHeader"
 export { Panel } from "./Panel"
 export type { PanelProps } from "./Panel"
-export { StatusChip, statusChipVariants } from "./StatusChip"
+export { StatusChip } from "./StatusChip"
 export type { StatusChipProps, StatusChipSize, StatusTone } from "./StatusChip"
 export { CountBadge } from "./CountBadge"
 export type { CountBadgeProps } from "./CountBadge"
 export { TagList } from "./TagList"
-export { VOLUNTEER_STATUS_LABEL, VolunteerStatusChip } from "./VolunteerStatusChip"
+export {
+  APPLICATION_STATUS_LABEL,
+  ApplicationStatusChip,
+  VOLUNTEER_STATUS_LABEL,
+  VolunteerStatusChip,
+} from "./VolunteerStatusChips"
 export { LocationPill } from "./LocationPill"
 export type { LocationPillProps } from "./LocationPill"
 export { DocumentLink } from "./DocumentLink"
 export type { DocumentLinkProps } from "./DocumentLink"
-export { APPLICATION_STATUS_LABEL, ApplicationStatusChip } from "./ApplicationStatusChip"

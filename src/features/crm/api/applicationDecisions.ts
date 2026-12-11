@@ -120,7 +120,7 @@ export type BulkDecisionResult =
   | { ok: false; error: BulkDecisionError }
 
 /** Enough for any page of the queue a reviewer can tick through at once. */
-export const BULK_DECISION_LIMIT = 200
+const BULK_DECISION_LIMIT = 200
 
 const bulkSchema = z.object({
   items: z

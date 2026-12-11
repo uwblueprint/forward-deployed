@@ -4,11 +4,6 @@ import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 
 import { cn } from "@/lib/utils"
 
-/** Optional: shares one open delay across a group of tooltips. */
-function TooltipProvider({ ...props }: TooltipPrimitive.Provider.Props) {
-  return <TooltipPrimitive.Provider {...props} />
-}
-
 /**
  * A visual hint on hover or keyboard focus. It is not announced to screen
  * readers and does not open on touch, so the trigger must carry its own
@@ -58,4 +53,4 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger }
+export { Tooltip, TooltipContent, TooltipTrigger }

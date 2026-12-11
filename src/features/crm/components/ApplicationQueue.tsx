@@ -5,7 +5,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useMemo, useRef, useState } from "react"
 import { ArrowRightIcon, ChevronRightIcon, DownloadIcon, XIcon } from "lucide-react"
 
-import { CountBadge, PageHeader } from "@/components/common/data-display"
+import {
+  APPLICATION_STATUS_LABEL,
+  ApplicationStatusChip,
+  CountBadge,
+  PageHeader,
+} from "@/components/common/data-display"
 import { DataTable, type DataTableApi, type DataTableColumnDef } from "@/components/common/data-table"
 import { Banner } from "@/components/ui/banner"
 import { Button } from "@/components/ui/button"
@@ -17,7 +22,6 @@ import type { Enums } from "@/lib/supabase/database.types"
 import type { ApplicationDecision } from "../api/applicationDecisions"
 import type { ApplicationSummary } from "../api/applicationReview"
 import { applicationsCsv } from "./applicationsCsv"
-import { APPLICATION_STATUS_LABEL, ApplicationStatusBadge } from "./ApplicationStatusBadge"
 import { BulkDecisionDialog } from "./BulkDecisionDialog"
 import { applicantName, daysSince, formatDays, isOverdue, OVERDUE_AFTER_DAYS } from "./format"
 
@@ -75,7 +79,7 @@ function buildColumns(now: number): DataTableColumnDef<ApplicationSummary>[] {
       enableSorting: false,
       // The label, so searching "new" finds new applications.
       accessorFn: (a) => APPLICATION_STATUS_LABEL[a.status],
-      cell: ({ row }) => <ApplicationStatusBadge status={row.original.status} />,
+      cell: ({ row }) => <ApplicationStatusChip status={row.original.status} />,
     },
     {
       // Figma "Date": how long a new application has waited, or when a decided one was decided.

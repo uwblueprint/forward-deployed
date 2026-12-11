@@ -2,18 +2,12 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { CheckIcon, EllipsisIcon, XIcon } from "lucide-react"
+import { CheckIcon, XIcon } from "lucide-react"
 import { useMemo, useState, useTransition } from "react"
 
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { toast } from "@/components/ui/toast"
 import type { Event } from "@/lib/adapters/types"
 
@@ -24,14 +18,12 @@ import type { ReviewDecision } from "../api/registrationReview"
 import { formatEventDateTime } from "../utils/formatStaffEvent"
 import { reviewFailureMessage, reviewQueueLabel } from "../utils/reviewQueue"
 import { registrationReviewErrorMessage } from "./eventErrorMessages"
-import { nameOfRegistration, RegistrationStatusChip } from "./RegistrationDetailsDialog"
+import { nameOfRegistration } from "./RegistrationDetailsDialog"
 import { ReviewRegistrationDialog } from "./ReviewRegistrationDialog"
-import { RoleSelect } from "./RoleSelect"
 import { RosterFilters, type RosterFilterOption } from "./RosterFilters"
+import { actionsColumn, emailColumn, nameColumn, roleColumns, roleNameLookup } from "./rosterColumns"
 
 type QueueFilter = "pending" | "rejected"
-
-const emailOf = (registration: EventRegistration) => registration.volunteer?.user?.email ?? "—"
 
 export type PendingReviewTabProps = {
   event: Event
@@ -63,9 +55,7 @@ export function PendingReviewTab({ event, registrations, roles, toolbar, onError
   const queue = reviewQueueLabel(event)
   const requiresApproval = event.requires_approval
   const canAccept = event.status === "published"
-  const roleNames = useMemo(() => new Map(roles.map((role) => [role.id, role.name])), [roles])
-  const roleNameOf = (registration: EventRegistration) =>
-    registration.role_id ? (roleNames.get(registration.role_id) ?? null) : null
+  const roleNameOf = useMemo(() => roleNameLookup(roles), [roles])
 
   const waiting = useMemo(() => registrations.filter((r) => r.status === "pending"), [registrations])
   const rejected = useMemo(() => registrations.filter((r) => r.status === "rejected"), [registrations])
@@ -125,31 +115,8 @@ export function PendingReviewTab({ event, registrations, roles, toolbar, onError
   }
 
   const columns: DataTableColumnDef<EventRegistration>[] = [
-    {
-      id: "name",
-      header: "Name",
-      accessorFn: nameOfRegistration,
-      cell: ({ row }) => (
-        <span className="flex flex-wrap items-center gap-2 whitespace-normal">
-          {/* The row opens the review too; this is its keyboard and screen-reader way in. */}
-          <button
-            type="button"
-            onClick={() => setReviewing(row.original)}
-            className="rounded-sm text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {nameOfRegistration(row.original)}
-          </button>
-          {row.original.status !== "pending" && <RegistrationStatusChip registration={row.original} />}
-        </span>
-      ),
-    },
-    {
-      id: "email",
-      header: "Email",
-      accessorFn: emailOf,
-      // Long addresses may wrap, so the table fits its card and the row menu stays in view.
-      cell: ({ row }) => <span className="whitespace-normal wrap-anywhere">{emailOf(row.original)}</span>,
-    },
+    nameColumn(setReviewing, "pending"),
+    emailColumn,
     {
       id: "applied",
       header: "Date Applied",
@@ -157,73 +124,35 @@ export function PendingReviewTab({ event, registrations, roles, toolbar, onError
       enableGlobalFilter: false,
       cell: ({ row }) => <span className="whitespace-normal">{formatEventDateTime(row.original.created_at)}</span>,
     },
-    ...(roles.length > 0
-      ? [
-          {
-            id: "role",
-            header: "Role",
-            accessorFn: (r: EventRegistration) => roleNameOf(r) ?? "No role",
-            cell: ({ row }: { row: { original: EventRegistration } }) => (
-              // The menu renders in a portal, but its clicks still bubble to the row in React.
-              <div onClick={(clickEvent) => clickEvent.stopPropagation()}>
-                <RoleSelect
-                  registrationId={row.original.id}
-                  volunteerName={nameOfRegistration(row.original)}
-                  roleId={row.original.role_id}
-                  roles={roles}
-                  disabled={row.original.status !== "pending"}
-                  onError={onError}
-                />
-              </div>
-            ),
-          } satisfies DataTableColumnDef<EventRegistration>,
-        ]
-      : []),
-    {
-      id: "actions",
-      header: () => <span className="sr-only">Actions</span>,
-      enableSorting: false,
-      enableGlobalFilter: false,
-      cell: ({ row }) => {
-        const registration = row.original
-        const name = nameOfRegistration(registration)
-        const pending = registration.status === "pending"
-        return (
-          <div className="flex justify-end" onClick={(clickEvent) => clickEvent.stopPropagation()}>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button type="button" variant="ghost" size="icon" aria-label={`Actions for ${name}`} />}
-              >
-                <EllipsisIcon aria-hidden />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-auto min-w-48">
-                <DropdownMenuItem onClick={() => setReviewing(registration)}>
-                  {pending ? "Review registration" : "View registration"}
-                </DropdownMenuItem>
-                {pending && canAccept && (
-                  <DropdownMenuItem disabled={busy} onClick={() => decide([registration], "accept", false)}>
-                    Accept
-                  </DropdownMenuItem>
-                )}
-                {pending && (
-                  <DropdownMenuItem variant="destructive" disabled={busy} onClick={() => decide([registration], "reject", false)}>
-                    Reject
-                  </DropdownMenuItem>
-                )}
-                {registration.volunteer && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem render={<Link href={`/admin/volunteers/${registration.volunteer.id}`} />}>
-                      View profile
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        )
-      },
-    },
+    ...roleColumns(roles, roleNameOf, "pending", onError),
+    actionsColumn((registration) => {
+      const pending = registration.status === "pending"
+      return (
+        <>
+          <DropdownMenuItem onClick={() => setReviewing(registration)}>
+            {pending ? "Review registration" : "View registration"}
+          </DropdownMenuItem>
+          {pending && canAccept && (
+            <DropdownMenuItem disabled={busy} onClick={() => decide([registration], "accept", false)}>
+              Accept
+            </DropdownMenuItem>
+          )}
+          {pending && (
+            <DropdownMenuItem variant="destructive" disabled={busy} onClick={() => decide([registration], "reject", false)}>
+              Reject
+            </DropdownMenuItem>
+          )}
+          {registration.volunteer && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem render={<Link href={`/admin/volunteers/${registration.volunteer.id}`} />}>
+                View profile
+              </DropdownMenuItem>
+            </>
+          )}
+        </>
+      )
+    }),
   ]
 
   const intro = requiresApproval

@@ -5,7 +5,7 @@ import { InitialsAvatar, LocationPill } from "@/components/common/data-display"
 import { buttonVariants } from "@/components/ui/button"
 import type { Event } from "@/lib/adapters/types"
 
-import { formatEventDay } from "../utils/formatEvent"
+import { formatEventDay, formatImpactHours } from "../utils/formatEvent"
 import { formatCompactTimeRange } from "../utils/formatStaffEvent"
 import { eventCoverUrl } from "../utils/volunteerEvents"
 import { EventStatusChip, eventChip } from "./EventStatusChip"
@@ -77,11 +77,6 @@ export function RegisteredEventList({
   )
 }
 
-/** Hours as "2", "2.5": one decimal at most. */
-function formatHours(hours: number) {
-  return String(Math.round(hours * 10) / 10)
-}
-
 interface ImpactCardProps {
   name: string
   email: string
@@ -114,7 +109,7 @@ export function ImpactCard({ name, email, hours, eventsCompleted, avatarSrc = nu
             <dt className="flex items-center justify-between gap-2 text-caption-md text-muted-foreground">
               Volunteer hours <TimerIcon aria-hidden className="size-4" />
             </dt>
-            <dd className="text-header-md">{formatHours(hours)}</dd>
+            <dd className="text-header-md">{formatImpactHours(hours)}</dd>
           </div>
           <div className="flex flex-col gap-1 rounded-lg bg-muted p-3">
             <dt className="flex items-center justify-between gap-2 text-caption-md text-muted-foreground">

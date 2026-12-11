@@ -1,14 +1,14 @@
 import { getUserRole } from "@/features/auth"
 import { creditedHours } from "@/lib/hours"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import type { Result } from "@/lib/result"
+import { isStaffRole } from "@/lib/roles"
 import { backendError } from "@/lib/server-errors"
+import { getSession } from "@/lib/supabase/session"
 
 export type AnalyticsReportError =
   | { type: "unauthenticated" }
   | { type: "forbidden" }
   | { type: "backend"; message: string }
-
-export type AnalyticsReportResult<T> = { ok: true; data: T } | { ok: false; error: AnalyticsReportError }
 
 export interface CompletedEventRow {
   id: string
@@ -43,15 +43,12 @@ const PAGE_SIZE = 1000
  * Staff-only (admin and manager). RLS scopes every table to the caller's
  * organization.
  */
-export async function getAnalyticsReport(): Promise<AnalyticsReportResult<AnalyticsReport>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+export async function getAnalyticsReport(): Promise<Result<AnalyticsReport, AnalyticsReportError>> {
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const role = await getUserRole(user)
-  if (role !== "admin" && role !== "manager") return { ok: false, error: { type: "forbidden" } }
+  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
 
   const [events, volunteers, attendance] = await Promise.all([
     allRows((from, to) =>

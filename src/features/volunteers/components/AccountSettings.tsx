@@ -22,6 +22,7 @@ import { toast } from "@/components/ui/toast"
 import { deleteMyAccountAction } from "../api/actions"
 import type { DeleteAccountError } from "../api/deleteAccount"
 import { DELETE_ACCOUNT_CONFIRMATION } from "../schemas/volunteerSettingsSchema"
+import { FieldError } from "./formFields"
 
 export interface AccountSettingsProps {
   /** Admins and managers can't delete their own account, so they get a note instead of the button. */
@@ -128,11 +129,7 @@ export function AccountSettings({ canDeleteAccount }: AccountSettingsProps) {
                   setError(null)
                 }}
               />
-              {error && (
-                <p id={errorId} role="alert" className="text-body-sm text-danger">
-                  {error}
-                </p>
-              )}
+              <FieldError id={errorId} message={error} />
             </div>
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline" disabled={deleting} />}>

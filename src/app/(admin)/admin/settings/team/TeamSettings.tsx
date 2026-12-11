@@ -9,17 +9,9 @@ export async function TeamSettings() {
 
   const [membersResult, invitesResult] = await Promise.all([listMembers(), listUnusedInvites()])
 
-  if (!membersResult.ok) {
-    console.error("Failed to load team members", membersResult.error)
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Couldn&apos;t load the team</AlertTitle>
-        <AlertDescription>Refresh the page to try again.</AlertDescription>
-      </Alert>
-    )
-  }
-  if (!invitesResult.ok) {
-    console.error("Failed to load team invites", invitesResult.error)
+  if (!membersResult.ok) console.error("Failed to load team members", membersResult.error)
+  else if (!invitesResult.ok) console.error("Failed to load team invites", invitesResult.error)
+  if (!membersResult.ok || !invitesResult.ok) {
     return (
       <Alert variant="destructive">
         <AlertTitle>Couldn&apos;t load the team</AlertTitle>

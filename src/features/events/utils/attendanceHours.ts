@@ -2,7 +2,7 @@
 export const MAX_CREDITED_HOURS = 24
 
 /** Quarter hours, so every value fits the column's two decimals exactly. */
-export function isQuarterHour(hours: number): boolean {
+function isQuarterHour(hours: number): boolean {
   return Number.isInteger(hours * 4)
 }
 

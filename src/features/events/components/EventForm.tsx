@@ -40,6 +40,7 @@ import {
 } from "./EventSettingsDialogs"
 import { EventWaiverField } from "./EventWaiverField"
 import { NO_REPEAT, RepeatEnds, repeatDraftError, repeatInput, RepeatSelect, type RepeatDraft } from "./RepeatFields"
+import { ErrorAlert } from "./ErrorAlert"
 
 export type EventFormProps = {
   /** The event being edited; leave out to create one. */
@@ -323,11 +324,16 @@ export function EventForm({ event, categories, questions: registrationQuestions,
   function set(field: keyof Values, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
     // The message was about the old value.
-    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current))
+    clearError(field)
   }
 
   function clearError(field: keyof FieldErrors) {
     setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current))
+  }
+
+  function changeRepeat(next: RepeatDraft) {
+    setRepeat(next)
+    clearError("repeat")
   }
 
   /** The parts that go with the event's own fields; on an edit, only the lists that changed. */
@@ -593,10 +599,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
                 <RepeatSelect
                   value={repeat}
                   disabled={locked}
-                  onChange={(next) => {
-                    setRepeat(next)
-                    clearError("repeat")
-                  }}
+                  onChange={changeRepeat}
                 />
               )}
             </div>
@@ -619,10 +622,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
                 minDate={dayOf(values.starts_at)}
                 error={fieldErrors.repeat}
                 disabled={locked}
-                onChange={(next) => {
-                  setRepeat(next)
-                  clearError("repeat")
-                }}
+                onChange={changeRepeat}
               />
             )}
 
@@ -729,11 +729,7 @@ export function EventForm({ event, categories, questions: registrationQuestions,
           </section>
         </div>
 
-        {formError && (
-          <Alert variant="destructive">
-            <AlertDescription>{formError}</AlertDescription>
-          </Alert>
-        )}
+        <ErrorAlert message={formError} />
         {unpublished && (
           // The button pressed is gone; focus lands here so the reason is in view, just above the next step.
           <Alert ref={noticeRef} tabIndex={-1} variant="warning" className="outline-none focus-visible:ring-3 focus-visible:ring-ring/50">

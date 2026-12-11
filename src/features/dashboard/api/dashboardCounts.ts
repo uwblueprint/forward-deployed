@@ -23,12 +23,9 @@ export interface DashboardCounts {
 }
 
 /**
- * Plain server-side function - not a Server Action. Call it from inside a
- * Server Action or Route Handler; do not add "use server" to this file.
- *
- * Staff-only (admin and manager). RLS scopes every table to the caller's
- * organization, same as the rest of the query layer - see events.ts's doc
- * comment.
+ * Plain server-side function - not a Server Action; do not add "use server"
+ * to this file. Staff-only (admin and manager). RLS scopes every table to the
+ * caller's organization.
  */
 export async function getDashboardCounts(): Promise<DashboardCountsResult<DashboardCounts>> {
   const { supabase, user } = await getSession()

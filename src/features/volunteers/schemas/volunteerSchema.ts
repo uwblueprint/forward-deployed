@@ -11,8 +11,6 @@ import { SHIFTS, WEEKDAYS } from "@/lib/availability-slots"
  * never forces a form-engine rewrite.
  */
 
-export { SHIFTS, WEEKDAYS }
-
 const weekdayEnum = z.enum(WEEKDAYS, "Pick a valid weekday")
 const shiftEnum = z.enum(SHIFTS, "Pick a shift preference")
 
@@ -23,13 +21,8 @@ const PHONE_PATTERN = /^[0-9+()\-\s]{7,20}$/
 
 // --- Independent field groups -------------------------------------------------
 
-// Only phone/location (volunteers table) live here. first_name/last_name
-// (users table) are collected at registration (see #19) and no longer
-// re-collected by this wizard - the component displays the already-saved
-// name as a prefilled, read-only value instead of asking for it twice.
-// Email isn't collected here at all either: it's already on the users
-// table, mirrored from auth.users by a DB trigger, and is not updatable
-// through this form (see access_control.sql's grants).
+// Name and email aren't here: they live on the users table, set at sign-up
+// (the wizard shows them read-only), and email isn't updatable through it.
 export const personalDetailsSchema = z.object({
   phone: z.string().trim().regex(PHONE_PATTERN, "Enter a valid phone number"),
   location: z.string().trim().min(1, "Location is required"),
@@ -155,19 +148,10 @@ export const resumeFileSchema = z.object({
 })
 
 // --- Four composed onboarding steps, matching the frozen Figma design ----------
-// Skills and emergency contact are no longer collected at onboarding at all -
-// the design replaced them with the organization's own configurable
-// questions. Only a later profile edit (volunteerProfileUpdateSchema below)
-// still offers them.
-//
-// Step 3 ("Questions") also includes the organization's custom questions,
-// fetched at runtime and validated with validateCustomFieldAnswers
-// (src/lib/customFieldAnswers.ts) - not part of this static schema, since
-// they vary per organization. stepThreeSchema only covers this step's one
-// fixed field, the resume.
-
-// Date of birth is asked only here: the profile-edit forms don't show it, so
-// volunteerProfileUpdateSchema below leaves it out.
+// The design replaced skills and the emergency contact with the organization's
+// own questions, which vary per organization and are checked with
+// validateCustomFieldAnswers: stepThreeSchema is only the resume. Date of birth
+// is asked only here, so volunteerProfileUpdateSchema leaves it out.
 export const stepOneSchema = personalDetailsSchema.extend(dateOfBirthSchema.shape)
 export const stepTwoSchema = availabilitySchema
 export const stepThreeSchema = resumeSchema
@@ -185,18 +169,12 @@ export type PersonalDetails = z.infer<typeof personalDetailsSchema>
 export type DateOfBirth = z.infer<typeof dateOfBirthSchema>
 export type ResumeFile = z.infer<typeof resumeFileSchema>
 export type Availability = z.infer<typeof availabilitySchema>
-export type AvailabilitySlot = z.infer<typeof availabilitySlotSchema>
 export type Skills = z.infer<typeof skillsSchema>
 export type EmergencyContact = z.infer<typeof emergencyContactSchema>
 export type Consent = z.infer<typeof consentSchema>
 export type Resume = z.infer<typeof resumeSchema>
 
 export type VolunteerOnboardingStepOne = z.infer<typeof stepOneSchema>
-export type VolunteerOnboardingStepTwo = z.infer<typeof stepTwoSchema>
-export type VolunteerOnboardingStepThree = z.infer<typeof stepThreeSchema>
-export type VolunteerOnboardingStepFour = z.infer<typeof stepFourSchema>
-
-export type VolunteerOnboardingPayload = z.infer<typeof volunteerOnboardingSchema>
 
 // --- Profile edits after onboarding --------------------------------------------
 
@@ -230,6 +208,14 @@ export const volunteerProfileUpdateSchema = personalDetailsSchema
   })
 
 export type VolunteerProfileUpdate = z.infer<typeof volunteerProfileUpdateSchema>
+
+/**
+ * What an existing profile saves from the wizard's first two steps, and from
+ * My Profile, which has no date of birth field: so the date is optional here.
+ */
+export const onboardingDetailsSchema = personalDetailsSchema
+  .extend(availabilitySchema.shape)
+  .extend(dateOfBirthSchema.partial().shape)
 
 /** A person's name, as collected at signup. */
 export const userNameSchema = z.object({

@@ -1,15 +1,14 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import { validateCustomFieldAnswers, type CustomField } from "@/lib/customFieldAnswers"
 import { fullName } from "@/lib/format"
 import { CHECK_VIOLATION, RLS_VIOLATION, UNIQUE_VIOLATION } from "@/lib/pg-errors"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
 import { backendError } from "@/lib/server-errors"
-import { getSession } from "@/lib/supabase/session"
 
 import type { EventStatus } from "../utils/eventState"
+import { staffSession } from "./staffContext"
+import { invalid } from "./validation"
 
 export type AddVolunteerError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -76,15 +75,6 @@ function mapWriteError(error: { code?: string; message: string }): AddVolunteerE
   return backendError("events/staffRegistrations", error)
 }
 
-async function staffSession() {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
-  return { ok: true as const, supabase }
-}
-
 type Supabase = Extract<Awaited<ReturnType<typeof staffSession>>, { ok: true }>["supabase"]
 
 /**
@@ -103,7 +93,7 @@ async function registrationQuestionsFor(supabase: Supabase, eventId: string) {
 }
 
 /** The first required question only the volunteer can answer (a file upload), if any. */
-export function requiredFileQuestion(questions: Pick<CustomField, "field_type" | "required" | "field_name">[]) {
+function requiredFileQuestion(questions: Pick<CustomField, "field_type" | "required" | "field_name">[]) {
   return questions.find((question) => question.field_type === "file" && question.required) ?? null
 }
 
@@ -202,9 +192,7 @@ export async function addVolunteerToEvent(
   roleId: string | null = null
 ): Promise<AddVolunteerResult<{ id: string }>> {
   const parsed = addSchema.safeParse({ eventId, volunteerId, roleId })
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return invalid(parsed.error)
 
   const session = await staffSession()
   if (!session.ok) return session

@@ -1,6 +1,5 @@
 "use client"
 
-import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react"
@@ -13,6 +12,7 @@ import { BreadcrumbTrail, type BreadcrumbItem } from "@/components/common/data-d
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
+import { BrandMark } from "./BrandMark"
 import { TopBarTrailProvider, type RegisterTopBarTrail } from "./TopBarTrail"
 
 export type NavItem = {
@@ -269,11 +269,6 @@ function findActiveEntry(pathname: string, entries: NavEntry[]) {
       const longer = entry.item.href.length - best.item.href.length
       return longer > 0 || (longer === 0 && entry.parent && !best.parent) ? entry : best
     }, undefined)
-}
-
-// The UW Blueprint mark, shown as a circle. Decorative: the title beside it names the app.
-function BrandMark() {
-  return <Image src="/brand/uwblueprint.png" alt="" width={32} height={32} className="size-8 shrink-0 rounded-full" />
 }
 
 function PrimaryAction({ item: { label, href, icon: Icon }, onNavigate }: { item: NavItem; onNavigate?: () => void }) {

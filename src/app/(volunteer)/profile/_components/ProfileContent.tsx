@@ -2,14 +2,8 @@ import { redirect } from "next/navigation"
 
 import { ErrorState } from "@/components/common/states"
 import { ModalBody } from "@/components/ui/dialog"
-import { MyProfileForm, getMyProfile, getMySettings } from "@/features/volunteers"
+import { MyProfileForm, getMyProfile, getMySettings, supportContactEmail } from "@/features/volunteers"
 import { publicFileUrl } from "@/lib/storage"
-
-/** Where "Contact support" writes to. Unset, the link isn't shown: there is nobody to write to. */
-function contactEmail(): string | null {
-  const value = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim()
-  return value && value.includes("@") ? value : null
-}
 
 /** Loads the volunteer's own profile for the Settings modal and the standalone /profile page. Render inside <Suspense>. */
 export async function ProfileContent({ variant }: { variant: "page" | "modal" }) {
@@ -30,7 +24,7 @@ export async function ProfileContent({ variant }: { variant: "page" | "modal" })
     <MyProfileForm
       profile={result.data}
       variant={variant}
-      contactEmail={contactEmail()}
+      contactEmail={supportContactEmail()}
       settings={
         volunteer && {
           avatarSrc: publicFileUrl("avatars", volunteer.avatarPath),

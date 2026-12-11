@@ -16,7 +16,3 @@ export const createInvitationSchema = z.object({
 export const revokeInvitationSchema = z.object({
   invitationId: z.uuid("Enter a valid invitation id."),
 })
-
-export type SetUserRoleInput = z.infer<typeof setUserRoleSchema>
-export type CreateInvitationInput = z.infer<typeof createInvitationSchema>
-export type RevokeInvitationInput = z.infer<typeof revokeInvitationSchema>

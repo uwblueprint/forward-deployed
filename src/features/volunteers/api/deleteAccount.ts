@@ -1,4 +1,5 @@
 import { getUserRole } from "@/features/auth"
+import { RLS_VIOLATION } from "@/lib/pg-errors"
 import type { Result } from "@/lib/result"
 import { isStaffRole } from "@/lib/roles"
 import { backendError } from "@/lib/server-errors"
@@ -40,7 +41,7 @@ export async function deleteMyAccount(confirmation: unknown): Promise<DeleteAcco
 
   const { data, error } = await supabase.rpc("delete_my_account")
   if (error) {
-    if (error.code === "42501") return { ok: false, error: { type: "forbidden" } }
+    if (error.code === RLS_VIOLATION) return { ok: false, error: { type: "forbidden" } }
     return { ok: false, error: backendError("volunteers/deleteAccount", error) }
   }
 

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { prepareRegistrationUploadAction } from "../api/actions"
 import type { EventRoleOption } from "../api/eventDetails"
 import type { RegistrationUploadKind } from "../api/volunteerEventFiles"
-import { REGISTRATION_FILE_ACCEPT, registrationFileProblem } from "../utils/registrationQuestions"
+import { REGISTRATION_FILE_ACCEPT, REGISTRATION_UPLOAD_BUCKETS, registrationFileProblem } from "../utils/registrationQuestions"
 
 /** A file the volunteer attached while signing up: where it is stored, and how they named it. */
 export interface UploadedFile {
@@ -23,7 +23,6 @@ export interface UploadedFile {
   size: number
 }
 
-const BUCKETS = { answer: "registration-files", waiver: "signed-waivers" } as const
 const UPLOAD_FAILED = "Couldn't upload the file. Try again."
 
 /**
@@ -31,7 +30,7 @@ const UPLOAD_FAILED = "Couldn't upload the file. Try again."
  * path it picks in the volunteer's own folder; the bytes then go straight to
  * storage, which holds them to the same limits.
  */
-export async function uploadRegistrationFile(
+async function uploadRegistrationFile(
   kind: RegistrationUploadKind,
   file: File
 ): Promise<{ ok: true; file: UploadedFile } | { ok: false; message: string }> {
@@ -57,7 +56,7 @@ export async function uploadRegistrationFile(
 /** Removes an upload no sign-up will name. Best effort: a stray file in the volunteer's own folder harms nothing. */
 export function discardRegistrationUpload(file: Pick<UploadedFile, "kind" | "path">) {
   void createBrowserSupabaseClient()
-    .storage.from(BUCKETS[file.kind])
+    .storage.from(REGISTRATION_UPLOAD_BUCKETS[file.kind])
     .remove([file.path])
     .catch(() => {})
 }

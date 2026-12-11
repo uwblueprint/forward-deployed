@@ -3,14 +3,6 @@ import { SettingsIcon } from "lucide-react"
 
 import { InitialsAvatar } from "@/components/common/data-display"
 import { buttonVariants } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-
-export type ProfileCardProps = {
-  name: string
-  email: string
-  role: "admin" | "manager"
-  className?: string
-}
 
 const ROLE_LABEL = { admin: "Administrator", manager: "Manager" } as const
 
@@ -20,12 +12,9 @@ const ROLE_LABEL = { admin: "Administrator", manager: "Manager" } as const
  * Figma also draws "See last event feedback" and "Events facilitated"; neither has
  * data behind it yet, so they are left out.
  */
-export function ProfileCard({ name, email, role, className }: ProfileCardProps) {
+export function ProfileCard({ name, email, role }: { name: string; email: string; role: "admin" | "manager" }) {
   return (
-    <section
-      aria-label="Your profile"
-      className={cn("overflow-hidden rounded-xl border bg-card shadow-slightly-elevated", className)}
-    >
+    <section aria-label="Your profile" className="overflow-hidden rounded-xl border bg-card shadow-slightly-elevated">
       <div className="flex flex-col gap-2 bg-linear-to-b from-primary/15 to-transparent px-4 pt-6 pb-4">
         <div className="flex items-start justify-between gap-2">
           <InitialsAvatar name={name} size="lg" />

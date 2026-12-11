@@ -17,6 +17,11 @@ import {
   type VerifyResetCodeInput,
 } from "../schemas/authSchema";
 
+/*
+ * Plain server-side functions — not Server Actions. Call them from inside a
+ * Server Action or Route Handler; do not add "use server" to this file.
+ */
+
 export type AuthError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
   | {
@@ -34,70 +39,57 @@ export type AuthSessionData = {
   session: Session | null;
 };
 
-function validationError(fieldErrors: Record<string, string[]>): AuthError {
-  return { type: "validation", fieldErrors };
+type Failure = { ok: false; error: AuthError };
+
+function invalid(error: z.ZodError): Failure {
+  return {
+    ok: false,
+    error: { type: "validation", fieldErrors: z.flattenError(error).fieldErrors },
+  };
 }
 
 /**
  * Keeps Supabase's `code`/`status` so callers can map the failure to
  * friendly copy (see `authErrorMessage`) instead of showing raw text.
  */
-function backendError(error: {
+function failed(error: {
   message: string;
   code?: string;
   status?: number;
-}): AuthError {
+}): Failure {
   return {
-    type: "backend",
-    message: error.message,
-    ...(error.code !== undefined ? { code: error.code } : {}),
-    ...(error.status !== undefined ? { status: error.status } : {}),
+    ok: false,
+    error: {
+      type: "backend",
+      message: error.message,
+      ...(error.code !== undefined ? { code: error.code } : {}),
+      ...(error.status !== undefined ? { status: error.status } : {}),
+    },
   };
 }
 
-/**
- * Plain server-side function — not a Server Action. Call it from inside a
- * Server Action or Route Handler; do not add "use server" to this file.
- */
 export async function signInWithEmail(
   input: LoginInput,
 ): Promise<AuthResult<AuthSessionData>> {
   const parsed = loginSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: validationError(z.flattenError(parsed.error).fieldErrors),
-    };
-  }
+  if (!parsed.success) return invalid(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
   });
-
-  if (error) {
-    return { ok: false, error: backendError(error) };
-  }
+  if (error) return failed(error);
 
   return { ok: true, data: { user: data.user, session: data.session } };
 }
 
-/**
- * Plain server-side function — not a Server Action. Call it from inside a
- * Server Action or Route Handler; do not add "use server" to this file.
- */
 export async function signUpWithEmail(
   input: RegisterInput,
   options?: { emailRedirectTo?: string },
 ): Promise<AuthResult<AuthSessionData>> {
   const parsed = registerSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: validationError(z.flattenError(parsed.error).fieldErrors),
-    };
-  }
+  if (!parsed.success) return invalid(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.auth.signUp({
@@ -113,10 +105,7 @@ export async function signUpWithEmail(
       },
     },
   });
-
-  if (error) {
-    return { ok: false, error: backendError(error) };
-  }
+  if (error) return failed(error);
 
   return { ok: true, data: { user: data.user, session: data.session } };
 }
@@ -131,9 +120,6 @@ function isRateLimitError(error: { code?: string; status?: number }): boolean {
 }
 
 /**
- * Plain server-side function — not a Server Action. Call it from inside a
- * Server Action or Route Handler; do not add "use server" to this file.
- *
  * Unlike `requestPasswordReset`'s `resetPasswordForEmail`, Supabase's
  * `resend` can return account-revealing errors (e.g. `user_not_found`, or an
  * already-confirmed account). Only rate-limit errors are surfaced; every
@@ -145,12 +131,7 @@ export async function resendVerificationEmail(
   options?: { emailRedirectTo?: string },
 ): Promise<AuthResult<null>> {
   const parsed = resendVerificationSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: validationError(z.flattenError(parsed.error).fieldErrors),
-    };
-  }
+  if (!parsed.success) return invalid(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.resend({
@@ -162,9 +143,7 @@ export async function resendVerificationEmail(
   });
 
   if (error) {
-    if (isRateLimitError(error)) {
-      return { ok: false, error: backendError(error) };
-    }
+    if (isRateLimitError(error)) return failed(error);
     console.error("resendVerificationEmail suppressed error", {
       code: error.code,
       status: error.status,
@@ -174,25 +153,15 @@ export async function resendVerificationEmail(
   return { ok: true, data: null };
 }
 
-/**
- * Plain server-side function — not a Server Action. Call it from inside a
- * Server Action or Route Handler; do not add "use server" to this file.
- */
 export async function signOut(): Promise<AuthResult<null>> {
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.signOut();
-
-  if (error) {
-    return { ok: false, error: backendError(error) };
-  }
+  if (error) return failed(error);
 
   return { ok: true, data: null };
 }
 
 /**
- * Plain server-side function — not a Server Action. Call it from inside a
- * Server Action or Route Handler; do not add "use server" to this file.
- *
  * Supabase's `resetPasswordForEmail` doesn't reveal whether an account
  * exists for the email either way, so any error it does return is a real
  * failure (e.g. rate limiting), not an account-existence signal — safe to
@@ -202,12 +171,7 @@ export async function requestPasswordReset(
   input: ForgotPasswordInput,
 ): Promise<AuthResult<null>> {
   const parsed = forgotPasswordSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: validationError(z.flattenError(parsed.error).fieldErrors),
-    };
-  }
+  if (!parsed.success) return invalid(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   // No redirectTo: this is the code-based flow (the email contains {{ .Token }}
@@ -217,18 +181,12 @@ export async function requestPasswordReset(
   const { error } = await supabase.auth.resetPasswordForEmail(
     parsed.data.email,
   );
-
-  if (error) {
-    return { ok: false, error: backendError(error) };
-  }
+  if (error) return failed(error);
 
   return { ok: true, data: null };
 }
 
 /**
- * Plain server-side function — not a Server Action. Call it from inside a
- * Server Action or Route Handler; do not add "use server" to this file.
- *
  * `verifyOtp` with `type: "recovery"` both checks the code and signs the
  * user in, establishing the session `updatePassword` relies on.
  */
@@ -236,12 +194,7 @@ export async function verifyResetCode(
   input: VerifyResetCodeInput,
 ): Promise<AuthResult<AuthSessionData>> {
   const parsed = verifyResetCodeSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: validationError(z.flattenError(parsed.error).fieldErrors),
-    };
-  }
+  if (!parsed.success) return invalid(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.auth.verifyOtp({
@@ -249,39 +202,23 @@ export async function verifyResetCode(
     token: parsed.data.code,
     type: "recovery",
   });
-
-  if (error) {
-    return { ok: false, error: backendError(error) };
-  }
+  if (error) return failed(error);
 
   return { ok: true, data: { user: data.user, session: data.session } };
 }
 
-/**
- * Plain server-side function — not a Server Action. Call it from inside a
- * Server Action or Route Handler; do not add "use server" to this file.
- *
- * Requires an existing session, established by `verifyResetCode`.
- */
+/** Requires an existing session, established by `verifyResetCode`. */
 export async function updatePassword(
   input: ResetPasswordInput,
 ): Promise<AuthResult<null>> {
   const parsed = resetPasswordSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: validationError(z.flattenError(parsed.error).fieldErrors),
-    };
-  }
+  if (!parsed.success) return invalid(parsed.error);
 
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
   });
-
-  if (error) {
-    return { ok: false, error: backendError(error) };
-  }
+  if (error) return failed(error);
 
   return { ok: true, data: null };
 }

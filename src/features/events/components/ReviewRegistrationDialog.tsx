@@ -1,12 +1,12 @@
 "use client"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "@/components/ui/dialog"
 
 import type { EventRegistration } from "../api/eventRegistrations"
 import type { ReviewDecision } from "../api/registrationReview"
 import { RegistrationSummary } from "./RegistrationDetailsDialog"
+import { ErrorAlert } from "./ErrorAlert"
 
 export type ReviewRegistrationDialogProps = {
   registration: EventRegistration
@@ -52,11 +52,7 @@ export function ReviewRegistrationDialog({
             roleName={roleName}
             idPrefix="review-registration"
           />
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          <ErrorAlert message={error} />
         </ModalBody>
         <ModalFooter>
           {waiting ? (

@@ -9,7 +9,15 @@ import type {
   VolunteerRepository,
   VolunteerUpdate,
 } from "../types"
-import { MOCK_EVENTS, MOCK_ORGANIZATIONS, MOCK_USERS, MOCK_VOLUNTEER_AVAILABILITY, MOCK_VOLUNTEERS } from "./data"
+import {
+  BLANK_EVENT,
+  blankVolunteer,
+  MOCK_EVENTS,
+  MOCK_ORGANIZATIONS,
+  MOCK_USERS,
+  MOCK_VOLUNTEER_AVAILABILITY,
+  MOCK_VOLUNTEERS,
+} from "./data"
 
 export { MOCK_EVENTS, MOCK_ORGANIZATIONS, MOCK_USERS, MOCK_VOLUNTEER_AVAILABILITY, MOCK_VOLUNTEERS }
 
@@ -62,16 +70,7 @@ export class MockVolunteerRepository implements VolunteerRepository {
       id: crypto.randomUUID(),
       organization_id: MOCK_ORGANIZATIONS[0].id,
       status: "pending",
-      date_of_birth: null,
-      phone: null,
-      location: null,
-      skills: [],
-      emergency_contact_name: null,
-      emergency_contact_phone: null,
-      emergency_contact_relationship: null,
-      avatar_path: null,
-      bio: null,
-      notification_preferences: {},
+      ...blankVolunteer(),
       created_at: now,
       updated_at: now,
       ...input,
@@ -118,21 +117,7 @@ export class MockEventRepository implements EventRepository {
     const event: Event = {
       id: crypto.randomUUID(),
       status: "draft",
-      cover_image_path: null,
-      host_name: null,
-      additional_directions: null,
-      requires_approval: false,
-      waitlist_enabled: false,
-      pending_count: 0,
-      description: null,
-      category: null,
-      location: null,
-      requirements: null,
-      capacity: null,
-      registration_deadline: null,
-      series_id: null,
-      waiver_path: null,
-      registration_count: 0,
+      ...BLANK_EVENT,
       created_at: now,
       updated_at: now,
       ...input,

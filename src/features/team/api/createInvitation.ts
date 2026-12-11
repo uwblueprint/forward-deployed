@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { AppRole } from "@/lib/adapters/types"
-import { createInvitationSchema } from "../schemas"
+import { createInvitationSchema } from "../schemas/teamSchema"
 import { adminSession } from "./session"
 
 export type CreateInvitationReason = "already-member" | "forbidden" | "backend"
@@ -31,9 +31,7 @@ export async function createInvitation(email: string, role: AppRole): Promise<Cr
   }
 
   const session = await adminSession()
-  if (!session.ok) {
-    return { ok: false, reason: session.error.type === "unauthenticated" ? "unauthenticated" : "forbidden" }
-  }
+  if (!session.ok) return { ok: false, reason: session.error.type }
 
   const { data, error } = await session.supabase.rpc("create_invitation", {
     invitee_email: parsed.data.email,

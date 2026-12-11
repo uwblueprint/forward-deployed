@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react"
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, Pencil } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -26,22 +26,21 @@ import {
 } from "../api/actions"
 import {
   availabilitySchema,
-  consentSchema,
   formatDateOfBirthInput,
   parseDateOfBirth,
   resumeSchema,
-  stepOneSchema,
+  volunteerOnboardingStepSchemas,
   type Availability,
   type Consent,
   type DateOfBirth,
   type PersonalDetails,
+  type ResumeFile,
   type VolunteerOnboardingStepOne,
 } from "../schemas/volunteerSchema"
 import {
   RESUME_DRAFT_KEY,
   RESUME_NAME_DRAFT_KEY,
   RESUME_SIZE_DRAFT_KEY,
-  type ResumeFileInfo,
   type VolunteerOnboardingDraft,
 } from "../utils/onboardingDraft"
 import {
@@ -51,6 +50,7 @@ import {
   WAIVER_SIZE_DRAFT_KEY,
   type SignedWaiverFile,
 } from "../utils/signedWaiver"
+import { FieldError, Required } from "./formFields"
 import { ResumeAttachment, ResumeUpload } from "./ResumeUpload"
 import { WaiverUpload } from "./WaiverUpload"
 
@@ -66,22 +66,6 @@ function draftFormId(userId: string | null): string {
 /** The key every account used to share. Anything still under it is dropped. */
 const LEGACY_FORM_ID = "volunteer-onboarding"
 
-const INITIAL_STEP_VALUES: unknown[] = [
-  { phone: "", location: "", dateOfBirth: "" },
-  { availability: [] },
-  { resumePath: "" },
-  { agreedToTerms: false },
-]
-
-function FieldError({ id, message }: { id?: string; message?: string }) {
-  if (!message) return null
-  return (
-    <p id={id} role="alert" className="text-body-sm text-danger">
-      {message}
-    </p>
-  )
-}
-
 function errorId(name: string): string {
   return `${name}-error`
 }
@@ -89,17 +73,34 @@ function errorId(name: string): string {
 /** Onboarding fields use border/default, not the library's subtle edge (Figma comment on 125:1577). */
 const FIELD_CLASS = "border-border-default"
 
-/** The checkbox is about honest answers, so its message says that rather than the schema's "terms". */
-const CONSENT_MESSAGE = "Confirm that your answers are honest and true to continue."
-
-/** Required-field marker, matching the frozen design's text/danger color. */
-function Required() {
+/** Label (with the required marker), field and error, as the Basic Info frame stacks them. */
+function Field({
+  id,
+  label,
+  required = false,
+  error,
+  children,
+}: {
+  id: string
+  label: string
+  required?: boolean
+  error?: string
+  children: ReactNode
+}) {
   return (
-    <span aria-hidden className="text-danger">
-      *
-    </span>
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id} className="gap-0.5">
+        {label}
+        {required && <Required />}
+      </Label>
+      {children}
+      <FieldError id={errorId(id)} message={error} />
+    </div>
   )
 }
+
+/** The checkbox is about honest answers, so its message says that rather than the schema's "terms". */
+const CONSENT_MESSAGE = "Confirm that your answers are honest and true to continue."
 
 /** The Review step's "Confirm your answers" banner icon - the exact shield path data exported from Figma's "Alert" component (node 1193:1504), not a substituted lucide icon. */
 function WarningIcon({ className }: { className?: string }) {
@@ -277,22 +278,18 @@ export function VolunteerOnboardingWizard({
     totalSteps: 4,
     initialStep: initialVolunteerId ? 2 : 0,
     formId,
-    stepSchemas: [stepOneSchema, availabilitySchema, resumeSchema, consentSchema],
-    // Seeds the resume step from a server-loaded draft (resuming on a
-    // fresh browser/session, so there's no localStorage draft to restore
-    // from) - otherwise the wizard's own step value stays empty even
-    // though `resumePath` state and the visible chip already show it.
+    stepSchemas: volunteerOnboardingStepSchemas,
     initialValues: [
-      initialProfile
-        ? {
-            phone: initialProfile.phone ?? "",
-            location: initialProfile.location ?? "",
-            dateOfBirth: formatDateOfBirthInput(initialProfile.dateOfBirth),
-          }
-        : INITIAL_STEP_VALUES[0],
-      initialProfile ? { availability: initialProfile.availability ?? [] } : INITIAL_STEP_VALUES[1],
-      initialDraft?.resumePath ? { resumePath: initialDraft.resumePath } : INITIAL_STEP_VALUES[2],
-      INITIAL_STEP_VALUES[3],
+      {
+        phone: initialProfile?.phone ?? "",
+        location: initialProfile?.location ?? "",
+        dateOfBirth: formatDateOfBirthInput(initialProfile?.dateOfBirth),
+      },
+      { availability: initialProfile?.availability ?? [] },
+      // Seeded from a server-loaded draft too (a fresh browser has no local
+      // draft), or the step's value would stay empty under a visible resume.
+      { resumePath: initialDraft?.resumePath ?? "" },
+      { agreedToTerms: false },
     ],
   })
 
@@ -300,7 +297,7 @@ export function VolunteerOnboardingWizard({
   const [questionValues, setQuestionValues] = useState<QuestionValues>(initialDraft?.responses ?? {})
   const [questionErrors, setQuestionErrors] = useState<Record<string, string[]>>({})
   const [resumePath, setResumePath] = useState<string | null>(initialDraft?.resumePath ?? null)
-  const [resumeFile, setResumeFile] = useState<ResumeFileInfo | null>(initialDraft?.resumeFile ?? null)
+  const [resumeFile, setResumeFile] = useState<ResumeFile | null>(initialDraft?.resumeFile ?? null)
   const [waiver, setWaiver] = useState<SignedWaiverFile | null>(initialDraft?.waiver ?? null)
   const [waiverError, setWaiverError] = useState<string | null>(null)
   // The resume's message when Questions stops for another reason first (see handleQuestionsNext).
@@ -346,15 +343,25 @@ export function VolunteerOnboardingWizard({
     wizard.setStepValue(0, { ...personalDetails, ...patch })
   }
 
-  function updateResumePath(path: string | null, file: ResumeFileInfo | null) {
+  /** What every editable Basic Info field shares: its value, and its error once there is one. */
+  function detailInput(name: keyof VolunteerOnboardingStepOne) {
+    return {
+      id: name,
+      size: "lg" as const,
+      className: FIELD_CLASS,
+      value: personalDetails[name] ?? "",
+      onChange: (event: ChangeEvent<HTMLInputElement>) => updatePersonalDetails({ [name]: event.target.value }),
+      "aria-required": true,
+      "aria-invalid": Boolean(fieldError(name)),
+      "aria-describedby": describedBy(name),
+    }
+  }
+
+  function updateResumePath(path: string | null, file: ResumeFile | null) {
     setResumePath(path)
     setResumeFile(file)
     setResumeError(null)
     wizard.setStepValue(2, { resumePath: path ?? "" })
-  }
-
-  async function handleBasicInfoNext() {
-    wizard.next()
   }
 
   /** Creates the volunteer profile, or saves the changes to an existing one, before moving on to Questions. */
@@ -478,7 +485,7 @@ export function VolunteerOnboardingWizard({
   }
 
   function handleContinue() {
-    if (wizard.currentStepIndex === 0) void handleBasicInfoNext()
+    if (wizard.currentStepIndex === 0) wizard.next()
     else if (wizard.currentStepIndex === 1) void handleAvailabilityNext()
     else if (wizard.currentStepIndex === 2) handleQuestionsNext()
     else void handleSubmit()
@@ -521,33 +528,21 @@ export function VolunteerOnboardingWizard({
                   {/* Figma 1165:15638: names, then Date of birth beside Phone, then Email and Location full width. */}
                   <div className="flex flex-col gap-6">
                     <div className="grid gap-6 sm:grid-cols-2">
-                      <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="firstName" className="gap-0.5">First name</Label>
+                      <Field id="firstName" label="First name">
                         <Input id="firstName" size="lg" className={FIELD_CLASS} value={displayFirstName} readOnly />
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="lastName" className="gap-0.5">Last name</Label>
+                      </Field>
+                      <Field id="lastName" label="Last name">
                         <Input id="lastName" size="lg" className={FIELD_CLASS} value={displayLastName} readOnly />
-                      </div>
+                      </Field>
                     </div>
                     <div className="grid gap-6 sm:grid-cols-2">
-                      <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="dateOfBirth" className="gap-0.5">
-                          Date of birth
-                          <Required />
-                        </Label>
+                      <Field id="dateOfBirth" label="Date of birth" required error={fieldError("dateOfBirth")}>
                         {/* A plain text field, as drawn. The placeholder can't say which part is the day, so the
                             hint tells screen readers and the error message says it to everyone. */}
                         <Input
-                          id="dateOfBirth"
+                          {...detailInput("dateOfBirth")}
                           autoComplete="bday"
-                          size="lg"
                           placeholder="02/02/2026"
-                          className={FIELD_CLASS}
-                          value={personalDetails.dateOfBirth ?? ""}
-                          onChange={(event) => updatePersonalDetails({ dateOfBirth: event.target.value })}
-                          aria-required
-                          aria-invalid={Boolean(fieldError("dateOfBirth"))}
                           aria-describedby={
                             fieldError("dateOfBirth") ? `${errorId("dateOfBirth")} dateOfBirth-format` : "dateOfBirth-format"
                           }
@@ -555,54 +550,17 @@ export function VolunteerOnboardingWizard({
                         <span id="dateOfBirth-format" className="sr-only">
                           Day, month, year, for example 25/12/1990
                         </span>
-                        <FieldError id={errorId("dateOfBirth")} message={fieldError("dateOfBirth")} />
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="phone" className="gap-0.5">
-                          Phone number
-                          <Required />
-                        </Label>
-                        <Input
-                          id="phone"
-                          type="tel"
-                          autoComplete="tel"
-                          size="lg"
-                          placeholder="123-456-789"
-                          className={FIELD_CLASS}
-                          value={personalDetails.phone ?? ""}
-                          onChange={(event) => updatePersonalDetails({ phone: event.target.value })}
-                          aria-required
-                          aria-invalid={Boolean(fieldError("phone"))}
-                          aria-describedby={describedBy("phone")}
-                        />
-                        <FieldError id={errorId("phone")} message={fieldError("phone")} />
-                      </div>
+                      </Field>
+                      <Field id="phone" label="Phone number" required error={fieldError("phone")}>
+                        <Input {...detailInput("phone")} type="tel" autoComplete="tel" placeholder="123-456-789" />
+                      </Field>
                     </div>
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="email" className="gap-0.5">
-                        Email
-                        <Required />
-                      </Label>
+                    <Field id="email" label="Email" required>
                       <Input id="email" type="email" size="lg" className={FIELD_CLASS} value={displayEmail} readOnly />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="location" className="gap-0.5">
-                        Location
-                        <Required />
-                      </Label>
-                      <Input
-                        id="location"
-                        size="lg"
-                        placeholder="Enter your primary location"
-                        className={FIELD_CLASS}
-                        value={personalDetails.location ?? ""}
-                        onChange={(event) => updatePersonalDetails({ location: event.target.value })}
-                        aria-required
-                        aria-invalid={Boolean(fieldError("location"))}
-                        aria-describedby={describedBy("location")}
-                      />
-                      <FieldError id={errorId("location")} message={fieldError("location")} />
-                    </div>
+                    </Field>
+                    <Field id="location" label="Location" required error={fieldError("location")}>
+                      <Input {...detailInput("location")} placeholder="Enter your primary location" />
+                    </Field>
                   </div>
                 </>
               )}
@@ -625,11 +583,7 @@ export function VolunteerOnboardingWizard({
                     <FieldError id={errorId("availability")} message={fieldError("availability")} />
                   </fieldset>
 
-                  {submitError && (
-                    <p role="alert" className="text-body-sm text-danger">
-                      {submitError}
-                    </p>
-                  )}
+                  <FieldError message={submitError} />
                 </>
               )}
 
@@ -764,11 +718,7 @@ export function VolunteerOnboardingWizard({
                       <FieldError id={errorId("agreedToTerms")} message={consentError} />
                     </div>
 
-                    {submitError && (
-                      <p role="alert" className="text-body-sm text-danger">
-                        {submitError}
-                      </p>
-                    )}
+                    <FieldError message={submitError} />
                   </div>
                 </>
               )}

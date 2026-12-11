@@ -14,7 +14,6 @@ type CodeInputProps = {
   error?: string;
   requiredMark?: boolean;
   autoFocus?: boolean;
-  disabled?: boolean;
 };
 
 /**
@@ -31,7 +30,6 @@ export function CodeInput({
   error,
   requiredMark,
   autoFocus,
-  disabled,
 }: CodeInputProps) {
   const labelId = useId();
   const errorId = `${name}-error`;
@@ -107,7 +105,6 @@ export function CodeInput({
             aria-required={requiredMark ? true : undefined}
             aria-invalid={error ? true : undefined}
             autoFocus={autoFocus && index === 0}
-            disabled={disabled}
             value={digit}
             onFocus={(event) => event.target.select()}
             onChange={(event) => {

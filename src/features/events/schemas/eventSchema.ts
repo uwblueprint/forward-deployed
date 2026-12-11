@@ -28,7 +28,7 @@ const storedFilePath = z
  * required, as in the Figma create form; the column stays nullable, so older
  * events without one still read as "Location to be announced".
  */
-export const eventFieldsSchema = z.object({
+const eventFieldsSchema = z.object({
   title: z.string().trim().min(1, "Enter a title").max(200),
   description: optionalText(5000),
   category: optionalText(100),
@@ -188,7 +188,7 @@ export const eventDocumentSchema = z
 export type EventDocumentInput = z.input<typeof eventDocumentSchema>
 export type EventDocumentDraft = z.output<typeof eventDocumentSchema>
 
-export const eventDocumentListSchema = z.array(eventDocumentSchema).max(20, "Keep it to 20 documents or fewer")
+const eventDocumentListSchema = z.array(eventDocumentSchema).max(20, "Keep it to 20 documents or fewer")
 
 // -----------------------------------------------------------------------------
 // Repeats (event_series)

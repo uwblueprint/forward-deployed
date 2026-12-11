@@ -5,9 +5,8 @@ import { MailIcon } from "lucide-react"
 import { useId, useMemo, useState, useTransition } from "react"
 import { z } from "zod"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogClose, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "@/components/ui/dialog"
+import { DialogClose, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -28,6 +27,8 @@ import {
 } from "../utils/blastAudience"
 import { reviewQueueLabel } from "../utils/reviewQueue"
 import { blastErrorMessage } from "./eventErrorMessages"
+import { ModalButton } from "./ModalButton"
+import { ErrorAlert } from "./ErrorAlert"
 
 type FieldErrors = { subject?: string; body?: string }
 
@@ -179,11 +180,7 @@ function SendBlastForm({
           </p>
         </div>
 
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <ErrorAlert message={error} />
       </ModalBody>
       <ModalFooter>
         <DialogClose render={<Button type="button" variant="outline" disabled={sending} />}>Cancel</DialogClose>
@@ -211,24 +208,9 @@ export type SendBlastButtonProps = {
  * people that is shown before anything is sent.
  */
 export function SendBlastButton({ variant = "outline", ...props }: SendBlastButtonProps) {
-  const [open, setOpen] = useState(false)
-
   return (
-    <>
-      <Button type="button" variant={variant} onClick={() => setOpen(true)}>
-        <MailIcon aria-hidden data-icon="inline-start" />
-        Send Blast
-      </Button>
-      {open && (
-        <Dialog open onOpenChange={(next) => !next && setOpen(false)}>
-          <ModalContent className="sm:max-w-139">
-            <ModalHeader>
-              <ModalTitle>Send Blast</ModalTitle>
-            </ModalHeader>
-            <SendBlastForm {...props} onDone={() => setOpen(false)} />
-          </ModalContent>
-        </Dialog>
-      )}
-    </>
+    <ModalButton label="Send Blast" icon={MailIcon} variant={variant} className="sm:max-w-139">
+      {(close) => <SendBlastForm {...props} onDone={close} />}
+    </ModalButton>
   )
 }

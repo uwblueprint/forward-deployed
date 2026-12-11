@@ -23,7 +23,7 @@ type Recipient = {
  * attended, everyone is registered or waiting. Cancelled and rejected sign-ups
  * never get blasts.
  */
-export function inBlastAudience(audience: BlastAudience, signUp: Pick<Recipient, "status" | "attendance_status">): boolean {
+function inBlastAudience(audience: BlastAudience, signUp: Pick<Recipient, "status" | "attendance_status">): boolean {
   switch (audience) {
     case "registered":
       return signUp.status === "registered"

@@ -65,7 +65,6 @@ export const organizationSettingsSchema = z.object({
   autoAcceptApplications: z.boolean().optional(),
 })
 
-export type OrganizationSettingsInput = z.input<typeof organizationSettingsSchema>
 export type OrganizationSettings = z.output<typeof organizationSettingsSchema>
 
 const questionFieldsSchema = z.object({
@@ -117,9 +116,6 @@ export const customFieldCreateSchema = questionFieldsSchema
 
 /** An edit to a question. Where it's asked doesn't change. */
 export const customFieldUpdateSchema = questionFieldsSchema.superRefine(withOptionRules).transform(dropUnusedOptions)
-
-export type CustomFieldCreateInput = z.input<typeof customFieldCreateSchema>
-export type CustomFieldUpdateInput = z.input<typeof customFieldUpdateSchema>
 
 /** Every question of one kind, in the new order. */
 export const customFieldOrderSchema = z.object({

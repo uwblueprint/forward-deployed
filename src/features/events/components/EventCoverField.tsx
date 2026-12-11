@@ -1,13 +1,12 @@
 "use client"
 
 import { ImageIcon, Trash2Icon, UploadIcon } from "lucide-react"
-import { useId, useRef, useState } from "react"
+import { useId } from "react"
 
 import { Button } from "@/components/ui/button"
 import { publicFileUrl } from "@/lib/storage"
 
-import { EVENT_FILE_RULES } from "../schemas/eventFiles"
-import { discardUpload, uploadEventFile } from "./eventFileUpload"
+import { HiddenFileInput, useSingleFileField } from "./eventFileField"
 
 export type EventCoverFieldProps = {
   /** The cover's storage path in event-covers, or null for none. */
@@ -36,31 +35,12 @@ export function EventCoverField({
   error,
 }: EventCoverFieldProps) {
   const id = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
+  const { inputRef, uploading, uploadError, pick, upload, remove } = useSingleFileField("cover", { value, savedValue, onChange, onUploadingChange })
   const src = publicFileUrl("event-covers", value)
   const message = uploadError ?? error
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
   const describedBy = [hintId, message ? errorId : null].filter(Boolean).join(" ")
-
-  function dropUnsaved() {
-    if (value && value !== savedValue) discardUpload("cover", value)
-  }
-
-  async function upload(file: File) {
-    setUploadError(null)
-    setUploading(true)
-    onUploadingChange?.(true)
-    const result = await uploadEventFile("cover", file)
-    setUploading(false)
-    onUploadingChange?.(false)
-    if (inputRef.current) inputRef.current.value = ""
-    if (!result.ok) return setUploadError(result.message)
-    dropUnsaved()
-    onChange(result.path)
-  }
 
   const busy = disabled || uploading
 
@@ -80,7 +60,7 @@ export function EventCoverField({
               size="lg"
               disabled={busy}
               aria-describedby={describedBy}
-              onClick={() => inputRef.current?.click()}
+              onClick={pick}
             >
               {uploading ? "Uploading…" : "Upload"}
               <UploadIcon aria-hidden data-icon="inline-end" />
@@ -96,7 +76,7 @@ export function EventCoverField({
             variant="outline"
             disabled={busy}
             aria-describedby={describedBy}
-            onClick={() => inputRef.current?.click()}
+            onClick={pick}
           >
             <UploadIcon aria-hidden data-icon="inline-start" />
             {uploading ? "Uploading…" : "Replace cover"}
@@ -105,11 +85,7 @@ export function EventCoverField({
             type="button"
             variant="ghost"
             disabled={busy}
-            onClick={() => {
-              setUploadError(null)
-              dropUnsaved()
-              onChange(null)
-            }}
+            onClick={remove}
           >
             <Trash2Icon aria-hidden data-icon="inline-start" />
             Remove cover
@@ -126,18 +102,12 @@ export function EventCoverField({
         </p>
       )}
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept={EVENT_FILE_RULES.cover.accept}
-        aria-label="Cover image file"
-        tabIndex={-1}
-        className="sr-only"
+      <HiddenFileInput
+        inputRef={inputRef}
+        kind="cover"
+        label="Cover image file"
         disabled={busy}
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          if (file) void upload(file)
-        }}
+        onFiles={([file]) => void upload(file)}
       />
     </div>
   )

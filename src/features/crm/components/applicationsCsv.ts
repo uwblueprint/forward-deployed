@@ -1,8 +1,8 @@
+import { APPLICATION_STATUS_LABEL } from "@/components/common/data-display"
 import { toCsv } from "@/lib/csv"
 import { formatTableDate } from "@/lib/format"
 
 import type { ApplicationSummary } from "../api/applicationReview"
-import { APPLICATION_STATUS_LABEL } from "./ApplicationStatusBadge"
 import { applicantName, daysSince } from "./format"
 
 /** The applications as a CSV file, one row each, in the order given. */

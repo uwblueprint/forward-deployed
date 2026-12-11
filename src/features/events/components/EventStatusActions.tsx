@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -19,6 +18,7 @@ import type { Event } from "@/lib/adapters/types"
 import { changeEventStatusAction } from "../api/actions"
 import { EVENT_TRANSITIONS, transitionBlocker, type EventStatus } from "../utils/eventState"
 import { eventStatusErrorMessage } from "./eventErrorMessages"
+import { ErrorAlert } from "./ErrorAlert"
 
 export type EventStatusActionsProps = {
   event: Event
@@ -117,11 +117,7 @@ export function EventStatusActions({ event, now }: EventStatusActionsProps) {
               <DialogDescription>{copy.description}</DialogDescription>
             </DialogHeader>
 
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
+            <ErrorAlert message={error} />
 
             <DialogFooter>
               <DialogClose render={<Button variant="outline" type="button" disabled={saving} />}>

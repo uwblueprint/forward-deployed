@@ -1,11 +1,9 @@
-import { getUserRole } from "@/features/auth"
 import { answeredQuestionIds, questionSnapshot, responsesObject } from "@/lib/applicationAnswers"
 import type { Json } from "@/lib/supabase/database.types"
-import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
 
+import { staffSession } from "./common"
 import type { VolunteerDetailsError } from "./volunteerDetails"
 
 export interface AnswerQuestion {
@@ -31,11 +29,9 @@ const PAGE_SIZE = 1000
  * "Filters" > "Custom fields"). RLS scopes rows to the caller's organization.
  */
 export async function listVolunteerAnswers(): Promise<Result<VolunteerAnswers, VolunteerDetailsError>> {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   // Newest first, so the first row seen for a volunteer is their latest. The
   // API caps rows per request, so read every page.

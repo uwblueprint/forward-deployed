@@ -102,5 +102,3 @@ export function StatusChip({
     </span>
   )
 }
-
-export { statusChipVariants }

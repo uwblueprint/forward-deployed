@@ -40,7 +40,7 @@ import { formatFileSize } from "@/lib/format"
 import { cancelRegistrationAction, registerForEventAction } from "../api/actions"
 import type { EventDetails, MyRegistration } from "../api/eventDetails"
 import { deriveEventState } from "../utils/eventState"
-import { formatEventDay } from "../utils/formatEvent"
+import { formatEventDay, formatImpactHours } from "../utils/formatEvent"
 import { formatCompactTimeRange } from "../utils/formatStaffEvent"
 import { validateRegistrationAnswers } from "../utils/registrationQuestions"
 import { eventCoverUrl, isEventOver } from "../utils/volunteerEvents"
@@ -90,16 +90,6 @@ const READ_MORE_CHARS = 120
 const ATTACH_AGAIN = "Attach your files again before you resubmit."
 // Refusals that resubmitting can't change: no point asking for the files again.
 const FINAL_REFUSALS = new Set(["already-registered", "already-pending", "rejected", "not-eligible", "no-profile", "event-not-found"])
-
-/** "Register for Event", or "View completed event" once it is over (Figma modal headings). */
-export function eventModalTitle(over: boolean): string {
-  return over ? "View completed event" : "Register for Event"
-}
-
-/** Hours as "242", "2.5": one decimal at most. */
-function formatHours(hours: number) {
-  return String(Math.round(hours * 10) / 10)
-}
 
 /**
  * Figma "Event-modal": step 1 shows the event; step 2 ("Registration") asks
@@ -657,7 +647,8 @@ export function EventDetail({
   if (variant === "modal") {
     return (
       <>
-        <EventModalHeader title={eventModalTitle(over)} />
+        {/* Figma modal headings. */}
+        <EventModalHeader title={over ? "View completed event" : "Register for Event"} />
         <ModalBody className={cn("p-0", className)}>{body}</ModalBody>
         <ModalFooter ref={actionsRef} className="flex-row flex-wrap items-center">
           {actions}
@@ -694,7 +685,7 @@ function TotalImpact({ impact }: { impact: NonNullable<EventDetails["impact"]> }
         </div>
         <div className="flex flex-col gap-1 rounded-lg border border-border bg-background p-3">
           <dt className="text-caption-md text-muted-foreground">Volunteer hours gained</dt>
-          <dd className="text-header-lg">{formatHours(impact.hours)}</dd>
+          <dd className="text-header-lg">{formatImpactHours(impact.hours)}</dd>
         </div>
       </dl>
     </section>

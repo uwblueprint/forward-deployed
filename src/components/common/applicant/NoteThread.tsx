@@ -6,6 +6,7 @@ import { Trash2Icon } from "lucide-react"
 import { DetailSection, InitialsAvatar } from "@/components/common/data-display"
 import { Button } from "@/components/ui/button"
 import { DISPLAY_TIME_ZONE } from "@/lib/format"
+import type { Result } from "@/lib/result"
 
 /** One note in a thread. */
 export type NoteThreadEntry = {
@@ -20,10 +21,10 @@ export type NoteThreadEntry = {
   legacy?: boolean
 }
 
+type NoteError = { type: string; fieldErrors?: Record<string, string[]> }
+
 /** What adding or deleting reports back: a feature's typed result. */
-export type NoteActionResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: { type: string; fieldErrors?: Record<string, string[]> } }
+export type NoteActionResult<T> = Result<T, NoteError>
 
 export type NoteThreadProps = {
   entries: NoteThreadEntry[]
@@ -51,7 +52,7 @@ function formatNoteTime(iso: string): string {
     .join("")
 }
 
-function problem(error: { type: string; fieldErrors?: Record<string, string[]> }, doing: "add" | "delete"): string {
+function problem(error: NoteError, doing: "add" | "delete"): string {
   if (error.type === "validation") return error.fieldErrors?.body?.[0] ?? "Check the note and try again."
   if (error.type === "unauthenticated") return "Your session ended. Sign in again."
   if (error.type === "not-allowed") return "Only admins can write internal notes, and never on their own application."

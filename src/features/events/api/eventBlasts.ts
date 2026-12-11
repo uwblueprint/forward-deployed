@@ -1,15 +1,14 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import { sendEmail } from "@/lib/email"
 import { RLS_VIOLATION } from "@/lib/pg-errors"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
 import { backendError } from "@/lib/server-errors"
-import { getSession } from "@/lib/supabase/session"
 
 import { sendBlastSchema } from "../schemas/blastSchema"
 import { blastRecipients, type BlastAudience } from "../utils/blastAudience"
+import { staffSession } from "./staffContext"
+import { invalid } from "./validation"
 
 export type EventBlastsError =
   | { type: "validation"; fieldErrors: Record<string, string[]> }
@@ -42,15 +41,6 @@ export type EventBlast = {
 
 const BLAST_COLUMNS =
   "id, subject, body, audience, created_at, sent_at, recipient_count, delivery_status, error, sender:users!event_blasts_sent_by_fkey(first_name, last_name)"
-
-async function staffSession() {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
-  return { ok: true as const, supabase }
-}
 
 /**
  * Plain server-side functions - not Server Actions. Call them from a Server
@@ -94,9 +84,7 @@ export type SentBlast = {
 export async function sendEventBlast(eventId: string, input: unknown): Promise<EventBlastsResult<SentBlast>> {
   if (!z.guid().safeParse(eventId).success) return { ok: false, error: { type: "not-found" } }
   const parsed = sendBlastSchema.safeParse(input)
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return invalid(parsed.error)
   const { subject, body, audience } = parsed.data
 
   const session = await staffSession()

@@ -5,11 +5,13 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu"
 import { cn } from "@/lib/utils"
 import { ChevronRightIcon, CheckIcon } from "lucide-react"
 
+import { MENU_SURFACE } from "./shared-classes"
+
 // Figma "menu item" and "context menu" (the themed menu set; the separate stock
 // "dropdown menu" was never themed): 36px rows at 16/24, radius 6, bg/hover on hover,
 // bg/selected with brand text for the chosen row, checks on the left.
 const ITEM =
-  "relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-body-md text-foreground outline-hidden select-none data-highlighted:bg-accent data-disabled:pointer-events-none data-disabled:text-disabled-foreground data-inset:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+  "relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-body-md text-foreground outline-hidden select-none data-highlighted:bg-accent data-disabled:pointer-events-none data-disabled:text-disabled-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
 // Checkbox and radio rows keep a 32px gutter for the check, so every label lines up.
 const CHECKABLE_ITEM =
@@ -19,17 +21,9 @@ function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />
 }
 
-function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
-  return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
-}
-
 function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
   return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
 }
-
-// Context menu container: radius 6, 1px border/subtle, `elevated` shadow, 5px padding.
-const CONTENT =
-  "z-50 max-h-(--available-height) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-sm border border-border bg-popover p-[5px] text-popover-foreground shadow-elevated duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95"
 
 function DropdownMenuContent({
   align = "start",
@@ -54,7 +48,8 @@ function DropdownMenuContent({
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
-          className={cn(CONTENT, "w-(--anchor-width) min-w-56", className)}
+          // Context menu container with 5px padding.
+          className={cn(MENU_SURFACE, "w-(--anchor-width) min-w-56 p-[5px] outline-none data-closed:overflow-hidden", className)}
           {...props}
         />
       </MenuPrimitive.Positioner>
@@ -67,21 +62,11 @@ function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
 }
 
 // Figma "menu section title": 16/24 medium, text/primary, same padding as a row.
-function DropdownMenuLabel({
-  className,
-  inset,
-  ...props
-}: MenuPrimitive.GroupLabel.Props & {
-  inset?: boolean
-}) {
+function DropdownMenuLabel({ className, ...props }: MenuPrimitive.GroupLabel.Props) {
   return (
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
-      data-inset={inset}
-      className={cn(
-        "px-2 py-1.5 text-body-md font-medium text-foreground data-inset:pl-8",
-        className
-      )}
+      className={cn("px-2 py-1.5 text-body-md font-medium text-foreground", className)}
       {...props}
     />
   )
@@ -90,17 +75,14 @@ function DropdownMenuLabel({
 // `destructive` is ours (Figma has no destructive menu item): danger text, bg/danger hover.
 function DropdownMenuItem({
   className,
-  inset,
   variant = "default",
   ...props
 }: MenuPrimitive.Item.Props & {
-  inset?: boolean
   variant?: "default" | "destructive"
 }) {
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
-      data-inset={inset}
       data-variant={variant}
       className={cn(
         "group/dropdown-menu-item",
@@ -117,18 +99,10 @@ function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
   return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />
 }
 
-function DropdownMenuSubTrigger({
-  className,
-  inset,
-  children,
-  ...props
-}: MenuPrimitive.SubmenuTrigger.Props & {
-  inset?: boolean
-}) {
+function DropdownMenuSubTrigger({ className, children, ...props }: MenuPrimitive.SubmenuTrigger.Props) {
   return (
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
-      data-inset={inset}
       className={cn(ITEM, "data-popup-open:bg-accent", className)}
       {...props}
     >
@@ -159,27 +133,17 @@ function DropdownMenuSubContent({
   )
 }
 
-function DropdownMenuCheckboxItem({
-  className,
-  children,
-  checked,
-  inset,
-  ...props
-}: MenuPrimitive.CheckboxItem.Props & {
-  inset?: boolean
-}) {
+// The check sits in the 32px gutter on the left of a checkbox or radio row.
+const INDICATOR = "pointer-events-none absolute left-2 flex size-4 items-center justify-center"
+
+function DropdownMenuCheckboxItem({ className, children, ...props }: MenuPrimitive.CheckboxItem.Props) {
   return (
     <MenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
-      data-inset={inset}
       className={cn(ITEM, CHECKABLE_ITEM, className)}
-      checked={checked}
       {...props}
     >
-      <span
-        className="pointer-events-none absolute left-2 flex size-4 items-center justify-center"
-        data-slot="dropdown-menu-checkbox-item-indicator"
-      >
+      <span className={INDICATOR} data-slot="dropdown-menu-checkbox-item-indicator">
         <MenuPrimitive.CheckboxItemIndicator>
           <CheckIcon aria-hidden />
         </MenuPrimitive.CheckboxItemIndicator>
@@ -190,33 +154,17 @@ function DropdownMenuCheckboxItem({
 }
 
 function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
-  return (
-    <MenuPrimitive.RadioGroup
-      data-slot="dropdown-menu-radio-group"
-      {...props}
-    />
-  )
+  return <MenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />
 }
 
-function DropdownMenuRadioItem({
-  className,
-  children,
-  inset,
-  ...props
-}: MenuPrimitive.RadioItem.Props & {
-  inset?: boolean
-}) {
+function DropdownMenuRadioItem({ className, children, ...props }: MenuPrimitive.RadioItem.Props) {
   return (
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
-      data-inset={inset}
       className={cn(ITEM, CHECKABLE_ITEM, className)}
       {...props}
     >
-      <span
-        className="pointer-events-none absolute left-2 flex size-4 items-center justify-center"
-        data-slot="dropdown-menu-radio-item-indicator"
-      >
+      <span className={INDICATOR} data-slot="dropdown-menu-radio-item-indicator">
         <MenuPrimitive.RadioItemIndicator>
           <CheckIcon aria-hidden />
         </MenuPrimitive.RadioItemIndicator>
@@ -259,7 +207,6 @@ function DropdownMenuShortcut({
 
 export {
   DropdownMenu,
-  DropdownMenuPortal,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuGroup,

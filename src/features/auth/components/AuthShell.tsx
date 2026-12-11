@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -145,6 +145,49 @@ export function AuthLinks({ children }: { children: ReactNode }) {
 }
 
 export const authLinkClassName = "font-medium text-brand hover:underline";
+
+/** Sign-in and sign-up's links row: switch to the other one, or reset the password. */
+export function AuthFormLinks({
+  prompt,
+  label,
+  href,
+}: {
+  prompt: string;
+  label: string;
+  href: string;
+}) {
+  return (
+    <AuthLinks>
+      <p className="text-muted-foreground">
+        {prompt}{" "}
+        <Link href={href} className={authLinkClassName}>
+          {label}
+        </Link>
+      </p>
+      <Link href="/forgot-password" className={authLinkClassName}>
+        Forgot Password
+      </Link>
+    </AuthLinks>
+  );
+}
+
+/** The full-width "Continue" submit button; reads `pendingLabel` while the form submits. */
+export function ContinueButton({
+  pending = false,
+  pendingLabel,
+  disabled = pending,
+}: {
+  pending?: boolean;
+  pendingLabel?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <Button type="submit" size="lg" disabled={disabled} className="w-full">
+      {pending ? pendingLabel : "Continue"}
+      {!pending && <ArrowRightIcon />}
+    </Button>
+  );
+}
 
 /**
  * Figma's invalid auth field (585:3589): a 1px border/danger edge with no glow,

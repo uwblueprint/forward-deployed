@@ -1,8 +1,6 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ArrowRightIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/common/forms";
 import { cn } from "@/lib/utils";
 import { fieldError } from "../api/fieldError";
@@ -14,6 +12,7 @@ import {
 } from "../api/actions";
 import {
   AuthScreen,
+  ContinueButton,
   authInvalidFieldClassName,
   authLinkClassName,
 } from "./AuthShell";
@@ -93,8 +92,6 @@ function ForgotPasswordFlowInner({
         : "email";
 
   if (step === "email") {
-    const emailError = fieldError(requestState.fieldErrors, "email");
-
     return (
       <AuthScreen
         title="Reset Password"
@@ -108,26 +105,16 @@ function ForgotPasswordFlowInner({
             placeholder="Email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            error={emailError}
+            error={fieldError(requestState.fieldErrors, "email")}
           />
           <FormMessage state={requestState} />
-          <Button
-            type="submit"
-            size="lg"
-            disabled={requestPending}
-            className="w-full"
-          >
-            {requestPending ? "Sending code..." : "Continue"}
-            {!requestPending && <ArrowRightIcon />}
-          </Button>
+          <ContinueButton pending={requestPending} pendingLabel="Sending code..." />
         </form>
       </AuthScreen>
     );
   }
 
   if (step === "code") {
-    const codeError = fieldError(verifyState.fieldErrors, "code");
-
     return (
       <AuthScreen
         title="Reset Password"
@@ -144,30 +131,20 @@ function ForgotPasswordFlowInner({
               requiredMark
               autoFocus
               onChange={setCode}
-              error={codeError}
+              error={fieldError(verifyState.fieldErrors, "code")}
             />
             <ResendButton action={requestPasswordResetAction} email={email} />
           </div>
           <FormMessage state={verifyState} />
-          <Button
-            type="submit"
-            size="lg"
+          <ContinueButton
+            pending={verifyPending}
+            pendingLabel="Verifying..."
             disabled={verifyPending || code.length < RESET_CODE_LENGTH}
-            className="w-full"
-          >
-            {verifyPending ? "Verifying..." : "Continue"}
-            {!verifyPending && <ArrowRightIcon />}
-          </Button>
+          />
         </form>
       </AuthScreen>
     );
   }
-
-  const passwordError = fieldError(updateState.fieldErrors, "password");
-  const confirmPasswordError = fieldError(
-    updateState.fieldErrors,
-    "confirmPassword",
-  );
 
   return (
     <AuthScreen title="Reset Password" description="Enter your new password.">
@@ -180,7 +157,7 @@ function ForgotPasswordFlowInner({
           placeholder="Password"
           requiredMark
           autoFocus
-          error={passwordError}
+          error={fieldError(updateState.fieldErrors, "password")}
           className={authInvalidFieldClassName}
         />
         <FormField
@@ -190,19 +167,14 @@ function ForgotPasswordFlowInner({
           autoComplete="new-password"
           placeholder="Password"
           requiredMark
-          error={confirmPasswordError}
+          error={fieldError(updateState.fieldErrors, "confirmPassword")}
           className={authInvalidFieldClassName}
         />
         <FormMessage state={updateState} onStartOver={onStartOver} />
-        <Button
-          type="submit"
-          size="lg"
-          disabled={updatePending}
-          className="w-full"
-        >
-          {updatePending ? "Resetting password..." : "Continue"}
-          {!updatePending && <ArrowRightIcon />}
-        </Button>
+        <ContinueButton
+          pending={updatePending}
+          pendingLabel="Resetting password..."
+        />
       </form>
     </AuthScreen>
   );

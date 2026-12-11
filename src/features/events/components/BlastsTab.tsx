@@ -32,7 +32,7 @@ function delivery(blast: Pick<EventBlast, "delivery_status">) {
 }
 
 /** "Sent", "Not emailed", "Failed" or "Queued", in words and colour. */
-export function BlastStatusChip({ blast }: { blast: Pick<EventBlast, "delivery_status"> }) {
+function BlastStatusChip({ blast }: { blast: Pick<EventBlast, "delivery_status"> }) {
   const { label, tone, icon } = delivery(blast)
   return (
     <StatusChip tone={tone} icon={icon}>

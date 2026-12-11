@@ -1,7 +1,9 @@
 import { z } from "zod";
 
+const email = z.email("Enter a valid email address.");
+
 export const loginSchema = z.object({
-  email: z.email("Enter a valid email address."),
+  email,
   password: z.string().min(1, "Password is required."),
 });
 
@@ -29,20 +31,16 @@ export const registerSchema = z.object({
     .trim()
     .min(1, "Last name is required.")
     .max(NAME_MAX, `Last name must be ${NAME_MAX} characters or fewer.`),
-  email: z.email("Enter a valid email address.").max(EMAIL_MAX, "That email address is too long."),
+  email: email.max(EMAIL_MAX, "That email address is too long."),
   password: newPassword,
 });
 
-export const forgotPasswordSchema = z.object({
-  email: z.email("Enter a valid email address."),
-});
+export const forgotPasswordSchema = z.object({ email });
 
-export const resendVerificationSchema = z.object({
-  email: z.email("Enter a valid email address."),
-});
+export const resendVerificationSchema = z.object({ email });
 
 export const verifyResetCodeSchema = z.object({
-  email: z.email("Enter a valid email address."),
+  email,
   code: z
     .string()
     .trim()

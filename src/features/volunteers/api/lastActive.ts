@@ -1,9 +1,7 @@
-import { getUserRole } from "@/features/auth"
-import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
 
+import { staffSession } from "./common"
 import type { VolunteerDetailsError } from "./volunteerDetails"
 
 /** Each volunteer's "Last Active": the start of the latest event they attended, or null for never. */
@@ -20,11 +18,10 @@ export type LastActiveByVolunteer = Record<string, string | null>
 export async function getVolunteersLastActive(
   volunteerIds?: string[]
 ): Promise<Result<LastActiveByVolunteer, VolunteerDetailsError>> {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-  if (!isStaffRole(await getUserRole(user))) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
 
-  const { data, error } = await supabase.rpc(
+  const { data, error } = await session.supabase.rpc(
     "volunteer_last_active",
     volunteerIds ? { target_volunteer_ids: volunteerIds } : {}
   )

@@ -75,7 +75,7 @@ export function questionInput(question: QuestionDraft) {
   }
 }
 
-export function newQuestion(): QuestionDraft {
+function newQuestion(): QuestionDraft {
   return { key: newRowKey("question"), fieldName: "", fieldType: "text", required: false, description: "", options: [] }
 }
 

@@ -43,7 +43,7 @@ export interface EventChip {
 // Full amber with an x, Completed grey with a wind icon, Registered green with a check,
 // In review and On waitlist blue with an info icon, Attended solid green with a check-circle.
 // Closed, Unavailable, Cancelled, Open and Not accepted (red, like Not eligible) are ours.
-export const EVENT_CHIP_STYLES: Record<EventChipKind, { tone: StatusTone; icon: LucideIcon; className?: string }> = {
+const EVENT_CHIP_STYLES: Record<EventChipKind, { tone: StatusTone; icon: LucideIcon; className?: string }> = {
   spots: { tone: "brand", icon: UsersIcon },
   open: { tone: "brand", icon: UsersIcon },
   "not-eligible": { tone: "danger", icon: XIcon },

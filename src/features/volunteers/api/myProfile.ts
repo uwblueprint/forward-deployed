@@ -1,10 +1,11 @@
 import type { VolunteerAvailabilitySlot } from "@/lib/adapters"
+import type { Result } from "@/lib/result"
 import { backendError } from "@/lib/server-errors"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getSession } from "@/lib/supabase/session"
 
 export type MyProfileError = { type: "unauthenticated" } | { type: "backend"; message: string }
 
-export type MyProfileResult<T> = { ok: true; data: T } | { ok: false; error: MyProfileError }
+export type MyProfileResult<T> = Result<T, MyProfileError>
 
 export interface MyProfile {
   userId: string
@@ -22,10 +23,7 @@ export interface MyProfile {
  * What the signed-in person can change about themselves on the Profile page.
  */
 export async function getMyProfile(): Promise<MyProfileResult<MyProfile>> {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await getSession()
   if (!user) return { ok: false, error: { type: "unauthenticated" } }
 
   const [person, volunteer] = await Promise.all([

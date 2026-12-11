@@ -126,12 +126,7 @@ export async function DashboardOverview({ searchParams }: { searchParams: Promis
             </div>
           </div>
           <div className="mt-5">
-            <UpcomingEventsSection
-              events={upcoming.data.events}
-              page={upcoming.data.page}
-              pageSize={upcoming.data.pageSize}
-              totalCount={upcoming.data.totalCount}
-            />
+            <UpcomingEventsSection {...upcoming.data} />
           </div>
         </>
       }

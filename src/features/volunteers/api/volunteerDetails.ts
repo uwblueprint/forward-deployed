@@ -1,6 +1,5 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import {
   readNoteThread,
   readSignedWaivers,
@@ -20,10 +19,10 @@ import {
 } from "@/lib/applicationAnswers"
 import { creditedHours } from "@/lib/hours"
 import type { Enums, Tables } from "@/lib/supabase/database.types"
-import { getSession } from "@/lib/supabase/session"
 import { backendError } from "@/lib/server-errors"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
+
+import { staffSession } from "./common"
 
 export type VolunteerDetailsError =
   | { type: "unauthenticated" }
@@ -92,8 +91,8 @@ function attendance(value: string | null): VolunteerEventHistoryItem["attendance
 }
 
 /**
- * Plain server-side function - not a Server Action. Call it from inside a
- * Server Action or Route Handler; do not add "use server" to this file.
+ * Plain server-side function - not a Server Action. Call it from a Server
+ * Component, Server Action or Route Handler; do not add "use server" here.
  *
  * Staff-only (admin and manager). One volunteer in the caller's
  * organization with their name, latest application, documents, event
@@ -105,11 +104,9 @@ function attendance(value: string | null): VolunteerEventHistoryItem["attendance
 export async function getVolunteerDetails(
   volunteerId: string
 ): Promise<VolunteerDetailsResult<VolunteerDetails>> {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase, user, role } = session
 
   // guid, not uuid: Postgres accepts ids that aren't RFC 4122 variants.
   if (!z.guid().safeParse(volunteerId).success) return { ok: false, error: { type: "not-found" } }

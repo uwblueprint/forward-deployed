@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { formatFileSize, splitOnboardingDraft } from "./onboardingDraft"
+import { formatFileSize } from "@/lib/format"
+
+import { splitOnboardingDraft } from "./onboardingDraft"
 
 describe("splitOnboardingDraft", () => {
   it("separates the answers from the resume path, name and size", () => {

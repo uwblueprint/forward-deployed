@@ -1,7 +1,6 @@
 import type { ApplicantMessageError, ApplicationDecisionError } from "../api/applicationDecisions"
-import type { ApplicationNoteError } from "../api/applicationNotes"
 
-type AnyError = ApplicationDecisionError | ApplicantMessageError | ApplicationNoteError
+type AnyError = ApplicationDecisionError | ApplicantMessageError
 
 /** Plain-language text for a failed review action. */
 export function reviewErrorMessage(error: AnyError): string {

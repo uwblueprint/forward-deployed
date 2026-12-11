@@ -1,9 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
+import { getUserRole } from "@/features/auth"
 import type { Database } from "@/lib/supabase/database.types"
 import { getSession } from "@/lib/supabase/session"
 import { backendError, type BackendError } from "@/lib/server-errors"
 import { isStaffRole } from "@/lib/roles"
+
+/** The request's client, once the caller is signed in as staff (admin or manager, by getUserRole). */
+export async function staffSession() {
+  const { supabase, user } = await getSession()
+  if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
+
+  const role = await getUserRole(user)
+  if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
+  return { ok: true as const, supabase, user }
+}
 
 export type StaffContext = {
   supabase: SupabaseClient<Database>

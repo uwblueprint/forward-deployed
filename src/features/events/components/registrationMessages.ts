@@ -5,7 +5,7 @@ import type { EventCancellationError, EventRegistrationError } from "../api/regi
 
 export const GENERIC_ERROR = "Something went wrong. Please try again."
 
-export const NOT_ELIGIBLE_NEUTRAL =
+const NOT_ELIGIBLE_NEUTRAL =
   "You can't register for this event right now. Refresh the page to see its latest status."
 
 /** Why this volunteer can't register yet, or null if they're approved. */

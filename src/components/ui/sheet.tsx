@@ -37,10 +37,6 @@ function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
 }
 
-function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
-  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
-}
-
 // Figma Flyout: Large 1147 wide, Small 675, full height; radius 16, 1px border/subtle,
 // clipped, `pop-out` shadow. It floats 8px in from the top, right and bottom edges.
 const sheetContentVariants = cva(
@@ -64,7 +60,7 @@ function SheetContent({
   ...props
 }: SheetPrimitive.Popup.Props & VariantProps<typeof sheetContentVariants>) {
   return (
-    <SheetPortal>
+    <SheetPrimitive.Portal data-slot="sheet-portal">
       <DialogOverlay data-slot="sheet-overlay" />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
@@ -72,7 +68,7 @@ function SheetContent({
         className={cn(sheetContentVariants({ size }), className)}
         {...props}
       />
-    </SheetPortal>
+    </SheetPrimitive.Portal>
   )
 }
 
@@ -199,7 +195,6 @@ export {
   SheetDescription,
   SheetFooter,
   SheetHeader,
-  SheetPortal,
   SheetTitle,
   SheetTrigger,
 }

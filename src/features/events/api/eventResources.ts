@@ -1,10 +1,9 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
 import { backendError } from "@/lib/server-errors"
-import { getSession } from "@/lib/supabase/session"
+
+import { staffSession } from "./staffContext"
 
 export type EventResourcesError =
   | { type: "unauthenticated" }
@@ -71,11 +70,9 @@ function extensionOf(path: string): string | null {
  * RLS scopes every read to the caller's organization.
  */
 export async function getEventResources(eventId: string): Promise<EventResourcesResult<EventResources>> {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false, error: { type: "unauthenticated" } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false, error: { type: "forbidden" } }
+  const session = await staffSession()
+  if (!session.ok) return session
+  const { supabase } = session
 
   if (!z.guid().safeParse(eventId).success) return { ok: false, error: { type: "not-found" } }
 

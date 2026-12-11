@@ -58,25 +58,22 @@ export function InviteList({ invites }: InviteListProps) {
   )
 }
 
-type RowStatus = { kind: "error"; message: string } | null
-
 function InviteRow({ invite }: { invite: UnusedInvite }) {
   const [open, setOpen] = useState(false)
-  const [status, setStatus] = useState<RowStatus>(null)
+  const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
   function revoke() {
-    setStatus(null)
+    setError(null)
     startTransition(async () => {
       const result = await revokeInvitationAction(invite.id)
       if (result.ok) {
         setOpen(false)
         return
       }
-      setStatus({
-        kind: "error",
-        message: result.reason === "validation" ? "Check the invite and try again." : revokeInvitationErrorMessage(result.reason),
-      })
+      setError(
+        result.reason === "validation" ? "Check the invite and try again." : revokeInvitationErrorMessage(result.reason)
+      )
     })
   }
 
@@ -90,7 +87,7 @@ function InviteRow({ invite }: { invite: UnusedInvite }) {
           open={open}
           onOpenChange={(next) => {
             setOpen(next)
-            if (!next) setStatus(null)
+            if (!next) setError(null)
           }}
         >
           <DialogTrigger render={<Button type="button" variant="outline" size="sm" disabled={pending} />}>
@@ -101,9 +98,9 @@ function InviteRow({ invite }: { invite: UnusedInvite }) {
               <DialogTitle>Revoke the invite to {invite.email}?</DialogTitle>
               <DialogDescription>They won&apos;t be able to use this invite link anymore.</DialogDescription>
             </DialogHeader>
-            {status?.kind === "error" && (
+            {error && (
               <p role="alert" className="text-body-sm text-danger">
-                {status.message}
+                {error}
               </p>
             )}
             <DialogFooter>

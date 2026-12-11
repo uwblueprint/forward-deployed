@@ -20,7 +20,7 @@ import {
 import { deleteCustomFieldAction, reorderCustomFieldsAction } from "../api/actions"
 import type { CustomQuestion } from "../api/adminContext"
 import type { CustomFieldEntityType } from "../schemas/settingsSchema"
-import { errorMessage } from "./formHelpers"
+import { FormAlert, errorMessage } from "./formHelpers"
 import { QUESTION_TYPE_LABELS, QuestionDialog } from "./QuestionDialog"
 
 export type CustomQuestionsEditorProps = {
@@ -128,11 +128,7 @@ export function CustomQuestionsEditor({ entityType, questions, eventId, allowFil
         </ol>
       )}
 
-      {error && (
-        <p role="alert" className="text-body-sm text-danger">
-          {error}
-        </p>
-      )}
+      <FormAlert message={error} />
 
       <div>
         <QuestionDialog
@@ -192,11 +188,7 @@ function DeleteQuestionDialog({ question, disabled }: { question: CustomQuestion
             &ldquo;{question.fieldName}&rdquo; won&apos;t be asked anymore. Answers people already gave are kept.
           </DialogDescription>
         </DialogHeader>
-        {error && (
-          <p role="alert" className="text-body-sm text-danger">
-            {error}
-          </p>
-        )}
+        <FormAlert message={error} />
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
           <Button type="button" variant="destructive" onClick={remove} disabled={pending}>

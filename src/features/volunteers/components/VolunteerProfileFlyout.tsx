@@ -9,13 +9,9 @@ import { buttonVariants } from "@/components/ui/button"
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import type { VolunteerWithUser } from "@/lib/adapters"
 
-import {
-  addVolunteerApplicationNoteAction,
-  deleteVolunteerApplicationNoteAction,
-  getVolunteerDetailsAction,
-} from "../api/actions"
+import { getVolunteerDetailsAction } from "../api/actions"
 import type { VolunteerDetails, VolunteerDetailsResult } from "../api/volunteerDetails"
-import { VolunteerProfileContent } from "./VolunteerProfileContent"
+import { notesOf, VolunteerProfileContent } from "./VolunteerProfileContent"
 
 export type VolunteerProfileFlyoutProps = {
   /** The volunteer to show, or null when the flyout is closed. */
@@ -59,7 +55,6 @@ export function VolunteerProfileFlyout({ volunteerId, preview, previewLastActive
   const volunteer = details?.volunteer ?? fromList
   const user = details ? details.user : (fromList?.user ?? null)
 
-  const application = details?.latestApplication
   let body
   if (volunteer) {
     body = (
@@ -71,15 +66,7 @@ export function VolunteerProfileFlyout({ volunteerId, preview, previewLastActive
         lastActive={details ? details.lastActive : fromList ? previewLastActive : undefined}
         hours={details?.hours}
         signedWaivers={details?.signedWaivers}
-        notes={
-          details?.canManageNotes && application
-            ? {
-                entries: details.notes,
-                onAdd: (body) => addVolunteerApplicationNoteAction(application.id, body),
-                onDelete: deleteVolunteerApplicationNoteAction,
-              }
-            : undefined
-        }
+        notes={notesOf(details)}
       />
     )
   } else if (failed) {

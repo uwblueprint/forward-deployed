@@ -23,7 +23,7 @@ import type { Enums } from "@/lib/supabase/database.types"
 import { approveOrRejectApplicationAction, editApplicantMessageAction } from "../api/actions"
 import { showAcceptedToast, showRejectedToast } from "./decisionToasts"
 import { reviewErrorMessage } from "./errorMessages"
-import { MESSAGE_LIMIT, RejectionMessageField, rejectionMessage } from "./RejectionMessageField"
+import { MESSAGE_LIMIT, RejectionMessageField, rejectionMessage, TEXTAREA_CLASS } from "./RejectionMessageField"
 
 /** Accept, reject, or edit the message on an existing rejection. */
 export type DecisionMode = "approved" | "rejected" | "message"
@@ -47,8 +47,26 @@ export type ApplicationDecisionDialogProps = {
 }
 
 const NOTE_LIMIT = 5000
-// Long text scrolls inside the box instead of pushing the buttons off screen.
-const TEXTAREA_CLASS = "max-h-40 overflow-y-auto wrap-anywhere"
+
+function TextField(props: { label: string; value: string; limit: number; hint: string; onChange: (value: string) => void }) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{props.label}</Label>
+      <Textarea
+        id={id}
+        value={props.value}
+        maxLength={props.limit}
+        className={TEXTAREA_CLASS}
+        onChange={(e) => props.onChange(e.target.value)}
+        aria-describedby={`${id}-hint`}
+      />
+      <p id={`${id}-hint`} className="text-caption-sm text-muted-foreground">
+        {props.hint}
+      </p>
+    </div>
+  )
+}
 
 function copy(mode: DecisionMode, name: string, seen: Enums<"volunteer_status">) {
   switch (mode) {
@@ -94,8 +112,6 @@ export function ApplicationDecisionDialog({
   onClose,
 }: ApplicationDecisionDialogProps) {
   const router = useRouter()
-  const messageId = useId()
-  const noteId = useId()
   const [custom, setCustom] = useState(false)
   const [message, setMessage] = useState(mode === "message" ? (applicantMessage ?? "") : "")
   const [note, setNote] = useState("")
@@ -176,37 +192,23 @@ export function ApplicationDecisionDialog({
               )}
 
               {mode === "message" && (
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor={messageId}>Message to applicant</Label>
-                  <Textarea
-                    id={messageId}
-                    value={message}
-                    maxLength={MESSAGE_LIMIT}
-                    className={TEXTAREA_CLASS}
-                    onChange={(e) => setMessage(e.target.value)}
-                    aria-describedby={`${messageId}-hint`}
-                  />
-                  <p id={`${messageId}-hint`} className="text-caption-sm text-muted-foreground">
-                    Leave it blank to use your organization&apos;s default message.
-                  </p>
-                </div>
+                <TextField
+                  label="Message to applicant"
+                  value={message}
+                  limit={MESSAGE_LIMIT}
+                  onChange={setMessage}
+                  hint="Leave it blank to use your organization's default message."
+                />
               )}
 
               {canWriteNote && (
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor={noteId}>Internal note</Label>
-                  <Textarea
-                    id={noteId}
-                    value={note}
-                    maxLength={NOTE_LIMIT}
-                    className={TEXTAREA_CLASS}
-                    onChange={(e) => setNote(e.target.value)}
-                    aria-describedby={`${noteId}-hint`}
-                  />
-                  <p id={`${noteId}-hint`} className="text-caption-sm text-muted-foreground">
-                    Optional. Only admins see it{hasNote ? "; it replaces the current note" : ""}.
-                  </p>
-                </div>
+                <TextField
+                  label="Internal note"
+                  value={note}
+                  limit={NOTE_LIMIT}
+                  onChange={setNote}
+                  hint={`Optional. Only admins see it${hasNote ? "; it replaces the current note" : ""}.`}
+                />
               )}
 
               {error && (

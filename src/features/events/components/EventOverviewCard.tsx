@@ -2,13 +2,12 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { CheckIcon, DownloadIcon, EllipsisIcon, PencilIcon, XIcon } from "lucide-react"
+import { CheckIcon, DownloadIcon, PencilIcon, XIcon } from "lucide-react"
 import { useId, useMemo, useState, useTransition } from "react"
 
 import { CountBadge } from "@/components/common/data-display"
 import { DataTable, type DataTableColumnDef } from "@/components/common/data-table"
 import { MetricCard } from "@/components/common/metrics"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Dialog,
@@ -19,13 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toast } from "@/components/ui/toast"
 import type { Event } from "@/lib/adapters/types"
@@ -47,10 +40,11 @@ import { attendanceErrorMessage, staffCancellationErrorMessage } from "./eventEr
 import { EventPreviewButton } from "./EventPreviewDialog"
 import { HoursField } from "./HoursField"
 import { PendingReviewTab } from "./PendingReviewTab"
-import { nameOfRegistration, RegistrationDetailsDialog, RegistrationStatusChip } from "./RegistrationDetailsDialog"
-import { RoleSelect } from "./RoleSelect"
+import { nameOfRegistration, RegistrationDetailsDialog } from "./RegistrationDetailsDialog"
 import { RosterFilters, type RosterFilterOption } from "./RosterFilters"
+import { actionsColumn, emailColumn, nameColumn, nameSortColumn, roleColumns, roleNameLookup } from "./rosterColumns"
 import { SendBlastButton } from "./SendBlastDialog"
+import { ErrorAlert } from "./ErrorAlert"
 
 export type EventOverviewCardProps = {
   event: Event
@@ -70,13 +64,6 @@ export type EventOverviewCardProps = {
 
 const NO_ROLES: EventRoleSummary[] = []
 const NO_BLASTS: EventBlast[] = []
-
-const nameOf = nameOfRegistration
-const emailOf = (registration: EventRegistration) => registration.volunteer?.user?.email ?? "—"
-// Long addresses may wrap, so the table fits its card and the row menu stays in view.
-const emailCell = ({ row }: { row: { original: EventRegistration } }) => (
-  <span className="whitespace-normal wrap-anywhere">{emailOf(row.original)}</span>
-)
 
 type SignUpFilter = Enums<"registration_status">
 const SIGN_UP_FILTERS: RosterFilterOption<SignUpFilter>[] = [
@@ -105,49 +92,11 @@ function canCancel(event: Pick<Event, "status">, registration: EventRegistration
   return event.status === "published" && registration.status === "registered" && registration.attendance_status === null
 }
 
-function RowMenu({
-  registration,
-  cancellable,
-  onDetails,
-  onCancel,
-}: {
-  registration: EventRegistration
-  cancellable: boolean
-  onDetails: () => void
-  onCancel: () => void
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button type="button" variant="ghost" size="icon" aria-label={`Actions for ${nameOf(registration)}`} />}
-      >
-        <EllipsisIcon aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-48">
-        <DropdownMenuItem onClick={onDetails}>View registration</DropdownMenuItem>
-        {registration.volunteer && (
-          <DropdownMenuItem render={<Link href={`/admin/volunteers/${registration.volunteer.id}`} />}>
-            View profile
-          </DropdownMenuItem>
-        )}
-        {cancellable && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={onCancel}>
-              Cancel sign-up
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
 function CancelSignUpDialog({ registration, onClose }: { registration: EventRegistration; onClose: () => void }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [saving, startSaving] = useTransition()
-  const name = nameOf(registration)
+  const name = nameOfRegistration(registration)
 
   function confirm() {
     setError(null)
@@ -173,11 +122,7 @@ function CancelSignUpDialog({ registration, onClose }: { registration: EventRegi
             Their spot opens up for someone else. You can sign them up again later with Add Volunteer.
           </DialogDescription>
         </DialogHeader>
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <ErrorAlert message={error} />
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" disabled={saving} />}>
             {error ? "Close" : "Keep sign-up"}
@@ -250,12 +195,7 @@ export function EventOverviewCard({
     () => active.filter((r) => attendanceFilter.includes(attendanceFilterOf(r))),
     [active, attendanceFilter]
   )
-  const roleNames = useMemo(() => new Map(roles.map((role) => [role.id, role.name])), [roles])
-  const roleNameOf = useMemo(
-    () => (registration: EventRegistration) =>
-      registration.role_id ? (roleNames.get(registration.role_id) ?? null) : null,
-    [roleNames]
-  )
+  const roleNameOf = useMemo(() => roleNameLookup(roles), [roles])
 
   const eventHours = eventLengthHours(event)
   const creditedTotal = active.reduce(
@@ -267,75 +207,35 @@ export function EventOverviewCard({
 
   const volunteerColumns = useMemo<DataTableColumnDef<EventRegistration>[]>(
     () => [
-      {
-        id: "name",
-        header: "Name",
-        accessorFn: nameOf,
-        cell: ({ row }) => (
-          <span className="flex flex-wrap items-center gap-2 whitespace-normal">
-            {/* The row opens the details too; this is its keyboard and screen-reader way in. */}
-            <button
-              type="button"
-              onClick={() => setDetails(row.original)}
-              className="rounded-sm text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              {nameOf(row.original)}
-            </button>
-            {row.original.status !== "registered" && (
-              <RegistrationStatusChip registration={row.original} requiresApproval={event.requires_approval} />
-            )}
-          </span>
-        ),
-      },
-      { id: "email", header: "Email", accessorFn: emailOf, cell: emailCell },
-      ...(roles.length > 0
-        ? [
-            {
-              id: "role",
-              header: "Role",
-              accessorFn: (r: EventRegistration) => roleNameOf(r) ?? "No role",
-              cell: ({ row }: { row: { original: EventRegistration } }) => (
-                // The menu renders in a portal, but its clicks still bubble to the row in React.
-                <div onClick={(clickEvent) => clickEvent.stopPropagation()}>
-                  <RoleSelect
-                    registrationId={row.original.id}
-                    volunteerName={nameOf(row.original)}
-                    roleId={row.original.role_id}
-                    roles={roles}
-                    disabled={row.original.status !== "registered"}
-                    onError={setError}
-                  />
-                </div>
-              ),
-            } satisfies DataTableColumnDef<EventRegistration>,
-          ]
-        : []),
-      {
-        id: "actions",
-        header: () => <span className="sr-only">Actions</span>,
-        enableSorting: false,
-        enableGlobalFilter: false,
-        cell: ({ row }) => (
-          // The menu's items render in a portal, but their clicks still bubble to the row in
-          // React; stop them here so choosing an item doesn't also open the details.
-          <div className="flex justify-end" onClick={(clickEvent) => clickEvent.stopPropagation()}>
-            <RowMenu
-              registration={row.original}
-              cancellable={canCancel(event, row.original)}
-              onDetails={() => setDetails(row.original)}
-              onCancel={() => setCancelling(row.original)}
-            />
-          </div>
-        ),
-      },
+      nameColumn(setDetails, "registered", event.requires_approval),
+      emailColumn,
+      ...roleColumns(roles, roleNameOf, "registered", setError),
+      actionsColumn((registration) => (
+        <>
+          <DropdownMenuItem onClick={() => setDetails(registration)}>View registration</DropdownMenuItem>
+          {registration.volunteer && (
+            <DropdownMenuItem render={<Link href={`/admin/volunteers/${registration.volunteer.id}`} />}>
+              View profile
+            </DropdownMenuItem>
+          )}
+          {canCancel(event, registration) && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => setCancelling(registration)}>
+                Cancel sign-up
+              </DropdownMenuItem>
+            </>
+          )}
+        </>
+      )),
     ],
     [event, roles, roleNameOf]
   )
 
   const attendanceColumns = useMemo<DataTableColumnDef<EventRegistration>[]>(
     () => [
-      { id: "name", header: "Name", accessorFn: nameOf },
-      { id: "email", header: "Email", accessorFn: emailOf, cell: emailCell },
+      nameSortColumn,
+      emailColumn,
       {
         id: "status",
         header: "Status",
@@ -343,7 +243,7 @@ export function EventOverviewCard({
         cell: ({ row }) => (
           <AttendanceSelect
             registrationId={row.original.id}
-            volunteerName={nameOf(row.original)}
+            volunteerName={nameOfRegistration(row.original)}
             attendance={row.original.attendance_status}
             disabled={!started}
             onError={setError}
@@ -360,7 +260,7 @@ export function EventOverviewCard({
           row.original.attendance_status === "attended" ? (
             <HoursField
               registrationId={row.original.id}
-              volunteerName={nameOf(row.original)}
+              volunteerName={nameOfRegistration(row.original)}
               hours={row.original.hours}
               eventHours={eventHours}
               describedBy={hoursHintId}
@@ -410,6 +310,12 @@ export function EventOverviewCard({
         : "No one has signed up yet."
   // Only a published event takes sign-ups; drafts are hidden, cancelled and completed are final.
   const addVolunteer = event.status === "published" && <AddVolunteerButton eventId={event.id} eventTitle={event.title} />
+  const emptyRoster = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-body-sm text-muted-foreground">{nobody}</p>
+      {addVolunteer}
+    </div>
+  )
   const roster = registrations ?? []
   const sendBlast = (variant: "default" | "outline") => (
     <SendBlastButton event={event} registrations={roster} emailConfigured={emailConfigured} variant={variant} />
@@ -459,11 +365,7 @@ export function EventOverviewCard({
             {showQueue && <MetricCard label={queue} value={waitingCount} className="w-full sm:w-53" />}
           </div>
 
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          <ErrorAlert message={error} />
 
           <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
             <TabsList variant="line" className="max-w-full overflow-x-auto">
@@ -481,10 +383,7 @@ export function EventOverviewCard({
 
             <TabsContent value="volunteers">
               {registrations.every((r) => r.status === "pending") ? (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-body-sm text-muted-foreground">{nobody}</p>
-                  {addVolunteer}
-                </div>
+                emptyRoster
               ) : (
                 <DataTable
                   data={signUps}
@@ -504,7 +403,7 @@ export function EventOverviewCard({
                   onRowClick={setDetails}
                   rowSelection={{
                     getRowId: (r) => r.id,
-                    getRowLabel: nameOf,
+                    getRowLabel: nameOfRegistration,
                     bulkActions: (selected) => (
                       <Button
                         type="button"
@@ -535,10 +434,7 @@ export function EventOverviewCard({
 
             <TabsContent value="attendance" className="flex flex-col gap-4">
               {active.length === 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-body-sm text-muted-foreground">{nobody}</p>
-                  {addVolunteer}
-                </div>
+                emptyRoster
               ) : (
                 <>
                   {started ? (
@@ -575,7 +471,7 @@ export function EventOverviewCard({
                       started
                         ? {
                             getRowId: (r) => r.id,
-                            getRowLabel: nameOf,
+                            getRowLabel: nameOfRegistration,
                             bulkActions: (selected, clear) => (
                               <>
                                 <Button

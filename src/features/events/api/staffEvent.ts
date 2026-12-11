@@ -1,9 +1,9 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { Event } from "@/lib/adapters/types"
 import { backendError } from "@/lib/server-errors"
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+
+import { staffSession } from "./staffContext"
 
 export type StaffEventError =
   | { type: "unauthenticated" }
@@ -16,18 +16,6 @@ export type StaffEventResult<T> = { ok: true; data: T } | { ok: false; error: St
 // registration_count is a computed column, so it has to be asked for by name.
 const EVENT_COLUMNS = "*, registration_count, pending_count"
 
-async function staffClient() {
-  const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
-
-  const role = await getUserRole(user)
-  if (role !== "admin" && role !== "manager") return { ok: false as const, error: { type: "forbidden" as const } }
-  return { ok: true as const, supabase, user }
-}
-
 /**
  * Plain server-side functions - not Server Actions. Call them from a Server
  * Component; do not add "use server" to this file.
@@ -38,7 +26,7 @@ async function staffClient() {
  * reads as not found.
  */
 export async function getStaffEvent(eventId: string): Promise<StaffEventResult<Event>> {
-  const staff = await staffClient()
+  const staff = await staffSession()
   if (!staff.ok) return staff
 
   // guid, not uuid: Postgres accepts ids that aren't RFC 4122 variants.
@@ -56,7 +44,7 @@ export async function getStaffEvent(eventId: string): Promise<StaffEventResult<E
  * elsewhere; managers create events too, so this reads just the one list.
  */
 export async function getEventCategories(): Promise<StaffEventResult<string[]>> {
-  const staff = await staffClient()
+  const staff = await staffSession()
   if (!staff.ok) return staff
 
   const { data: membership, error: membershipError } = await staff.supabase

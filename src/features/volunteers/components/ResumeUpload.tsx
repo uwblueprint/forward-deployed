@@ -1,22 +1,23 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, type ReactNode, type RefObject } from "react"
 import { FileTextIcon, UploadIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { formatFileSize } from "@/lib/format"
 import { createBrowserSupabaseClient } from "@/lib/supabase/client"
 
-import { RESUME_MAX_BYTES } from "../schemas/volunteerSchema"
-import { formatFileSize, type ResumeFileInfo } from "../utils/onboardingDraft"
+import { RESUME_MAX_BYTES, type ResumeFile } from "../schemas/volunteerSchema"
+import { FieldError, Required } from "./formFields"
 
 export interface ResumeUploadProps {
   /** The caller's own volunteer id - the resumes bucket's RLS policies key off this path segment. */
   volunteerId: string
   value: string | null
   /** The attached file's original name and size, when known (the stored file is renamed). */
-  file?: ResumeFileInfo | null
-  onChange: (path: string | null, file: ResumeFileInfo | null) => void
+  file?: ResumeFile | null
+  onChange: (path: string | null, file: ResumeFile | null) => void
   disabled?: boolean
   error?: string
 }
@@ -46,7 +47,7 @@ export function ResumeAttachment({
   kind = "PDF",
   removeLabel = "Remove resume",
 }: {
-  file?: ResumeFileInfo | null
+  file?: ResumeFile | null
   onRemove?: () => void
   disabled?: boolean
   fallbackName?: string
@@ -82,9 +83,90 @@ export function ResumeAttachment({
 }
 
 /**
+ * A file row on the Questions step (the resume and the waiver): label and
+ * helper on the left, the compact Upload button or the attached file on the
+ * right, and what went wrong below. Ids start with `id` ("resume" gives
+ * resume-upload, resume-description and resume-error).
+ */
+export function UploadRow({
+  id,
+  label,
+  description,
+  inputRef,
+  accept,
+  attachment,
+  uploading,
+  disabled,
+  error,
+  buttonLabel,
+  onFile,
+}: {
+  id: string
+  label: string
+  description: ReactNode
+  inputRef: RefObject<HTMLInputElement | null>
+  accept: string
+  /** The attached file, or null to offer Upload. */
+  attachment: ReactNode
+  uploading: boolean
+  disabled?: boolean
+  error?: string | null
+  /** The Upload button's accessible name, when its text isn't enough. */
+  buttonLabel?: string
+  onFile: (file: File) => void
+}) {
+  const errorId = error ? `${id}-error` : undefined
+  const describedBy = [`${id}-description`, errorId].filter(Boolean).join(" ")
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-col">
+          <Label htmlFor={`${id}-upload`} className="gap-0.5">
+            {label}
+            <Required />
+          </Label>
+          <p id={`${id}-description`} className="text-body-sm text-muted-foreground">
+            {description}
+          </p>
+        </div>
+
+        {attachment ?? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled || uploading}
+            onClick={() => inputRef.current?.click()}
+            aria-label={buttonLabel}
+            aria-describedby={describedBy}
+          >
+            <UploadIcon />
+            {uploading ? "Uploading…" : "Upload"}
+          </Button>
+        )}
+      </div>
+
+      <input
+        ref={inputRef}
+        id={`${id}-upload`}
+        type="file"
+        accept={accept}
+        className="sr-only"
+        aria-describedby={describedBy}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          if (file) onFile(file)
+        }}
+      />
+
+      <FieldError id={errorId} message={error} />
+    </div>
+  )
+}
+
+/**
  * Resume attachment for the onboarding wizard's Questions step (1182:2168,
- * 1182:2352): label and helper on the left, the compact Upload button or the
- * attached file on the right. Upload first, then submit the resulting path.
+ * 1182:2352). Upload first, then submit the resulting path.
  */
 export function ResumeUpload({ volunteerId, value, file: selectedFile, onChange, disabled, error }: ResumeUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -110,9 +192,8 @@ export function ResumeUpload({ volunteerId, value, file: selectedFile, onChange,
     setUploadError(null)
     setUploading(true)
     try {
-      const supabase = createBrowserSupabaseClient()
       const path = resumePath(volunteerId)
-      const { error: uploadErr } = await supabase.storage.from("resumes").upload(path, file)
+      const { error: uploadErr } = await createBrowserSupabaseClient().storage.from("resumes").upload(path, file)
       if (uploadErr) {
         setUploadError("Couldn't upload your resume. Try again.")
         return
@@ -130,59 +211,19 @@ export function ResumeUpload({ volunteerId, value, file: selectedFile, onChange,
     if (inputRef.current) inputRef.current.value = ""
   }
 
-  // What just went wrong with this file says more than the form's "attach a resume".
-  const message = uploadError ?? error ?? undefined
-  const errorId = message ? "resume-error" : undefined
-
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="flex flex-col">
-          <Label htmlFor="resume-upload" className="gap-0.5">
-            Resume
-            <span aria-hidden className="text-danger">
-              *
-            </span>
-          </Label>
-          <p id="resume-description" className="text-body-sm text-muted-foreground">
-            Attach your resume as a PDF.
-          </p>
-        </div>
-
-        {value ? (
-          <ResumeAttachment file={selectedFile} onRemove={remove} disabled={disabled} />
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={disabled || uploading}
-            onClick={() => inputRef.current?.click()}
-            aria-describedby={["resume-description", errorId].filter(Boolean).join(" ")}
-          >
-            <UploadIcon />
-            {uploading ? "Uploading…" : "Upload"}
-          </Button>
-        )}
-      </div>
-
-      <input
-        ref={inputRef}
-        id="resume-upload"
-        type="file"
-        accept="application/pdf"
-        className="sr-only"
-        aria-describedby={["resume-description", errorId].filter(Boolean).join(" ")}
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          if (file) void handleFile(file)
-        }}
-      />
-
-      {message && (
-        <p id={errorId} role="alert" className="text-body-sm text-danger">
-          {message}
-        </p>
-      )}
-    </div>
+    <UploadRow
+      id="resume"
+      label="Resume"
+      description="Attach your resume as a PDF."
+      inputRef={inputRef}
+      accept="application/pdf"
+      attachment={value ? <ResumeAttachment file={selectedFile} onRemove={remove} disabled={disabled} /> : null}
+      uploading={uploading}
+      disabled={disabled}
+      // What just went wrong with this file says more than the form's "attach a resume".
+      error={uploadError ?? error}
+      onFile={(file) => void handleFile(file)}
+    />
   )
 }

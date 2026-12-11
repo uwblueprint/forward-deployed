@@ -45,6 +45,11 @@ export function formatEventTimeRange(event: Pick<Event, "starts_at" | "ends_at">
   return startZone ? `${range} ${startZone}` : range
 }
 
+/** Impact hours as "242", "2.5": one decimal at most. */
+export function formatImpactHours(hours: number): string {
+  return String(Math.round(hours * 10) / 10)
+}
+
 /** Spots still open, or null when the event has no capacity limit. Never negative. */
 export function spotsLeft(event: Pick<Event, "capacity" | "registration_count">): number | null {
   if (event.capacity == null) return null

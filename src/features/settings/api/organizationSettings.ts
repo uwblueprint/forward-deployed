@@ -1,5 +1,3 @@
-import { z } from "zod"
-
 import type { Json } from "@/lib/supabase/database.types"
 import { publicFileUrl } from "@/lib/storage"
 
@@ -9,6 +7,7 @@ import {
   getAdminContext,
   textList,
   toCustomQuestion,
+  validationError,
   type CustomQuestion,
   type SettingsResult,
 } from "./adminContext"
@@ -99,9 +98,7 @@ export async function getSettings(): Promise<SettingsResult<SettingsPageData>> {
  */
 export async function updateOrganizationSettings(input: unknown): Promise<SettingsResult<OrganizationSettings>> {
   const parsed = organizationSettingsSchema.safeParse(input)
-  if (!parsed.success) {
-    return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(parsed.error).fieldErrors } }
-  }
+  if (!parsed.success) return validationError(parsed.error)
 
   const context = await getAdminContext()
   if (!context.ok) return context

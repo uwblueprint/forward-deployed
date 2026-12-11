@@ -6,14 +6,11 @@ import {
   getAdminContext,
   getStaffContext,
   toCustomQuestion,
+  validationError,
+  type AdminContext,
   type CustomQuestion,
-  type SettingsError,
   type SettingsResult,
 } from "./adminContext"
-
-function validationError(error: z.ZodError): { ok: false; error: { type: "validation"; fieldErrors: Record<string, string[]> } } {
-  return { ok: false, error: { type: "validation", fieldErrors: z.flattenError(error).fieldErrors } }
-}
 
 // guid, not uuid: Postgres accepts ids that aren't RFC 4122 variants.
 const isId = (id: unknown): id is string => z.guid().safeParse(id).success
@@ -23,7 +20,7 @@ const isId = (id: unknown): id is string => z.guid().safeParse(id).success
  * (admins only) or one event's (any staff: the people who manage events).
  * RLS holds the same line; checking first turns a refusal into not-allowed.
  */
-async function questionContext(eventId: string | null | undefined) {
+async function questionContext(eventId: string | null | undefined): Promise<SettingsResult<AdminContext>> {
   if (!eventId) return getAdminContext()
 
   const context = await getStaffContext()
@@ -37,8 +34,8 @@ async function questionContext(eventId: string | null | undefined) {
     .eq("id", eventId)
     .eq("organization_id", organizationId)
     .maybeSingle()
-  if (error) return { ok: false as const, error: fromDatabaseError(error) }
-  if (!event) return { ok: false as const, error: { type: "not-found" } as SettingsError }
+  if (error) return { ok: false, error: fromDatabaseError(error) }
+  if (!event) return { ok: false, error: { type: "not-found" } }
   return context
 }
 
@@ -46,7 +43,7 @@ async function questionContext(eventId: string | null | undefined) {
  * For an edit or removal by id: admins may change any question of their
  * organization; managers only an event's. Returns the context, or why not.
  */
-async function contextForQuestion(id: string) {
+async function contextForQuestion(id: string): Promise<SettingsResult<AdminContext>> {
   const context = await getStaffContext()
   if (!context.ok) return context
   if (context.data.role === "admin") return context
@@ -58,9 +55,9 @@ async function contextForQuestion(id: string) {
     .eq("id", id)
     .eq("organization_id", organizationId)
     .maybeSingle()
-  if (error) return { ok: false as const, error: fromDatabaseError(error) }
-  if (!question) return { ok: false as const, error: { type: "not-found" } as SettingsError }
-  if (!question.event_id) return { ok: false as const, error: { type: "not-allowed" } as SettingsError }
+  if (error) return { ok: false, error: fromDatabaseError(error) }
+  if (!question) return { ok: false, error: { type: "not-found" } }
+  if (!question.event_id) return { ok: false, error: { type: "not-allowed" } }
   return context
 }
 

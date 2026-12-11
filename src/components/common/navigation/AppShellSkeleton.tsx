@@ -1,8 +1,9 @@
-import Image from "next/image"
 import type { ReactNode } from "react"
 
 import { LoadingState } from "@/components/common/states"
 import { Skeleton } from "@/components/ui/skeleton"
+
+import { BrandMark } from "./BrandMark"
 
 const BLOCK = "bg-tertiary"
 
@@ -20,7 +21,7 @@ export function AppShellSkeleton({ title = "UW Blueprint", children }: { title?:
       >
         <div className="flex flex-col gap-2">
           <div className="flex h-11 items-center gap-2">
-            <Image src="/brand/uwblueprint.png" alt="" width={32} height={32} className="size-8 shrink-0 rounded-full" />
+            <BrandMark />
             <span className="truncate text-header-sm">{title}</span>
           </div>
           <Skeleton className={`h-9 w-full rounded-lg ${BLOCK}`} />

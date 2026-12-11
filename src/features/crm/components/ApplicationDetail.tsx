@@ -2,7 +2,16 @@ import Link from "next/link"
 
 import { ApplicantDocuments, ApplicationAnswers, NoteThread } from "@/components/common/applicant"
 import { AvailabilityGrid } from "@/components/common/availability-grid"
-import { DetailList, DetailRow, DetailSection, DetailSections, PageHeader, TagList } from "@/components/common/data-display"
+import {
+  APPLICATION_STATUS_LABEL,
+  ApplicationStatusChip,
+  DetailList,
+  DetailRow,
+  DetailSection,
+  DetailSections,
+  PageHeader,
+  TagList,
+} from "@/components/common/data-display"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { formatDate, fullName } from "@/lib/format"
 
@@ -10,7 +19,6 @@ import { addApplicationNoteAction, deleteApplicationNoteAction } from "../api/ac
 import type { ApplicationReview, ApplicationSummary } from "../api/applicationReview"
 import { ApplicantsList } from "./ApplicantsList"
 import { ApplicationDecisionPanel } from "./ApplicationDecisionPanel"
-import { APPLICATION_STATUS_LABEL, ApplicationStatusBadge } from "./ApplicationStatusBadge"
 
 export type ApplicationDetailProps = {
   application: ApplicationReview
@@ -52,7 +60,7 @@ export function ApplicationDetail({
           ]}
           breadcrumbsPlacement="top-bar"
           title={name}
-          badge={<ApplicationStatusBadge status={application.status} />}
+          badge={<ApplicationStatusChip status={application.status} />}
           description={
             <>
               Submitted {formatDate(application.submittedAt)}
@@ -181,7 +189,7 @@ export function ApplicationDetail({
                       >
                         Submitted {formatDate(other.submittedAt)}
                       </Link>
-                      <ApplicationStatusBadge status={other.status} />
+                      <ApplicationStatusChip status={other.status} />
                     </div>
                     {other.applicantMessage && (
                       <p className="text-caption-md wrap-anywhere text-muted-foreground">“{other.applicantMessage}”</p>

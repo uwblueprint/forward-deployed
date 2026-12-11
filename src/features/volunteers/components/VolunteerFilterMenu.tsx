@@ -34,6 +34,7 @@ import { capitalize } from "@/lib/format"
 
 import {
   activeFilterCount,
+  answerFilterCount,
   NO_FILTERS,
   toggleValue,
   type FilterOptions,
@@ -52,7 +53,6 @@ function matches(text: string, query: string) {
   return text.toLowerCase().includes(query.trim().toLowerCase())
 }
 
-/** A search box inside a menu. Typing stays in the box instead of jumping to a matching item. */
 /**
  * Figma's "⌘X" on Clear filters (Ctrl+X off a Mac). In a search box it only
  * clears when nothing is selected there to cut, so cutting typed text still
@@ -65,6 +65,7 @@ function isClearShortcut(event: KeyboardEvent<HTMLElement>): boolean {
   return !(target instanceof HTMLInputElement && target.selectionStart !== target.selectionEnd)
 }
 
+/** A search box inside a menu. */
 function MenuSearch({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <div className="flex items-center gap-2 px-2 py-1.5 text-muted-foreground">
@@ -84,6 +85,15 @@ function MenuSearch({ label, value, onChange }: { label: string; value: string; 
         className="min-w-0 flex-1 bg-transparent text-body-md text-foreground outline-none placeholder:text-tertiary-foreground [&::-webkit-search-cancel-button]:hidden"
       />
     </div>
+  )
+}
+
+/** A value to tick; the menu stays open so several can be ticked in a row. */
+function CheckItem({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <DropdownMenuCheckboxItem checked={checked} onCheckedChange={onToggle} closeOnClick={false}>
+      {children}
+    </DropdownMenuCheckboxItem>
   )
 }
 
@@ -116,14 +126,9 @@ function ValueList({
           <DropdownMenuItem disabled>{values.length === 0 ? empty : "No matches"}</DropdownMenuItem>
         ) : (
           shown.map((value) => (
-            <DropdownMenuCheckboxItem
-              key={value}
-              checked={selected.includes(value)}
-              onCheckedChange={() => onToggle(value)}
-              closeOnClick={false}
-            >
+            <CheckItem key={value} checked={selected.includes(value)} onToggle={() => onToggle(value)}>
               <span className="max-w-64 truncate">{value}</span>
-            </DropdownMenuCheckboxItem>
+            </CheckItem>
           ))
         )}
       </div>
@@ -158,7 +163,6 @@ export function VolunteerFilterMenu({ filters, onChange, options }: VolunteerFil
   const update = (patch: Partial<VolunteerFilters>) => onChange({ ...filters, ...patch })
 
   const availabilityCount = filters.weekdays.length + filters.shifts.length
-  const answerCount = Object.values(filters.answers).reduce((total, values) => total + values.length, 0)
 
   const categories: Category[] = [
     {
@@ -174,14 +178,13 @@ export function VolunteerFilterMenu({ filters, onChange, options }: VolunteerFil
           <Indicator count={filters.statuses.length} />
         ),
       content: STATUSES.map((status) => (
-        <DropdownMenuCheckboxItem
+        <CheckItem
           key={status}
           checked={filters.statuses.includes(status)}
-          onCheckedChange={() => update({ statuses: toggleValue(filters.statuses, status) })}
-          closeOnClick={false}
+          onToggle={() => update({ statuses: toggleValue(filters.statuses, status) })}
         >
           {VOLUNTEER_STATUS_LABEL[status]}
-        </DropdownMenuCheckboxItem>
+        </CheckItem>
       )),
     },
     {
@@ -194,28 +197,26 @@ export function VolunteerFilterMenu({ filters, onChange, options }: VolunteerFil
           <DropdownMenuGroup>
             <DropdownMenuLabel>Days</DropdownMenuLabel>
             {WEEKDAYS.map((day) => (
-              <DropdownMenuCheckboxItem
+              <CheckItem
                 key={day}
                 checked={filters.weekdays.includes(day)}
-                onCheckedChange={() => update({ weekdays: toggleValue(filters.weekdays, day) })}
-                closeOnClick={false}
+                onToggle={() => update({ weekdays: toggleValue(filters.weekdays, day) })}
               >
                 {capitalize(day)}
-              </DropdownMenuCheckboxItem>
+              </CheckItem>
             ))}
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuLabel>Times</DropdownMenuLabel>
             {SHIFTS.map((shift) => (
-              <DropdownMenuCheckboxItem
+              <CheckItem
                 key={shift}
                 checked={filters.shifts.includes(shift)}
-                onCheckedChange={() => update({ shifts: toggleValue(filters.shifts, shift) })}
-                closeOnClick={false}
+                onToggle={() => update({ shifts: toggleValue(filters.shifts, shift) })}
               >
                 {capitalize(shift)}
-              </DropdownMenuCheckboxItem>
+              </CheckItem>
             ))}
           </DropdownMenuGroup>
         </>
@@ -299,7 +300,7 @@ export function VolunteerFilterMenu({ filters, onChange, options }: VolunteerFil
               <DropdownMenuSubTrigger>
                 <SlidersHorizontalIcon aria-hidden />
                 Custom fields
-                <Indicator count={answerCount} />
+                <Indicator count={answerFilterCount(filters)} />
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="w-64">
                 {options.questions.length === 0 ? (

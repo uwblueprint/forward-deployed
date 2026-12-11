@@ -70,7 +70,7 @@ const longFormat = new Intl.DateTimeFormat("en-US", {
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" })
 
 /** "Nov 21, 2026", the Figma date field format. */
-export function formatPickerDate(day: string): string {
+function formatPickerDate(day: string): string {
   return shortFormat.format(utc(day))
 }
 

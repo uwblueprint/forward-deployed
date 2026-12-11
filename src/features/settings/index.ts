@@ -4,6 +4,10 @@
  * DO NOT export internal sub-components or route-specific logic.
  */
 
-export * from "./api"
-export * from "./components"
-export * from "./schemas"
+export { getSettings } from "./api/organizationSettings"
+// Read by the waiver download routes (settings and onboarding); not a Server Action.
+export { getOrganizationWaiverUrl } from "./api/organizationFiles"
+export { CustomQuestionsEditor } from "./components/CustomQuestionsEditor"
+export { OrganizationFileField } from "./components/OrganizationFileField"
+export { OrganizationSettingsForm } from "./components/OrganizationSettingsForm"
+export { SettingsNav } from "./components/SettingsNav"

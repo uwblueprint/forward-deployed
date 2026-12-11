@@ -75,8 +75,6 @@ export interface EventsPageState {
   month: string
 }
 
-export const DEFAULT_EVENTS_PAGE: EventsPageState = { tab: "discover", view: "grid", month: "" }
-
 /** Reads the tab, view and calendar month, falling back to the defaults for anything unknown. */
 export function parseEventsPageState(params: SearchParams): EventsPageState {
   const tab = first(params.tab)

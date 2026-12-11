@@ -8,7 +8,7 @@ import { toast } from "@/components/ui/toast"
 const ACCEPTED_TOAST_ID = "volunteer-accepted"
 
 /** The directory with this volunteer's profile open in the flyout. */
-export function volunteerProfileHref(volunteerId: string): string {
+function volunteerProfileHref(volunteerId: string): string {
   return `/admin/volunteers?volunteer=${encodeURIComponent(volunteerId)}`
 }
 

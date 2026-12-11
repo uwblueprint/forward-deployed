@@ -1,10 +1,9 @@
 import { z } from "zod"
 
-import { getUserRole } from "@/features/auth"
 import type { Result } from "@/lib/result"
-import { isStaffRole } from "@/lib/roles"
 import { backendError } from "@/lib/server-errors"
-import { getSession } from "@/lib/supabase/session"
+
+import { staffSession } from "./staffContext"
 
 export type EventFileLinkError =
   | { type: "unauthenticated" }
@@ -16,16 +15,7 @@ export type EventFileLinkError =
 export type EventFileLinkResult<T> = Result<T, EventFileLinkError>
 
 /** Long enough to follow the redirect, short enough that a copied link is soon useless. */
-const FILE_LINK_SECONDS = 60
-
-async function staffSession() {
-  const { supabase, user } = await getSession()
-  if (!user) return { ok: false as const, error: { type: "unauthenticated" as const } }
-
-  const role = await getUserRole(user)
-  if (!isStaffRole(role)) return { ok: false as const, error: { type: "forbidden" as const } }
-  return { ok: true as const, supabase }
-}
+export const FILE_LINK_SECONDS = 60
 
 type Supabase = Extract<Awaited<ReturnType<typeof staffSession>>, { ok: true }>["supabase"]
 
